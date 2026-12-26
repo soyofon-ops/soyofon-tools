@@ -1,0 +1,11 @@
+export const CH = {
+  getState: 'state:get', state: 'state', command: 'command', reading: 'reading', page: 'settings:page',
+  drag: 'float:drag', drop: 'float:drop', width: 'float:width', hover: 'float:hover',
+  trackGet: 'track:get', trackFile: 'track:file', trackPictures: 'track:pictures', trackSync: 'track:sync', trackMoved: 'track:moved',
+  panelHeight: 'panel:height', panelClose: 'panel:close',
+  rotationGet: 'rotation:get', rotationSave: 'rotation:save', rotationPage: 'rotation:page', pictureSave: 'picture:save', pictureClear: 'picture:clear',
+  picked: 'select:picked', selectCancel: 'select:cancel',
+  watchConfig: 'watch:config', watchReading: 'watch:reading', watchBeat: 'watch:beat', watchMiddle: 'watch:middle', monitor: 'monitor',
+  deskGet: 'desk:get', desk: 'desk', deskDo: 'desk:do', chatGet: 'desk:chat-get', chat: 'desk:chat', cue: 'desk:cue', eyes: 'desk:eyes', bubbleShow: 'bubble:show', bubbleGet: 'bubble:get', bubble: 'bubble', bubbleAreas: 'bubble:areas', bubbleType: 'bubble:type', bubbleNext: 'bubble:next', bubbleHold: 'bubble:hold',
+  recordStart: 'record:start', recordStop: 'record:stop', recordChunk: 'record:chunk', recordEvents: 'record:events',
+} as const;

@@ -1,0 +1,46 @@
+@import '../clock/window.css';
+body { font: 15px/1.4 'Segoe UI', 'Microsoft JhengHei UI', 'PingFang TC', 'Noto Sans TC', sans-serif; color: #f1fffb; }
+.track { position: absolute; pointer-events: none; }
+.heading { position: absolute; top: 0; right: 0; display: flex; align-items: center; font-weight: 700; line-height: 1; white-space: nowrap; color: #d3f3ec; text-shadow: 0 1px 6px rgba(2, 20, 30, 0.85), 0 0 2px rgba(2, 20, 30, 0.7); }
+.heading b { font-family: Oxanium, 'Segoe UI', 'Microsoft JhengHei UI', sans-serif; font-weight: 600; font-variant-numeric: tabular-nums; color: #f1fffb; }
+.heading .raid { color: #d6ccff; }
+.heading .attack { color: #ffc2b2; }
+.dots { display: flex; gap: 0.36em; }
+.dots i { width: 0.6em; height: 0.6em; border-radius: 50%; background: rgba(228, 255, 248, 0.32); }
+.dots .done { background: #7fd6cb; }
+.dots .now { background: #e2ff8c; }
+.lanes { position: absolute; inset: 0; overflow: hidden; mask-image: linear-gradient(90deg, transparent 0, #000 8%, #000 88%, transparent 100%); }
+.lanes img { position: absolute; display: block; max-width: none; opacity: 0.8; }
+.floor { position: absolute; left: 0; width: 100%; box-sizing: border-box; border-top: 1px solid rgba(214, 255, 244, 0.55); border-bottom: 1px solid rgba(214, 255, 244, 0.55); background: rgba(4, 34, 46, 0.38); }
+.strip { position: absolute; left: 0; top: 0; width: 100%; height: 100%; will-change: transform; }
+.note { position: absolute; left: 0; width: 0; }
+.note u { position: absolute; left: -1px; top: 1px; bottom: 1px; width: 2px; background: rgba(214, 255, 244, 0.3); }
+.note s { position: absolute; left: 0; bottom: 2px; height: 5px; border-radius: 0 3px 3px 0; background: rgba(228, 255, 248, 0.5); }
+.note span { position: absolute; }
+.hit { position: absolute; box-sizing: border-box; padding: 0 8px; border: 1px solid #ff9f8a; border-radius: 5px; background: rgba(120, 48, 42, 0.62); color: #ffe3dc; font-size: 14px; font-weight: 600; display: flex; align-items: center; white-space: nowrap; overflow: hidden; }
+.hit.tank { border-color: #ffc27a; background: rgba(126, 74, 18, 0.66); color: #fff0d8; }
+.hit.away { border-color: #b9ccd6; background: repeating-linear-gradient(135deg, rgba(74, 90, 100, 0.66) 0 6px, rgba(40, 52, 60, 0.66) 6px 12px); color: #eaf3f6; }
+.target { position: absolute; box-sizing: border-box; border: 3px solid #f7fffb; box-shadow: 0 0 14px rgba(125, 255, 225, 0.75), inset 0 0 12px rgba(125, 255, 225, 0.35); }
+.flash { position: absolute; display: block; max-width: none; opacity: 0; }
+.burst { position: absolute; opacity: 0; }
+.day .heading { color: #14525c; text-shadow: 0 0 5px rgba(240, 255, 251, 0.9); }
+.day .heading b { color: #06303a; }
+.day .heading .raid { color: #4b34a8; }
+.day .heading .attack { color: #9a2f1d; }
+.day .dots i { background: rgba(6, 48, 58, 0.22); }
+.day .dots .done { background: #3d9c95; }
+.day .dots .now { background: #075f57; }
+.day .floor { background: rgba(6, 74, 84, 0.4); }
+.tools { align-items: center; }
+.tools .go { background: #e2ff8c; color: #062a33; }
+.tools .go:hover { background: #f0ffc0; }
+.tools button:disabled { opacity: 0.4; cursor: default; }
+.speed { display: flex; align-items: center; margin: 0 2px; border-radius: 18px; background: rgba(228, 255, 248, 0.12); }
+.speed button { padding: 10px; }
+.speed span { width: 58px; text-align: center; font-size: 13px; white-space: nowrap; color: #e4fff8; }
+.heading .late { color: #ffd0c6; font-size: 1.12em; }
+.day .heading .late { color: #a3140c; }
+.shaker { position: absolute; inset: 0; }
+.red .floor { background: rgba(206, 30, 34, 0.62); border-color: #ff8d80; }
+.red .target { border-color: #ffe3dc; box-shadow: 0 0 18px rgba(255, 70, 60, 0.95), inset 0 0 12px rgba(255, 70, 60, 0.5); }
+.plain { display: block; box-sizing: border-box; width: 100%; height: 100%; border: 3px solid #a8ffe6; border-radius: 22%; background: rgba(20, 96, 107, 0.85); }

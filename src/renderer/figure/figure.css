@@ -1,0 +1,9 @@
+body { font-family: 'Segoe UI', 'PingFang TC', 'Microsoft JhengHei UI', 'Noto Sans TC', sans-serif; color: #e4fff8; }
+.figure { position: absolute; overflow: hidden; pointer-events: none; }
+.frame.spot { cursor: pointer; }
+.blank { position: absolute; box-sizing: border-box; padding: 14px 16px; border: 1px solid #2c6f7a; border-radius: 10px; background: rgba(3, 26, 36, 0.9); font-size: 14px; line-height: 1.6; pointer-events: none; }
+.blank b { color: #a8ffe6; }
+.blank p { margin: 2px 0 0; }
+.blank .soft { color: #9fd0c9; font-size: 13px; }
+.frame.fixed { border-color: transparent; background: transparent; cursor: default; }
+.frame.fixed.spot { cursor: pointer; }

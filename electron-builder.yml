@@ -1,0 +1,15 @@
+appId: tw.soyofon.desktop-tools
+productName: 桌面小工具
+electronLanguages: [zh-TW, en-US]
+files:
+  - out/**
+  - package.json
+  - resources/*.{png,ico}
+  - '!node_modules/koffi/{doc,vendor,lib}/**'
+  - '!node_modules/koffi/**/*.{hh,inc,S,asm,def}'
+  - '!node_modules/@koromix/koffi-linux-*/**'
+win:
+  executableName: DesktopTools
+  signExecutable: false
+  icon: resources/icon.ico
+  artifactName: DesktopTools-${version}-windows.${ext}

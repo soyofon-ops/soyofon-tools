@@ -1,0 +1,96 @@
+import { contextBridge, ipcRenderer } from 'electron';
+import { CH } from '../shared/channels';
+import type { GcdEvent } from '../shared/gcd';
+import type { Beat, MonitorView } from '../shared/monitor';
+import type { Chat, Cue, Desk, DeskCommand } from '../shared/secretary';
+import type { BubbleView } from '../main/secretary/bubble';
+import type { Bubble } from '../shared/speaker';
+import type { RotationFile } from '../shared/rotation/types';
+import type { AppState, Command, Rect, Region, SettingsPage, WatchReading } from '../shared/types';
+
+export interface WatchConfig { region: Region; sourceId: string }
+export interface Moment { t: number; running: boolean; /** The track waits here for a press. */ gate: number | null }
+export interface Shown { reading: WatchReading; picture: Uint8Array | null }
+
+function on<T>(channel: string, fn: (value: T) => void): () => void {
+  const h = (_: unknown, value: T) => fn(value);
+  ipcRenderer.on(channel, h);
+  return () => ipcRenderer.removeListener(channel, h);
+}
+
+const api = {
+  getState: (): Promise<AppState> => ipcRenderer.invoke(CH.getState),
+  onState: (fn: (s: AppState) => void) => on(CH.state, fn),
+  onMonitor: (fn: (v: MonitorView) => void) => on(CH.monitor, fn),
+  getMonitor: (): Promise<MonitorView> => ipcRenderer.invoke(CH.monitor),
+  onReading: (fn: (s: Shown | null) => void) => on(CH.reading, fn),
+  send: (c: Command) => ipcRenderer.send(CH.command, c),
+  onPage: (fn: (page: SettingsPage) => void) => on(CH.page, fn),
+  /** For the windows that float: the clock and the track. */
+  float: {
+    drag: (kind: 'move' | 'resize') => ipcRenderer.send(CH.drag, kind),
+    drop: () => ipcRenderer.send(CH.drop),
+    onWidth: (fn: (width: number | null) => void) => on(CH.width, fn),
+    onHover: (fn: (h: { on: boolean; low: boolean }) => void) => on(CH.hover, fn),
+  },
+  panel: {
+    height: (px: number) => ipcRenderer.send(CH.panelHeight, px),
+    close: () => ipcRenderer.send(CH.panelClose),
+  },
+  track: {
+    load: (): Promise<{ file: RotationFile; pictures: Record<string, Record<string, string>> }> => ipcRenderer.invoke(CH.trackGet),
+    onFile: (fn: (f: RotationFile) => void) => on(CH.trackFile, fn),
+    onPictures: (fn: (p: Record<string, Record<string, string>>) => void) => on(CH.trackPictures, fn),
+    /** Where the play head is at this moment. */
+    sync: (): Promise<Moment> => ipcRenderer.invoke(CH.trackSync),
+    onMoved: (fn: (m: Moment) => void) => on(CH.trackMoved, fn),
+  },
+  rotation: {
+    load: (): Promise<{ file: RotationFile; pictures: Record<string, Record<string, string>> }> => ipcRenderer.invoke(CH.rotationGet),
+    save: (f: RotationFile) => ipcRenderer.send(CH.rotationSave, f),
+    /** Pictures come as WebP or PNG data addresses and stay on this computer. */
+    savePicture: (job: string, skill: string, data: string): Promise<boolean> => ipcRenderer.invoke(CH.pictureSave, job, skill, data),
+    clearPictures: (job: string): Promise<void> => ipcRenderer.invoke(CH.pictureClear, job),
+    onPage: (fn: (page: 'plan' | 'skills') => void) => on(CH.rotationPage, fn),
+  },
+  desk: {
+    load: (): Promise<Desk> => ipcRenderer.invoke(CH.deskGet),
+    on: (fn: (d: Desk) => void) => on(CH.desk, fn),
+    do: (c: DeskCommand) => ipcRenderer.send(CH.deskDo, c),
+    loadChat: (): Promise<Chat> => ipcRenderer.invoke(CH.chatGet),
+    onChat: (fn: (c: Chat) => void) => on(CH.chat, fn),
+    onCue: (fn: (c: Cue) => void) => on(CH.cue, fn),
+    /** Where the pointer is, seen from the middle of the figure: -1 to 1 inside its window, more outside. */
+    onEyes: (fn: (p: { x: number; y: number }) => void) => on(CH.eyes, fn),
+  },
+  bubble: {
+    /** From her window: what stands in the bubble now. */
+    show: (b: Bubble) => ipcRenderer.send(CH.bubbleShow, b),
+    onNext: (fn: () => void) => on<undefined>(CH.bubbleNext, fn),
+    onHold: (fn: (on: boolean) => void) => on(CH.bubbleHold, fn),
+    load: (): Promise<BubbleView | null> => ipcRenderer.invoke(CH.bubbleGet),
+    on: (fn: (v: BubbleView | null) => void) => on(CH.bubble, fn),
+    /** The places that can be clicked. The mouse goes through everywhere else. */
+    areas: (r: Rect[]) => ipcRenderer.send(CH.bubbleAreas, r),
+    type: (on: boolean) => ipcRenderer.send(CH.bubbleType, on),
+    next: () => ipcRenderer.send(CH.bubbleNext),
+    hold: (on: boolean) => ipcRenderer.send(CH.bubbleHold, on),
+  },
+  select: {
+    picked: (r: Rect) => ipcRenderer.send(CH.picked, r),
+    cancel: () => ipcRenderer.send(CH.selectCancel),
+  },
+  watch: {
+    onConfig: (fn: (c: WatchConfig) => void) => on(CH.watchConfig, fn),
+    onRecordStart: (fn: () => void) => on<undefined>(CH.recordStart, fn),
+    onRecordStop: (fn: () => void) => on<undefined>(CH.recordStop, fn),
+    reading: (s: Shown) => ipcRenderer.send(CH.watchReading, s),
+    beat: (b: Beat) => ipcRenderer.send(CH.watchBeat, b),
+    middle: (m: { x: number; y: number }) => ipcRenderer.send(CH.watchMiddle, m),
+    chunk: (b: Uint8Array) => ipcRenderer.send(CH.recordChunk, b),
+    finish: (r: { events: GcdEvent[] }) => ipcRenderer.send(CH.recordEvents, r),
+  },
+};
+
+export type Api = typeof api;
+contextBridge.exposeInMainWorld('api', api);

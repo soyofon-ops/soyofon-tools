@@ -1,0 +1,5 @@
+html, body, #root { margin: 0; width: 100%; height: 100%; overflow: hidden; background: transparent; user-select: none; font-family: 'Segoe UI', 'Microsoft JhengHei UI', 'Noto Sans TC', sans-serif; }
+.select { position: relative; width: 100%; height: 100%; cursor: crosshair; background: rgba(3, 22, 31, 0.42); }
+.box { position: absolute; box-sizing: border-box; outline: 3px solid #e2ff8c; background: rgba(226, 255, 140, 0.12); }
+.hint { position: absolute; left: 50%; top: 18%; transform: translateX(-50%); padding: 16px 24px; border-radius: 12px; background: #052430; color: #e4fff8; font-size: 20px; font-weight: 600; text-align: center; pointer-events: none; }
+.hint span { display: block; margin-top: 6px; font-size: 15px; font-weight: 400; color: #9fd0c9; }

@@ -1,0 +1,33 @@
+# 桌面小工具
+
+目前有：桌面時鐘（光帶、翅脈、晶劍）、FF14 排軸器（青魔道士以外的 21 個戰鬥職業）、浮在遊戲上的滾動軸（Windows）、GCD 監控（Windows）、Claude 秘書（Live2D 角色、子機器人分工）、系統匣面板與設定。
+
+- `npm install`，再 `npm run dev`：開發時執行
+- `npm test`、`npm run check`：測試與型別檢查
+- 發新版：改 `package.json` 的版本和 `src/shared/notes.ts`，推到 `main`。GitHub Actions（`.github/workflows/update.yml`）會測試、做更新檔、放到 `updates` 分支，程式一小時內會自己下載好
+- `npm run dist:update -- <私鑰>`：手動做更新檔 `dist/DesktopTools-update.zip`。沒有私鑰也能做；從「下載」資料夾自動找到的檔案要有簽章，從這個 repo 拿的不用
+- `npm run dist:win`：打包 Windows 版到 `dist/`。在 Linux 或 macOS 上打包前，先執行 `npm i --no-save --force @koromix/koffi-win32-x64@3.5.1`
+- `node --experimental-strip-types scripts/replay.ts <錄製資料夾>`：把錄下來的圖示重新判斷一次
+
+- `src/shared`：不碰畫面的計算（時鐘尺寸、遊戲時間、設定檔、看轉圈）
+- `src/shared/rotation`：排軸計算；技能資料在 `jobs/`，遊戲改版只要改這裡
+- `src/shared/gcd.ts`、`watcher.ts`：從畫面看出 GCD 轉圈、能不能按、圖示在不在
+- `src/shared/monitor.ts`：決定什麼時候算慢
+- `src/shared/track.ts`：浮動軸的計時與版面
+- `src/main/floating.ts`：時鐘和浮動軸共用的透明視窗
+- `src/shared/secretary.ts`：秘書與子機器人的設定、給 Claude 的說明、錯誤的說法
+- `src/shared/speaker.ts`、`bubble-layout.ts`、`src/main/secretary/bubble.ts`：氣泡的節奏、樣子與擺放；秘書用 AskUserQuestion 發問時，選項在 `src/renderer/bubble` 和 `chat` 都能點
+- `src/shared/figure.ts`、`src/renderer/figure/stage.ts`：讀懂各種 model3.json；表情、動作、眨眼、視線、嘴型
+- `src/main/secretary`：`desk.ts` 對話與分工、`claude.ts` 透過 Claude Agent SDK 使用這台電腦上的 Claude Code、`cli.ts` 找執行檔與確認登入、`figures.ts` 匯入模型
+- `src/main/boot.ts`、`update.ts`、`src/shared/update.ts`：啟動時挑最新的版本；更新放在使用者資料夾的 `versions/`，開不起來會退回。`src/main/github.ts` 用電腦上的 Git 和它記住的登入去拿更新，程式不碰密碼或權杖。換 Electron 大版本、改 `boot.ts` 或加有編譯部分的套件時，把 `SHELL` 加一，並給完整的程式
+- `src/main`：視窗、系統匣、存檔
+- `src/renderer`：`clock` 時鐘、`panel` 系統匣面板、`settings` 設定、`rotation` 排軸器、`track` 浮動軸、`figure` 秘書角色、`bubble` 角色旁邊的氣泡、`chat` 對話視窗、`select` 框選、`watch` 看轉圈
+
+只看螢幕畫面。不讀遊戲記憶體、不攔封包、不改遊戲檔、不送按鍵。
+
+
+## 秘書
+
+- 用使用者自己安裝並登入的 Claude Code 說話，程式不附帶它，也不讀登入檔。這種登入方式只適合自己用；要給別人用時，請改成 API 金鑰。
+- 不載入使用者 Claude Code 的設定、外掛和連接器。子機器人只靠想，或能上網查。設定工作目錄後，它只做那個目錄裡的工作：預設只能讀，打開「可以修改檔案」才能改；不能上網，也都不能執行指令。範圍由 `claude.ts` 的 `fence` 在每次使用工具前檢查。
+- Live2D 模型和 Cubism Core 都不附在程式裡，由使用者匯入和下載，存在使用者資料夾的 `secretary/`。

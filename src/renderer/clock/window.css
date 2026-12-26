@@ -1,0 +1,14 @@
+html, body, #root { margin: 0; width: 100%; height: 100%; overflow: hidden; background: transparent; user-select: none; }
+.stage { position: absolute; inset: 0; }
+.frame { position: absolute; box-sizing: border-box; border: 1.5px dashed #a8ffe6; border-radius: 10px; background: rgba(5, 36, 48, 0.12); cursor: move; touch-action: none; }
+.day .frame { border-color: #2c6b70; }
+.tools { position: absolute; display: flex; gap: 4px; padding: 4px; border-radius: 24px; background: #04222c; }
+.tools button { width: 36px; height: 36px; padding: 8px; border: 0; border-radius: 18px; background: transparent; color: #a8ffe6; cursor: pointer; }
+.tools button:hover { background: #0f4552; }
+.tools button[aria-pressed='true'] { background: #e2ff8c; color: #03141d; }
+.corner { position: absolute; width: 31px; height: 31px; cursor: nwse-resize; touch-action: none; }
+.corner::after { content: ''; position: absolute; right: 0; bottom: 0; box-sizing: border-box; width: 18px; height: 18px; border: 3px solid #04222c; border-radius: 9px; background: #e2ff8c; }
+.square .frame { border-radius: 2px; }
+.square .tools { border-radius: 0; clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px); }
+.square .tools button { border-radius: 3px; }
+.square .corner::after { border-radius: 2px; }

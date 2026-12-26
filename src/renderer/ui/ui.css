@@ -1,0 +1,18 @@
+:root { color-scheme: dark; }
+body { margin: 0; background: #052430; color: #e4fff8; font: 15px/1.5 'Segoe UI', 'PingFang TC', 'Microsoft JhengHei UI', 'Noto Sans TC', sans-serif; user-select: none; }
+button, input { font: inherit; }
+button { color: inherit; cursor: pointer; }
+button:disabled { opacity: 0.45; cursor: default; }
+button:focus-visible, input:focus-visible { outline: 2px solid #e2ff8c; outline-offset: 2px; }
+.switch { flex: none; display: flex; width: 48px; height: 28px; padding: 3px; border: 0; border-radius: 14px; background: #2a525b; }
+.switch i { width: 22px; height: 22px; border-radius: 11px; background: #c4dcd9; transition: transform 0.12s; }
+.switch[aria-checked='true'] { background: #3df0cb; }
+.switch[aria-checked='true'] i { background: #03141d; transform: translateX(20px); }
+.row { display: flex; align-items: center; gap: 12px; min-height: 48px; }
+.row > svg { color: #cfeee7; }
+.row small { display: block; font-size: 13px; line-height: 1.45; color: #9fd0c9; }
+.grow { flex: 1; min-width: 0; }
+.seg { display: flex; gap: 3px; padding: 3px; border-radius: 10px; background: #03161f; }
+.seg button { flex: 1; height: 34px; padding: 0 8px; border: 0; border-radius: 7px; background: transparent; color: #cfeee7; font-size: 14px; font-weight: 500; }
+.seg button[aria-pressed='true'] { background: #3df0cb; color: #03141d; }
+@media (prefers-reduced-motion: reduce) { .switch i { transition: none; } }

@@ -1,0 +1,33 @@
+# Raising the version in package.json on main is all it takes: this makes the update and puts it on the branch `updates`,
+# where the program looks for it.
+name: update
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: update
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - id: new
+        run: |
+          now=$(node -p "require('./package.json').version")
+          git fetch --depth 1 origin updates 2>/dev/null && last=$(git show FETCH_HEAD:version.txt) || last=none
+          echo "now=$now" >> "$GITHUB_OUTPUT"
+          [ "$now" = "$last" ] && echo "$now is published already" || echo "go=yes" >> "$GITHUB_OUTPUT"
+      - if: steps.new.outputs.go
+        uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - if: steps.new.outputs.go
+        run: npm ci --legacy-peer-deps
+      - if: steps.new.outputs.go
+        run: npm run check && npm test
+      - if: steps.new.outputs.go
+        run: npm run dist:update
+      - if: steps.new.outputs.go
+        run: node scripts/publish-update.mjs

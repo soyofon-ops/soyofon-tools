@@ -1,0 +1,10 @@
+.clock img { position: absolute; display: block; max-width: none; pointer-events: none; -webkit-user-drag: none; }
+.clock svg { position: absolute; left: 0; top: 0; display: block; overflow: visible; pointer-events: none; }
+.glide { will-change: transform, opacity; }
+.shimmer { animation: shimmer 3.2s ease-in-out infinite; }
+.shimmer.late { animation-delay: -1.6s; }
+@keyframes shimmer { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+.turn { animation: turn 0.2s ease-out; }
+.turn.slow { animation-duration: 0.5s; }
+@keyframes turn { from { opacity: 0.72; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .shimmer, .turn { animation: none; } .shimmer.late { opacity: 0; } }

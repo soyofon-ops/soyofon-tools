@@ -1,0 +1,30 @@
+import type { TrackKey } from './types';
+
+const NAMED: Record<string, string> = {
+  Space: 'Space', Home: 'Home', End: 'End', PageUp: 'PageUp', PageDown: 'PageDown', Insert: 'Insert', Delete: 'Delete', ArrowUp: 'Up', ArrowDown: 'Down', ArrowLeft: 'Left', ArrowRight: 'Right',
+  NumpadAdd: 'numadd', NumpadSubtract: 'numsub', NumpadMultiply: 'nummult', NumpadDivide: 'numdiv', NumpadDecimal: 'numdec',
+};
+
+/** A pressed key as Electron writes shortcuts, or why it cannot be one. */
+export function shortcutOf(e: { code: string; ctrlKey: boolean; altKey: boolean; shiftKey: boolean }): { keys: string } | { problem: string } | null {
+  const m = /^(?:Key([A-Z])|Digit(\d)|(F\d{1,2})|Numpad(\d))$/.exec(e.code);
+  const main = m ? (m[1] ?? m[2] ?? m[3] ?? `num${m[4]}`) : NAMED[e.code];
+  if (!main) return /^(Control|Alt|Shift|Meta)/.test(e.code) ? null : { problem: '這個鍵不能當快捷鍵' };
+  const mods = [e.ctrlKey && 'Control', e.altKey && 'Alt', e.shiftKey && 'Shift'].filter(Boolean) as string[];
+  if (!mods.length && !/^(F\d|num)/.test(main)) return { problem: '單獨一個字母或數字會打不了字，請加上 Ctrl、Alt 或 Shift' };
+  if (mods.join() === 'Shift' && !/^(F\d|num)/.test(main)) return { problem: '只加 Shift 會擋到打字，請加上 Ctrl 或 Alt' };
+  return { keys: [...mods, main].join('+') };
+}
+
+const VALID = /^(?:(?:Control|Alt|Shift)\+){0,3}(?:[A-Z0-9]|F\d{1,2}|num\d|numadd|numsub|nummult|numdiv|numdec|Space|Home|End|PageUp|PageDown|Insert|Delete|Up|Down|Left|Right)$/;
+
+export function cleanKeys(v: unknown, d: Record<TrackKey, string>): Record<TrackKey, string> {
+  const o = v && typeof v === 'object' ? (v as Record<string, unknown>) : {};
+  const out = { ...d };
+  for (const k of Object.keys(d) as TrackKey[]) if (typeof o[k] === 'string' && VALID.test(o[k])) out[k] = o[k];
+  // two actions on one shortcut: only the first would work, so take the usual ones
+  return new Set(Object.values(out)).size === Object.keys(d).length ? out : d;
+}
+
+const WORDS: Record<string, string> = { Control: 'Ctrl', Space: '空白鍵', Up: '↑', Down: '↓', Left: '←', Right: '→', numadd: '數字鍵 +', numsub: '數字鍵 -', nummult: '數字鍵 *', numdiv: '數字鍵 /', numdec: '數字鍵 .' };
+export const keyName = (keys: string): string => keys.split('+').map((k) => WORDS[k] ?? k.replace(/^num(\d)$/, '數字鍵 $1')).join('+');

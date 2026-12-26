@@ -1,0 +1,4 @@
+.skill { display: block; width: 100%; height: 100%; border-radius: 18%; pointer-events: none; box-sizing: border-box; }
+.block { border: 1.5px solid; }
+.block svg { display: block; width: 100%; height: 100%; }
+.block text { fill: #fff; font-size: 21px; font-weight: 600; font-family: 'Microsoft JhengHei UI', 'PingFang TC', 'Noto Sans TC', sans-serif; }

@@ -1,0 +1,119 @@
+import { screen, type BrowserWindow } from 'electron';
+import { BUBBLE_WIDTH, bubblePlace, type BubblePlace } from '../../shared/bubble-layout';
+import { CH } from '../../shared/channels';
+import { inside } from '../../shared/geometry';
+import type { Ask } from '../../shared/secretary';
+import type { Bubble } from '../../shared/speaker';
+import type { BubbleStyle, Rect } from '../../shared/types';
+
+export interface BubbleView { bubble: Bubble; ask: Ask | null; side: BubblePlace['side']; tip: number; height: number; name: string; style: BubbleStyle; opacity: number; /** Only questions can be clicked. */ locked: boolean }
+
+interface Needs {
+  create: (at: Rect) => BrowserWindow;
+  /** Where she stands on the screen, or null while she is not there. */
+  frame: () => Rect | null;
+  shown: () => number;
+  words: () => boolean;
+  pinned: () => boolean;
+  ask: () => Ask | null;
+  looks: () => Pick<BubbleView, 'name' | 'style' | 'opacity' | 'locked'>;
+}
+
+/** The bubble beside her: a window of its own, because it is wider than she is and changes sides. */
+export class BubbleWindow {
+  win: BrowserWindow | null = null;
+  private bubble: Bubble = { kind: 'none' };
+  private areas: Rect[] = [];
+  private place: BubblePlace | null = null;
+  private open = false;
+  private typing = false;
+  private pointer: NodeJS.Timeout | null = null;
+  private readonly needs: Needs;
+
+  constructor(needs: Needs) { this.needs = needs; }
+
+  view(): BubbleView | null {
+    const p = this.place;
+    return p && { bubble: this.bubble, ask: this.needs.ask(), side: p.side, tip: p.tip, height: p.height, ...this.needs.looks() };
+  }
+
+  show(b: Bubble): void { this.bubble = b; this.update(); }
+
+  /** Brings the window in line with what there is to show. */
+  update(): void {
+    const frame = this.needs.frame();
+    const wanted = !!frame && (this.bubble.kind === 'ask' ? !!this.needs.ask() : this.bubble.kind !== 'none' && this.needs.words());
+    if (!wanted) { this.hide(); return; }
+    this.follow();
+    const at = this.place!;
+    if (!this.win) {
+      const w = this.needs.create({ x: at.x, y: at.y, width: BUBBLE_WIDTH, height: at.height });
+      this.win = w;
+      this.passing = true;
+      w.setIgnoreMouseEvents(true);
+      w.once('ready-to-show', () => { if (this.open && !w.isDestroyed()) this.reveal(); });
+      w.on('blur', () => this.type(false));
+      w.on('closed', () => { if (this.win === w) this.win = null; });
+      w.webContents.on('render-process-gone', () => { if (!w.isDestroyed()) w.destroy(); });
+      this.open = true;
+      return;
+    }
+    this.win.webContents.send(CH.bubble, this.view());
+    if (!this.open) { this.open = true; this.reveal(); }
+    this.win.setAlwaysOnTop(this.needs.pinned(), 'screen-saver');
+  }
+
+  private reveal(): void {
+    if (!this.win) return;
+    this.win.setAlwaysOnTop(this.needs.pinned(), 'screen-saver');
+    this.win.showInactive();
+    this.pointer ??= setInterval(() => this.watch(), 50);
+  }
+
+  private hide(): void {
+    if (!this.open) return;
+    this.open = false;
+    this.type(false);
+    if (this.pointer) clearInterval(this.pointer);
+    this.pointer = null;
+    this.areas = [];
+    this.win?.webContents.send(CH.bubble, null);
+    this.win?.hide();
+  }
+
+  /** Keeps beside her while she is moved. */
+  follow(): void {
+    const f = this.needs.frame();
+    if (!f) return;
+    const before = this.place;
+    const p = this.place = bubblePlace(f, screen.getDisplayMatching(f).workArea, this.needs.shown());
+    if (!this.win || !before || (before.x === p.x && before.y === p.y && before.height === p.height && before.side === p.side && before.tip === p.tip)) return;
+    this.win.setBounds({ x: p.x, y: p.y, width: BUBBLE_WIDTH, height: p.height });
+    if (this.open && (before.side !== p.side || before.tip !== p.tip || before.height !== p.height)) this.win.webContents.send(CH.bubble, this.view());
+  }
+
+  raise(): void { if (this.open && this.needs.pinned() && !this.typing) this.win?.moveTop(); }
+
+  setAreas(areas: Rect[]): void { this.areas = areas; }
+
+  private passing = true;
+  /** Everything but the bubble itself lets the mouse through to what is below. */
+  private watch(): void {
+    if (!this.win || !this.place) return;
+    const p = screen.getCursorScreenPoint();
+    const at = { x: p.x - this.place.x, y: p.y - this.place.y };
+    const pass = !this.areas.some((a) => inside(at, a));
+    if (pass === this.passing) return;
+    this.passing = pass;
+    this.win.setIgnoreMouseEvents(pass);
+  }
+
+  /** It takes the keyboard only while an answer is being typed into it. */
+  type(on: boolean): void {
+    if (on === this.typing || !this.win) return;
+    this.typing = on;
+    this.win.setFocusable(on);
+    this.win.setSkipTaskbar(true);
+    if (on) this.win.focus();
+  }
+}
