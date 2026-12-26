@@ -4,6 +4,7 @@ import { STYLES } from '../../shared/secretary';
 import { outline } from '../../shared/bubble-layout';
 import type { AppState, BubbleStyle, FigureWindow } from '../../shared/types';
 import { Row, Segments } from '../ui/controls';
+import { Shortcut } from './Shortcut';
 import { useDesk, useDraft } from './useDesk';
 
 const act = window.api.desk.do;
@@ -69,6 +70,11 @@ export function RolePage({ app }: { app: AppState }) {
         <div className="chips" role="group" aria-label="語氣範本">{STYLES.map((s) => <button key={s.name} aria-pressed={style.trim() === s.text} onClick={() => { styleDone(); setStyle(s.text); }}>{s.name}</button>)}</div>
         <label className="long"><span className="sr">語氣與個性</span><textarea rows={5} maxLength={2000} value={style} onChange={(e) => setStyle(e.target.value)} onBlur={styleDone} /></label>
         <p className="hint after">點上面的範本再改，或直接寫：個性、口頭禪、不想聽到的話。下一句話就生效。</p>
+      </section>
+      <section>
+        <h2>直接說話</h2>
+        <Row label="點角色就能說話" note="氣泡下面會出現輸入框，打完按 Enter。點兩下是打開對話視窗" on={w.tap} onChange={(tap) => set({ tap })} />
+        <Shortcut name="快捷鍵" note="在哪個視窗都能按，再按一次就收起來" keys={w.key} app={app} onChange={(key) => set({ key })} />
       </section>
       <section>
         <h2>對話氣泡</h2>

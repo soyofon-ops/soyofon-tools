@@ -113,16 +113,19 @@ export function Clock({ settings: s, width, mode, now, label = '時鐘' }: { set
       </div>
     );
     const small = { y: 32, fontFamily: "'Noto Serif TC', serif", fontWeight: 600, fontSize: 22, filter: shade };
+    // the light comes from the left and is there most of the minute, so the words stand a little right of the middle to weigh against it
+    const dx = seconds ? 64 : 92;
+    const both = s.date && s.gameTime;
     return (
       <div className="clock" style={box}>
         <LightTrail now={now} />
         <Star path="starA" size={[28.75, 76.67]} now={now} />
         {svg('0 0 800 300', <>
-          <g transform="translate(23 0) skewX(-7)" fontFamily="Forum, serif" fontSize="178" textAnchor="middle" fill={ink} filter={shade}>
+          <g transform={`translate(${23 + dx} 0) skewX(-7)`} fontFamily="Forum, serif" fontSize="178" textAnchor="middle" fill={ink} filter={shade}>
             <Hours hm={hm} x={[208, 298, 424, 514]} y={186} colon={<text x="361" y="176" fontSize="134">:</text>} /></g>
-          {seconds && <Turn x={576} y={186} fontFamily="Forum, serif" fontSize={58} fill={inkAccent} filter={shade}>{sec}</Turn>}
-          {row && s.date && <text x="166" fill={inkSmall} {...small}>{long}</text>}
-          {row && s.gameTime && <text x={s.date ? 392 : 166} fill={inkAccent} {...small}>{game}</text>}
+          {seconds && <Turn x={576 + dx} y={186} fontFamily="Forum, serif" fontSize={58} fill={inkAccent} filter={shade}>{sec}</Turn>}
+          {row && s.date && <text x={(both ? 200 : 385) + dx} textAnchor={both ? 'start' : 'middle'} fill={inkSmall} {...small}>{long}</text>}
+          {row && s.gameTime && <text x={(both ? 572 : 385) + dx} textAnchor={both ? 'end' : 'middle'} fill={inkAccent} {...small}>{game}</text>}
         </>)}
       </div>
     );

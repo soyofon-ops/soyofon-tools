@@ -32,6 +32,7 @@ function useWords(stage: Stage | null) {
       }),
       window.api.bubble.onNext(() => { if (!s.next()) window.api.send({ type: 'secretary.talk' }); }),
       window.api.bubble.onHold((on) => { s.hold = on; }),
+      window.api.bubble.onStay((on) => s.stay(on)),
     ];
     const timer = setInterval(() => {
       const t = performance.now();
@@ -93,7 +94,10 @@ function Secretary() {
     press.current = null;
     window.api.float.drop();
     // a press that went nowhere was a click on her
-    if (p && Math.hypot(e.screenX - p.x, e.screenY - p.y) < 5 && performance.now() - p.at < 400) stage?.click(...spot(e));
+    if (p && Math.hypot(e.screenX - p.x, e.screenY - p.y) < 5 && performance.now() - p.at < 400) {
+      stage?.click(...spot(e));
+      if (w.tap) window.api.send({ type: 'secretary.speak' });
+    }
   };
   return (
     <div className="stage">
@@ -109,7 +113,7 @@ function Secretary() {
         onPointerDown={grab('move')} onPointerUp={release} onLostPointerCapture={() => window.api.float.drop()} onDoubleClick={talk} onPointerMove={(e) => setPointing(!!stage?.at(...spot(e)))} />}
       {hover.on && <>
         <div className="tools" style={{ [bubbleRight ? 'left' : 'right']: Math.max(4, Math.min(wide - 252, l.frame.x)), top: hover.low ? l.frame.y + 6 : 0 }}>
-          <button aria-label="說話" title={`和${name}說話`} onClick={talk}><Icon name="chat" /></button>
+          <button aria-label="說話" title={w.tap ? '打開對話視窗，看完整的對話' : `和${name}說話`} onClick={talk}><Icon name="chat" /></button>
           <button aria-label="模型設定" title="模型設定" onClick={() => window.api.send({ type: 'settings.open', page: 'figure' })}><Icon name="figure" /></button>
           <button aria-label={w.pinned ? '取消置頂' : '永遠置頂'} title={w.pinned ? '取消置頂' : '永遠置頂'} aria-pressed={w.pinned} onClick={() => set({ pinned: !w.pinned })}><Icon name="pin" /></button>
           <button aria-label="固定位置" title={w.locked ? '放開，可以再拖動和縮放' : '固定位置和大小，還是點得到'} aria-pressed={w.locked} onClick={() => set({ locked: !w.locked })}><Icon name={w.locked ? 'locked' : 'unlocked'} /></button>

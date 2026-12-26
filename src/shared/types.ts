@@ -75,6 +75,10 @@ export interface FigureWindow {
   /** Shows what she says in a bubble beside her. */
   words: boolean;
   bubble: BubbleStyle;
+  /** A click on her opens the bubble to type in. */
+  tap: boolean;
+  /** And so does this shortcut, from anywhere. */
+  key: string;
 }
 export type TrackKey = 'toggle' | 'restart' | 'align' | 'back';
 
@@ -119,6 +123,8 @@ export type Command =
   | { type: 'secretary.reset' }
   | { type: 'secretary.height'; value: number }
   | { type: 'secretary.talk' }
+  /** The bubble to type in, beside her. */
+  | { type: 'secretary.speak' }
   | { type: 'monitor.set'; patch: Partial<MonitorSettings> }
   | { type: 'monitor.clear' }
   /** While a new shortcut is being typed, the present ones must not swallow it. */

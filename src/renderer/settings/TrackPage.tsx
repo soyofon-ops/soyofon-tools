@@ -1,49 +1,8 @@
-import { useEffect, useState } from 'react';
-import { keyName, shortcutOf } from '../../shared/keys';
-import type { AppState, TrackKey, TrackSettings } from '../../shared/types';
+import type { AppState, TrackSettings } from '../../shared/types';
 import { Row, Segments } from '../ui/controls';
+import { Shortcut, TRACK_KEYS } from './Shortcut';
 
 const set = (patch: Partial<TrackSettings>) => window.api.send({ type: 'track.set', patch });
-
-const KEYS: { id: TrackKey; name: string; note: string }[] = [
-  { id: 'toggle', name: '開始或暫停', note: '從倒數開始，再按一次就停住' },
-  { id: 'align', name: '對齊', note: '慢了的時候，在按下 GCD 的同時按，軸會接到那一個 GCD' },
-  { id: 'back', name: '退一個 GCD', note: '漏打一個 GCD 時用' },
-  { id: 'restart', name: '從頭開始', note: '回到倒數並馬上開始' },
-];
-
-function Shortcut({ id, name, note, track, taken }: { id: TrackKey; name: string; note: string; track: TrackSettings; taken: string[] }) {
-  const [typing, setTyping] = useState(false);
-  const [problem, setProblem] = useState('');
-  useEffect(() => {
-    if (!typing) return;
-    window.api.send({ type: 'keys.pause', value: true });
-    const key = (e: KeyboardEvent) => {
-      e.preventDefault();
-      e.stopPropagation();
-      if (e.code === 'Escape') { setProblem(''); setTyping(false); return; }
-      const s = shortcutOf(e);
-      if (!s) return;
-      if ('problem' in s) { setProblem(s.problem); return; }
-      const other = KEYS.find((k) => k.id !== id && track.keys[k.id] === s.keys);
-      if (other || ['Control+Alt+L', 'Control+Alt+R'].includes(s.keys)) { setProblem(`${keyName(s.keys)} 已經用在「${other?.name ?? (s.keys.endsWith('L') ? '鎖定' : '錄製')}」`); return; }
-      setProblem('');
-      set({ keys: { ...track.keys, [id]: s.keys } });
-      setTyping(false);
-    };
-    const stop = () => setTyping(false);
-    window.addEventListener('keydown', key, true);
-    window.addEventListener('blur', stop);
-    return () => { window.removeEventListener('keydown', key, true); window.removeEventListener('blur', stop); window.api.send({ type: 'keys.pause', value: false }); };
-  }, [typing, id, track.keys]);
-  const used = taken.includes(keyName(track.keys[id]));
-  return (
-    <div className="row">
-      <div className="grow">{name}<small className={problem || used ? 'bad' : ''}>{problem || (used ? '這組鍵被別的程式用掉了，請換一組' : note)}</small></div>
-      <button className="line key" aria-label={`${name}的快捷鍵，現在是 ${keyName(track.keys[id])}`} onClick={() => { setProblem(''); setTyping(!typing); }}>{typing ? '按下新的鍵…' : keyName(track.keys[id])}</button>
-    </div>
-  );
-}
 
 export function TrackPage({ app }: { app: AppState }) {
   const t = app.track;
@@ -65,7 +24,7 @@ export function TrackPage({ app }: { app: AppState }) {
       <section>
         <h2>快捷鍵</h2>
         <p className="hint">浮動軸打開時，遊戲在前景也按得到。鎖定所有浮動視窗是 Ctrl+Alt+L。</p>
-        {KEYS.map((k) => <Shortcut key={k.id} {...k} track={t} taken={app.shortcutsTaken} />)}
+        {TRACK_KEYS.map((k) => <Shortcut key={k.id} name={k.name} note={k.note} keys={t.keys[k.id]} app={app} onChange={(keys) => set({ keys: { ...t.keys, [k.id]: keys } })} />)}
       </section>
       <section>
         <h2>外觀</h2>

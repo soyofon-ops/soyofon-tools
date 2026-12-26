@@ -9,6 +9,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid #e2ff8c; outline-
 .right .bubble { left: 40px; }
 .bubble[data-area] { cursor: pointer; }
 .say, .ask, .works { width: 334px; }
+.none { min-width: 150px; }
 .shape { position: absolute; left: -2px; top: -10px; overflow: visible; }
 .right .shape { left: auto; right: -2px; transform: scaleX(-1); }
 .shape path { fill: rgba(4, 38, 50, 0.88); stroke: #3df0cb; stroke-width: 1.500; filter: drop-shadow(0 0 5px rgba(61, 240, 203, 0.45)); }
@@ -55,10 +56,23 @@ button:focus-visible, input:focus-visible { outline: 2px solid #e2ff8c; outline-
 .own div { display: flex; gap: 8px; }
 .own button { flex: 1; min-height: 40px; border: 1.5px solid #4c9a97; background: transparent; color: #a8ffe6; font-size: 14px; }
 .own .go { border-color: #3df0cb; background: #3df0cb; color: #03141d; font-weight: 600; }
+.talk { display: flex; flex-direction: column; gap: 6px; padding: 10px 10px 6px; border: 1.5px solid #e2ff8c; background: rgba(5, 44, 57, 0.96); }
+.talk .line { display: flex; align-items: flex-end; gap: 8px; }
+.talk textarea { flex: 1; min-width: 0; box-sizing: border-box; min-height: 42px; max-height: 118px; padding: 8px 12px; border: 1.5px solid #4c9a97; border-radius: 10px; background: #03161f; color: inherit; font: inherit; font-size: 15px; line-height: 23px; resize: none; user-select: text; }
+.talk textarea:focus { outline: none; border-color: #3df0cb; }
+.talk textarea::placeholder { color: #7fb5ae; }
+.talk .go { flex: none; display: flex; align-items: center; justify-content: center; width: 42px; height: 42px; padding: 0; border: 0; border-radius: 10px; background: #3df0cb; color: #03141d; }
+.talk .halt { background: #ff9f8a; color: #3a0f08; }
+.tips { display: flex; align-items: center; gap: 2px; padding-left: 4px; font-size: 13px; color: #9fd0c9; }
+.tips span { flex: 1; }
+.tips button { display: flex; align-items: center; justify-content: center; width: 30px; height: 28px; padding: 0; border: 0; border-radius: 7px; background: transparent; color: #a8ffe6; }
+.tips button:hover { background: rgba(61, 240, 203, 0.18); }
+.foot { display: flex; flex-direction: column; gap: 10px; }
+.mine { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
 .mine { width: fit-content; max-width: 100%; box-sizing: border-box; margin-left: auto; padding: 9px 18px; background: #3df0cb; color: #03141d; font-weight: 600; overflow-wrap: anywhere; }
 
-.glass .choice, .glass .own, .glass .mine { border-radius: 18px 18px 5px 18px; }
-.glass.right .choice, .glass.right .own, .glass.right .mine { border-radius: 18px 18px 18px 5px; }
+.glass .choice, .glass .own, .glass .talk, .glass .mine { border-radius: 18px 18px 5px 18px; }
+.glass.right .choice, .glass.right .own, .glass.right .talk, .glass.right .mine { border-radius: 18px 18px 18px 5px; }
 .glass .send, .glass .extra button, .glass .own button { border-radius: 22px; }
 .glass .choice:hover, .glass .choice[aria-pressed='true'] { border-color: #3df0cb; background: rgba(10, 72, 82, 0.95); }
 .glass .extra button:hover { border-color: #3df0cb; background: rgba(10, 72, 82, 0.95); }
@@ -83,8 +97,9 @@ button:focus-visible, input:focus-visible { outline: 2px solid #e2ff8c; outline-
 .game .send { width: 298px; margin-left: 27px; }
 .game .extra button { background: linear-gradient(#4c9a97, #4c9a97) 0 100% / 100% 2px no-repeat rgba(3, 32, 44, 0.94); padding: 0 24px; }
 .game .extra button:hover { background: #e2ff8c; color: #03141d; }
-.game .own { clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px)); border-color: transparent; box-shadow: inset 0 3px #e2ff8c; }
-.game .own input { border-radius: 0; }
+.game .own, .game .talk { clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px)); border-color: transparent; box-shadow: inset 0 3px #e2ff8c; }
+.game .own input, .game .talk textarea, .game .talk .go, .game .tips button { border-radius: 0; }
+.game .talk { padding: 13px 14px 8px; }
 .game .mine { background: #e2ff8c; padding: 9px 30px; }
 .game .bars i, .game .works li i { border-radius: 0; }
 @keyframes wink { 0%, 60%, 100% { opacity: 0.35; } 30% { opacity: 1; } }

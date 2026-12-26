@@ -25,6 +25,25 @@ function Own({ back, send }: { back: () => void; send: (t: string) => void }) {
   );
 }
 
+/** What the user wants to say. Enter sends it, but not the Enter that picks a word while writing Chinese. */
+function Say({ v, field, text, set, send }: { v: BubbleView; field: React.RefObject<HTMLTextAreaElement | null>; text: string; set: (t: string) => void; send: () => void }) {
+  useLayoutEffect(() => { const f = field.current; if (f) { f.style.height = 'auto'; f.style.height = `${Math.min(118, f.scrollHeight + 3)}px`; } }, [text]);
+  return (
+    <form className="talk" data-area onPointerDown={() => link.type(true)} onSubmit={(e) => { e.preventDefault(); send(); }}>
+      <div className="line">
+        <textarea ref={field} rows={1} value={text} maxLength={20000} aria-label={`對${v.name}說`} placeholder={v.busy ? '可以先打，說完再送' : `對${v.name}說`} onChange={(e) => set(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+            if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } else if (e.key === 'Escape') { e.preventDefault(); link.close(); }
+          }} />
+        {v.busy ? <button type="button" className="go halt" aria-label="停止" title="停止" onClick={() => window.api.desk.do({ type: 'stop' })}><Icon name="stop" size={18} /></button>
+          : <button className="go" aria-label="送出" title="送出" disabled={!text.trim()}><Icon name="send" size={18} /></button>}
+      </div>
+      <div className="tips"><span>Enter 送出，Esc 收起</span><button type="button" aria-label="打開對話視窗" title="打開對話視窗" onClick={() => window.api.send({ type: 'secretary.talk' })}><Icon name="chat" size={16} /></button><button type="button" aria-label="收起" title="收起" onClick={link.close}><Icon name="close" size={16} /></button></div>
+    </form>
+  );
+}
+
 function Talk() {
   const [v, setV] = useState<BubbleView | null>(null);
   const [own, setOwn] = useState(false);
@@ -34,12 +53,34 @@ function Talk() {
   const foot = useRef<HTMLDivElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const a = useAsk(v?.ask ?? null);
+  // kept while the field is away, so nothing half written is lost
+  const [draft, setDraft] = useState('');
+  const [away, setAway] = useState(false);
+  const field = useRef<HTMLTextAreaElement>(null);
+  const seen = useRef(0);
   useEffect(() => { void link.load().then(setV); return link.on(setV); }, []);
   useEffect(() => { setOwn(false); }, [v?.ask?.id, a.at]);
   // the answer just given stays a moment, so that one sees it was heard
   useEffect(() => { if (!mine) return; const t = setTimeout(() => setMine(''), 2600); return () => clearTimeout(t); }, [mine]);
   const b = v?.bubble;
   const asking = b?.kind === 'ask' && !!a.q;
+  // the keyboard is only taken when it was asked for, not when the field comes back after a question
+  useEffect(() => {
+    if (!v?.input || v.focus === seen.current) return;
+    seen.current = v.focus;
+    setAway(false);
+    if (asking) setOwn(true); else { link.type(true); field.current?.focus(); }
+  }, [v?.input, v?.focus]);
+  useEffect(() => {
+    const [out, back] = [() => setAway(true), () => setAway(false)];
+    window.addEventListener('blur', out);
+    window.addEventListener('focus', back);
+    return () => { window.removeEventListener('blur', out); window.removeEventListener('focus', back); };
+  }, []);
+  // left alone with nothing in it and nothing to read, it goes by itself
+  const idle = !!v?.input && away && !draft.trim() && b?.kind === 'none' && !v.busy;
+  useEffect(() => { if (idle) link.close(); }, [idle]);
+  const say = () => { const t = draft.trim(); if (!t || v?.busy) return; setMine(t); setDraft(''); window.api.desk.do({ type: 'say', text: t }); };
   // measured after every change, and the see-through rest is told to let the mouse pass
   useLayoutEffect(() => {
     const [h, f] = [head.current, foot.current];
@@ -47,7 +88,7 @@ function Talk() {
     setSize((s) => (s.w === next.w && s.h === next.h && s.below === next.below ? s : next));
     link.areas([...(root.current?.querySelectorAll('[data-area]') ?? [])].map((e) => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; }));
   });
-  if (!v || !b || (b.kind === 'none' && !mine)) return null;
+  if (!v || !b || (b.kind === 'none' && !mine && !v.input)) return null;
 
   const { top, at } = stack(v.tip, size.h, size.below, v.height);
   const pickMine = (t: string) => { setMine(t); };
@@ -62,6 +103,7 @@ function Talk() {
   } else if (asking) {
     body = <>{a.count > 1 ? <span className="step"><span>第 {a.at + 1} 題，共 {a.count} 題</span><span className="bars" aria-hidden="true">{v.ask!.questions.map((_, i) => <i key={i} data-on={i < a.at ? 'done' : i === a.at ? 'now' : undefined} />)}</span></span> : <Name>{v.name}</Name>}<p>{a.q!.question}</p></>;
   }
+  else if (v.input) body = <><Name>{v.name}</Name><p>我在聽。</p></>;
   // a click on the words turns the page; a question has its own buttons
   const turns = (b.kind === 'say' || b.kind === 'works') && !v.locked;
   return (
@@ -90,6 +132,7 @@ function Talk() {
           </div>
         ))}
         {!asking && mine && <div className="mine">{mine}</div>}
+        {!asking && v.input && <Say v={v} field={field} text={draft} set={setDraft} send={say} />}
       </div>
     </div>
   );

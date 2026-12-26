@@ -261,9 +261,29 @@ function makeBubble(): BubbleWindow {
     words: () => state.secretary.words,
     pinned: () => state.secretary.pinned,
     ask: () => desk.ask,
-    looks: () => ({ name: state.helper.name, style: state.secretary.bubble, opacity: state.secretary.opacity, locked: state.secretary.through }),
+    looks: () => ({ name: state.helper.name, style: state.secretary.bubble, opacity: state.secretary.opacity, locked: state.secretary.through, busy: state.helper.busy }),
+    typing: (on) => figure.win?.webContents.send(CH.bubbleStay, on),
   });
 }
+
+/** The bubble to type in. If she was put away she comes back for it; where she cannot stand, the talk window has to do. */
+let calling: NodeJS.Timeout | null = null;
+function speak(): void {
+  if (calling) return;
+  hidePanel();
+  if (!state.secretary.visible) setSecretary({ visible: true });
+  if (state.hideInFullscreen && coveredByFullscreen) { openChat(); return; }
+  if (bubble.placed) { bubble.speak(); return; }
+  const from = Date.now();
+  calling = setInterval(() => {
+    if (!bubble.placed && Date.now() - from < 5000) return;
+    clearInterval(calling!);
+    calling = null;
+    if (bubble.placed) bubble.speak(); else openChat();
+  }, 80);
+}
+/** The same shortcut puts it away again. */
+const speakKey = () => { if (bubble.listening) bubble.close(); else speak(); };
 
 /** Her window, which also keeps time for the bubble, hears everything first. */
 function cue(c: Cue): void {
@@ -295,8 +315,10 @@ function applyFigure(): void {
 
 function setSecretary(patch: Partial<FigureWindow>): void {
   const first = !state.secretary.visible && patch.visible;
+  const { key } = state.secretary;
   set({ secretary: cleanFigureWindow({ ...state.secretary, ...patch }, state.secretary) });
   if (first) figure.settle();
+  if (key !== state.secretary.key) listen();
 }
 
 const helper = (): AppState['helper'] => ({ name: desk.settings.persona.name.trim() || '秘書', busy: desk.working });
@@ -479,6 +501,7 @@ function listen(): void {
   if (keysPaused) return;
   const want: [string, () => void][] = [
     [LOCK_KEY, toggleLock],
+    [state.secretary.key, speakKey],
     [RECORD_KEY, () => (state.recording ? stopRecording() : startRecording())],
     ...(state.track.visible ? (Object.keys(state.track.keys) as TrackKey[]).map((k): [string, () => void] => [state.track.keys[k], () => doTrack(k)]) : []),
   ];
@@ -615,7 +638,8 @@ function run(c: Command): void {
     case 'secretary.set': setSecretary(c.patch); break;
     case 'secretary.reset': figure.place = figureHome(); figure.put(); setSecretary({ visible: true }); break;
     case 'secretary.height': setHeight(c.value); break;
-    case 'secretary.talk': openChat(); break;
+    case 'secretary.talk': bubble.close(); openChat(); break;
+    case 'secretary.speak': speak(); break;
     case 'keys.pause': keysPaused = c.value; listen(); break;
     case 'app.set': setApp(c.patch); break;
     case 'settings.open': openSettings(c.page); break;
@@ -686,6 +710,7 @@ function wire(): void {
   ipcMain.on(CH.bubbleAreas, (e, a: Rect[]) => { if (from(e, bubble.win) && Array.isArray(a)) bubble.setAreas(a); });
   ipcMain.on(CH.bubbleType, (e, on: unknown) => { if (from(e, bubble.win)) bubble.type(on === true); });
   ipcMain.on(CH.bubbleHold, (e, on: unknown) => { if (from(e, bubble.win)) figure.win?.webContents.send(CH.bubbleHold, on === true); });
+  ipcMain.on(CH.bubbleClose, (e) => { if (from(e, bubble.win)) bubble.close(); });
   ipcMain.on(CH.bubbleNext, (e) => { if (from(e, bubble.win)) figure.win?.webContents.send(CH.bubbleNext); });
   ipcMain.handle(CH.trackGet, (e) => (from(e, track.win) ? { file: plans.current(), pictures: plans.pictures() } : null));
   ipcMain.handle(CH.trackSync, moment);

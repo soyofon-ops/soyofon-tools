@@ -21,3 +21,11 @@ describe('rest between movements', () => {
     expect(cleanFigureSettings({ rest: 999 }, none).rest).toBe(120);
   });
 });
+
+describe('talking to her', () => {
+  it('has a shortcut of its own, and never one that cannot work', () => {
+    expect(cleanFigureWindow({})).toMatchObject({ tap: true, key: 'Control+Alt+C' });
+    expect(cleanFigureWindow({ tap: false, key: 'Control+Shift+Space' })).toMatchObject({ tap: false, key: 'Control+Shift+Space' });
+    expect(cleanFigureWindow({ key: 'rm -rf' }).key).toBe('Control+Alt+C');
+  });
+});

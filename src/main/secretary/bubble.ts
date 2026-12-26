@@ -6,7 +6,7 @@ import type { Ask } from '../../shared/secretary';
 import type { Bubble } from '../../shared/speaker';
 import type { BubbleStyle, Rect } from '../../shared/types';
 
-export interface BubbleView { bubble: Bubble; ask: Ask | null; side: BubblePlace['side']; tip: number; height: number; name: string; style: BubbleStyle; opacity: number; /** Only questions can be clicked. */ locked: boolean }
+export interface BubbleView { bubble: Bubble; ask: Ask | null; side: BubblePlace['side']; tip: number; height: number; name: string; style: BubbleStyle; opacity: number; /** Only questions can be clicked. */ locked: boolean; /** The field to type in is open. */ input: boolean; /** Goes up each time the keyboard is wanted there. */ focus: number; busy: boolean }
 
 interface Needs {
   create: (at: Rect) => BrowserWindow;
@@ -16,7 +16,8 @@ interface Needs {
   words: () => boolean;
   pinned: () => boolean;
   ask: () => Ask | null;
-  looks: () => Pick<BubbleView, 'name' | 'style' | 'opacity' | 'locked'>;
+  looks: () => Pick<BubbleView, 'name' | 'style' | 'opacity' | 'locked' | 'busy'>;
+  typing: (on: boolean) => void;
 }
 
 /** The bubble beside her: a window of its own, because it is wider than she is and changes sides. */
@@ -27,6 +28,8 @@ export class BubbleWindow {
   private place: BubblePlace | null = null;
   private open = false;
   private typing = false;
+  private input = false;
+  private focus = 0;
   private pointer: NodeJS.Timeout | null = null;
   private readonly needs: Needs;
 
@@ -34,15 +37,23 @@ export class BubbleWindow {
 
   view(): BubbleView | null {
     const p = this.place;
-    return p && { bubble: this.bubble, ask: this.needs.ask(), side: p.side, tip: p.tip, height: p.height, ...this.needs.looks() };
+    return p && { bubble: this.bubble, ask: this.needs.ask(), side: p.side, tip: p.tip, height: p.height, input: this.input, focus: this.focus, ...this.needs.looks() };
   }
 
   show(b: Bubble): void { this.bubble = b; this.update(); }
 
+  /** Opens the field to type in, or brings the keyboard back to it. */
+  speak(): void { this.input = true; this.focus++; this.update(); }
+  /** It is open and has the keyboard. */
+  get listening(): boolean { return this.input && this.typing; }
+  close(): void { if (!this.input) return; this.input = false; this.type(false); this.update(); }
+  get placed(): boolean { return !!this.needs.frame(); }
+
   /** Brings the window in line with what there is to show. */
   update(): void {
     const frame = this.needs.frame();
-    const wanted = !!frame && (this.bubble.kind === 'ask' ? !!this.needs.ask() : this.bubble.kind !== 'none' && this.needs.words());
+    if (!frame) this.input = false;
+    const wanted = !!frame && (this.input || (this.bubble.kind === 'ask' ? !!this.needs.ask() : this.bubble.kind !== 'none' && this.needs.words()));
     if (!wanted) { this.hide(); return; }
     this.follow();
     const at = this.place!;
@@ -112,8 +123,9 @@ export class BubbleWindow {
   type(on: boolean): void {
     if (on === this.typing || !this.win) return;
     this.typing = on;
+    this.needs.typing(on);
     this.win.setFocusable(on);
     this.win.setSkipTaskbar(true);
-    if (on) this.win.focus();
+    if (on) this.win.focus(); else if (this.win.isFocused()) this.win.blur();
   }
 }

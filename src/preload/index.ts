@@ -68,11 +68,15 @@ const api = {
     show: (b: Bubble) => ipcRenderer.send(CH.bubbleShow, b),
     onNext: (fn: () => void) => on<undefined>(CH.bubbleNext, fn),
     onHold: (fn: (on: boolean) => void) => on(CH.bubbleHold, fn),
+    /** Somebody is typing to her: what she said last stays to be read. */
+    onStay: (fn: (on: boolean) => void) => on(CH.bubbleStay, fn),
     load: (): Promise<BubbleView | null> => ipcRenderer.invoke(CH.bubbleGet),
     on: (fn: (v: BubbleView | null) => void) => on(CH.bubble, fn),
     /** The places that can be clicked. The mouse goes through everywhere else. */
     areas: (r: Rect[]) => ipcRenderer.send(CH.bubbleAreas, r),
     type: (on: boolean) => ipcRenderer.send(CH.bubbleType, on),
+    /** Puts the field to type in away. */
+    close: () => ipcRenderer.send(CH.bubbleClose),
     next: () => ipcRenderer.send(CH.bubbleNext),
     hold: (on: boolean) => ipcRenderer.send(CH.bubbleHold, on),
   },

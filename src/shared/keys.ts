@@ -18,6 +18,8 @@ export function shortcutOf(e: { code: string; ctrlKey: boolean; altKey: boolean;
 
 const VALID = /^(?:(?:Control|Alt|Shift)\+){0,3}(?:[A-Z0-9]|F\d{1,2}|num\d|numadd|numsub|nummult|numdiv|numdec|Space|Home|End|PageUp|PageDown|Insert|Delete|Up|Down|Left|Right)$/;
 
+export const cleanKey = (v: unknown, d: string): string => (typeof v === 'string' && VALID.test(v) ? v : d);
+
 export function cleanKeys(v: unknown, d: Record<TrackKey, string>): Record<TrackKey, string> {
   const o = v && typeof v === 'object' ? (v as Record<string, unknown>) : {};
   const out = { ...d };

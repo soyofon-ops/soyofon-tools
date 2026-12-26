@@ -1,7 +1,7 @@
 import { FF14 } from './game-time';
 import { MAX_WIDTH, MIN_WIDTH } from './clock-layout';
 import { FIGURE_HIGH, FIGURE_USUAL } from './figure-layout';
-import { cleanKeys } from './keys';
+import { cleanKey, cleanKeys } from './keys';
 import { TRACK_MAX, TRACK_MIN } from './track';
 import type { CheckId, ClockSettings, FigureWindow, MonitorSettings, Region, ResizeMode, TrackSettings, Verdict } from './types';
 
@@ -32,7 +32,7 @@ export const DEFAULTS: Saved = {
   },
   trackPlace: null,
   monitor: { on: false, tolerance: 0.15, red: true, shake: true, sound: false, follow: true },
-  secretary: { visible: false, pinned: true, locked: false, through: false, opacity: 100, words: true, bubble: 'glass' },
+  secretary: { visible: false, pinned: true, locked: false, through: false, opacity: 100, words: true, bubble: 'glass', tap: true, key: 'Control+Alt+C' },
   secretaryPlace: null,
   trackSeen: false,
   openAtLogin: false,
@@ -105,7 +105,8 @@ export function cleanFigureWindow(v: unknown, d: FigureWindow = DEFAULTS.secreta
   const f = obj(v);
   return { visible: flag(f['visible'], d.visible), pinned: flag(f['pinned'], d.pinned), locked: flag(f['locked'], d.locked),
     // up to 0.8.0 locking did both
-    through: flag(f['through'], f['locked'] === true || d.through), opacity: num(f['opacity'], d.opacity, 30, 100), words: flag(f['words'], d.words), bubble: one(f['bubble'], ['glass', 'game'], d.bubble) };
+    through: flag(f['through'], f['locked'] === true || d.through), opacity: num(f['opacity'], d.opacity, 30, 100), words: flag(f['words'], d.words), bubble: one(f['bubble'], ['glass', 'game'], d.bubble),
+    tap: flag(f['tap'], d.tap), key: cleanKey(f['key'], d.key) };
 }
 
 /** Whatever is in the file, the program gets settings it can use. */

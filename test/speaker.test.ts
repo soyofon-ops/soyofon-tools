@@ -106,3 +106,20 @@ describe('where the bubble goes', () => {
     for (const st of ['glass', 'game'] as const) for (const h of [46, 60, 150, 260]) for (const at of [-10, 20, h, h + 40]) expect(outline(st, 200, h, at)).not.toMatch(/NaN|Infinity/);
   });
 });
+
+describe('typing to her', () => {
+  it('keeps what she said last until the field is left', () => {
+    const s = new Speaker();
+    s.stay(true);
+    s.begin();
+    s.say(['好，我記下了。']);
+    s.end();
+    let last = s.tick(0);
+    for (let t = 0; t < 60; t += 0.05) last = s.tick(0.05);
+    expect(last.bubble).toMatchObject({ kind: 'say', text: '好，我記下了。' });
+    s.stay(false);
+    expect(s.tick(0.05).bubble.kind).toBe('say');
+    for (let t = 0; t < 20; t += 0.05) last = s.tick(0.05);
+    expect(last.bubble.kind).toBe('none');
+  });
+});

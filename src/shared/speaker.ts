@@ -53,6 +53,8 @@ export const REST = '後面還有一些，點這裡看全文。';
 export class Speaker {
   /** The pointer rests on the bubble, so nothing turns over by itself. */
   hold = false;
+  /** The last page stays, because an answer to it is being typed. */
+  private stays = false;
   private texts: string[][] = [];
   private part = 0;
   private page = 0;
@@ -76,6 +78,8 @@ export class Speaker {
   }
   question(text: string | null): void { this.ask = text ?? ''; this.talk = Math.min(3, this.ask.length / SPEED); }
   work(works: WorkLine[]): void { this.works = works; }
+
+  stay(on: boolean): void { this.stays = on; if (!on) this.wait = 0; }
 
   /** The bubble was clicked. False when there is nothing left to turn to. */
   next(): boolean {
@@ -118,7 +122,7 @@ export class Speaker {
     if (p && this.wait < 1.4) return { bubble: say(), ...still };
     if (this.works.some((w) => w.state === 'working' || w.state === 'waiting')) return { bubble: { kind: 'works', works: this.works }, ...still };
     if (this.busy) return { bubble: { kind: 'think' }, ...still };
-    if (p && this.wait < 4 + Math.min(12, p.length * 0.09)) return { bubble: say(), ...still };
+    if (p && (this.stays || this.wait < 4 + Math.min(12, p.length * 0.09))) return { bubble: say(), ...still };
     const finished = !this.over;
     if (finished) this.clear();
     return { bubble: { kind: 'none' }, mouth: 0, finished };

@@ -6,6 +6,6 @@ export const CH = {
   rotationGet: 'rotation:get', rotationSave: 'rotation:save', rotationPage: 'rotation:page', pictureSave: 'picture:save', pictureClear: 'picture:clear',
   picked: 'select:picked', selectCancel: 'select:cancel',
   watchConfig: 'watch:config', watchReading: 'watch:reading', watchBeat: 'watch:beat', watchMiddle: 'watch:middle', monitor: 'monitor',
-  deskGet: 'desk:get', desk: 'desk', deskDo: 'desk:do', chatGet: 'desk:chat-get', chat: 'desk:chat', cue: 'desk:cue', eyes: 'desk:eyes', bubbleShow: 'bubble:show', bubbleGet: 'bubble:get', bubble: 'bubble', bubbleAreas: 'bubble:areas', bubbleType: 'bubble:type', bubbleNext: 'bubble:next', bubbleHold: 'bubble:hold',
+  deskGet: 'desk:get', desk: 'desk', deskDo: 'desk:do', chatGet: 'desk:chat-get', chat: 'desk:chat', cue: 'desk:cue', eyes: 'desk:eyes', bubbleShow: 'bubble:show', bubbleClose: 'bubble:close', bubbleStay: 'bubble:stay', bubbleGet: 'bubble:get', bubble: 'bubble', bubbleAreas: 'bubble:areas', bubbleType: 'bubble:type', bubbleNext: 'bubble:next', bubbleHold: 'bubble:hold',
   recordStart: 'record:start', recordStop: 'record:stop', recordChunk: 'record:chunk', recordEvents: 'record:events',
 } as const;
