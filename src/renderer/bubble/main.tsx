@@ -55,7 +55,8 @@ function Talk() {
   const a = useAsk(v?.ask ?? null);
   // kept while the field is away, so nothing half written is lost
   const [draft, setDraft] = useState('');
-  const [away, setAway] = useState(false);
+  // for which opening the keyboard went elsewhere. An earlier one says nothing about this one
+  const [left, setLeft] = useState(0);
   const field = useRef<HTMLTextAreaElement>(null);
   const seen = useRef(0);
   useEffect(() => { void link.load().then(setV); return link.on(setV); }, []);
@@ -68,18 +69,22 @@ function Talk() {
   useEffect(() => {
     if (!v?.input || v.focus === seen.current) return;
     seen.current = v.focus;
-    setAway(false);
     if (asking) setOwn(true); else { link.type(true); field.current?.focus(); }
   }, [v?.input, v?.focus]);
   useEffect(() => {
-    const [out, back] = [() => setAway(true), () => setAway(false)];
+    const [out, back] = [() => setLeft(seen.current), () => setLeft(0)];
     window.addEventListener('blur', out);
     window.addEventListener('focus', back);
     return () => { window.removeEventListener('blur', out); window.removeEventListener('focus', back); };
   }, []);
   // left alone with nothing in it and nothing to read, it goes by itself
-  const idle = !!v?.input && away && !draft.trim() && b?.kind === 'none' && !v.busy;
-  useEffect(() => { if (idle) link.close(); }, [idle]);
+  const idle = !!v?.input && left === v.focus && !draft.trim() && b?.kind === 'none' && !v.busy;
+  // not at once: while a window opens, the keyboard can go back and forth for a moment
+  useEffect(() => {
+    if (!idle) return;
+    const t = setTimeout(() => { if (!document.hasFocus()) link.close(); }, 350);
+    return () => clearTimeout(t);
+  }, [idle]);
   const say = () => { const t = draft.trim(); if (!t || v?.busy) return; setMine(t); setDraft(''); window.api.desk.do({ type: 'say', text: t }); };
   // measured after every change, and the see-through rest is told to let the mouse pass
   useLayoutEffect(() => {

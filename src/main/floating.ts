@@ -1,7 +1,7 @@
 import { screen, type BrowserWindow } from 'electron';
 import { CH } from '../shared/channels';
 import { TOOLBAR } from '../shared/clock-layout';
-import { inside, keepReachable } from '../shared/geometry';
+import { inside, keepReachable, SHAKE } from '../shared/geometry';
 import type { Rect } from '../shared/types';
 
 export interface Place { x: number; y: number; width: number }
@@ -101,7 +101,7 @@ export class Floating {
         const { x, y } = this.place;
         const area: Rect = this.hovering ? { x, y, ...l.window } : { ...l.frame, x: x + l.frame.x, y: y + l.frame.y };
         this.setHover(inside(screen.getCursorScreenPoint(), area));
-      }, 80);
+      }, 33);
     } else if (!needed) {
       if (this.pointer) clearInterval(this.pointer);
       this.pointer = null;
@@ -127,10 +127,14 @@ export class Floating {
       const a = screen.getDisplayMatching({ x: start.x, y: start.y, ...size }).bounds;
       this.win.setBounds({ x: start.x, y: start.y, width: Math.max(size.width, a.x + a.width - start.x), height: Math.max(size.height, a.y + a.height - start.y) });
     }
+    let off = false;
     const step = () => {
       const p = screen.getCursorScreenPoint();
       const dx = p.x - from.x;
       const dy = p.y - from.y;
+      // a hand that shakes a little while clicking does not move anything
+      if (!off && kind === 'move' && Math.hypot(dx, dy) <= SHAKE) return;
+      off = true;
       const next = kind === 'move' ? { ...start, x: start.x + dx, y: start.y + dy } : { ...start, width: this.kind.pulled(start.width, dx, dy) };
       if (next.x === this.place.x && next.y === this.place.y && next.width === this.place.width) return;
       this.place = next;

@@ -7,3 +7,4 @@ body { font-family: 'Segoe UI', 'PingFang TC', 'Microsoft JhengHei UI', 'Noto Sa
 .blank .soft { color: #9fd0c9; font-size: 13px; }
 .frame.fixed { border-color: transparent; background: transparent; cursor: default; }
 .frame.fixed.spot { cursor: pointer; }
+.frame.calm { border-color: transparent; outline-color: transparent; box-shadow: none; background: transparent; }

@@ -37,3 +37,6 @@ export function panelPlace(tray: Rect, size: { width: number; height: number }, 
     y: cy > work.y + work.height / 2 ? Math.round(work.y + work.height - size.height - gap) : work.y + gap,
   };
 }
+
+/** A press that moves no further than this is a click, beyond it a drag. */
+export const SHAKE = 6;

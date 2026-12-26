@@ -63,7 +63,8 @@ export class BubbleWindow {
       this.passing = true;
       w.setIgnoreMouseEvents(true);
       w.once('ready-to-show', () => { if (this.open && !w.isDestroyed()) this.reveal(); });
-      w.on('blur', () => this.type(false));
+      // the keyboard can come right back while the window opens
+      w.on('blur', () => setTimeout(() => { if (this.win === w && !w.isDestroyed() && !w.isFocused()) this.type(false); }, 150));
       w.on('closed', () => { if (this.win === w) this.win = null; });
       w.webContents.on('render-process-gone', () => { if (!w.isDestroyed()) w.destroy(); });
       this.open = true;
@@ -78,6 +79,7 @@ export class BubbleWindow {
     if (!this.win) return;
     this.win.setAlwaysOnTop(this.needs.pinned(), 'screen-saver');
     this.win.showInactive();
+    if (this.typing) this.take();
     this.pointer ??= setInterval(() => this.watch(), 50);
   }
 
@@ -121,11 +123,23 @@ export class BubbleWindow {
 
   /** It takes the keyboard only while an answer is being typed into it. */
   type(on: boolean): void {
-    if (on === this.typing || !this.win) return;
-    this.typing = on;
-    this.needs.typing(on);
-    this.win.setFocusable(on);
-    this.win.setSkipTaskbar(true);
-    if (on) this.win.focus(); else if (this.win.isFocused()) this.win.blur();
+    if (!this.win || (!on && !this.typing)) return;
+    if (on !== this.typing) {
+      this.typing = on;
+      this.needs.typing(on);
+      this.win.setFocusable(on);
+      this.win.setSkipTaskbar(true);
+    }
+    if (on) this.take(); else if (this.win.isFocused()) this.win.blur();
+  }
+
+  private taking: NodeJS.Timeout | null = null;
+  /** Asks for the keyboard until it has it: the first time can be too early for a window that is just coming up. */
+  private take(tries = 6): void {
+    if (this.taking) clearTimeout(this.taking);
+    this.taking = null;
+    if (!this.win || this.win.isDestroyed() || !this.typing || this.win.isFocused()) return;
+    if (this.win.isVisible()) this.win.focus();
+    if (tries > 1) this.taking = setTimeout(() => this.take(tries - 1), 70);
   }
 }

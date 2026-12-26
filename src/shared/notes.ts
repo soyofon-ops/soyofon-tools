@@ -1,4 +1,5 @@
 /** What this version brings, in a few words each. It travels with the update and is shown before and after it. */
 export const NOTES: string[] = [
-  '時鐘縮小後，日期和遊戲時間不會再消失，字也保持看得清楚的大小',
+  '修好點秘書時，輸入框有時不出現',
+  '點的時候手稍微晃到，不會再把她拖走',
 ];

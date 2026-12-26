@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { TOOLBAR } from '../../shared/clock-layout';
 import { cleanRatio, figureLayoutOf, USUAL_RATIO } from '../../shared/figure-layout';
 import { Speaker } from '../../shared/speaker';
+import { SHAKE } from '../../shared/geometry';
 import type { Desk } from '../../shared/secretary';
 import type { AppState, FigureWindow } from '../../shared/types';
 import '../fonts';
@@ -94,7 +95,7 @@ function Secretary() {
     press.current = null;
     window.api.float.drop();
     // a press that went nowhere was a click on her
-    if (p && Math.hypot(e.screenX - p.x, e.screenY - p.y) < 5 && performance.now() - p.at < 400) {
+    if (p && Math.hypot(e.screenX - p.x, e.screenY - p.y) <= SHAKE && performance.now() - p.at < 1000) {
       stage?.click(...spot(e));
       if (w.tap) window.api.send({ type: 'secretary.speak' });
     }
@@ -109,7 +110,8 @@ function Secretary() {
           {state !== 'loading' && <p className="soft">滑鼠移過來，按人物圖示去設定。</p>}
         </div>
       )}
-      {hover.on && <div className={`frame ${pointing ? 'spot' : ''} ${w.locked ? 'fixed' : ''}`} style={{ left: l.frame.x, top: l.frame.y, width: l.frame.width, height: l.frame.height }}
+      {/* there from the start: the mouse only gets here once it rests on her, and a quick click comes with it */}
+      {!w.through && <div className={`frame ${hover.on ? '' : 'calm'} ${pointing ? 'spot' : ''} ${w.locked ? 'fixed' : ''}`} style={{ left: l.frame.x, top: l.frame.y, width: l.frame.width, height: l.frame.height }}
         onPointerDown={grab('move')} onPointerUp={release} onLostPointerCapture={() => window.api.float.drop()} onDoubleClick={talk} onPointerMove={(e) => setPointing(!!stage?.at(...spot(e)))} />}
       {hover.on && <>
         <div className="tools" style={{ [bubbleRight ? 'left' : 'right']: Math.max(4, Math.min(wide - 252, l.frame.x)), top: hover.low ? l.frame.y + 6 : 0 }}>
