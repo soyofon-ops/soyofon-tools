@@ -6,11 +6,10 @@ export const TOOLBAR = 54;
 export const EDGE = 9;
 export const MIN_WIDTH = 150;
 export const MAX_WIDTH = 1600;
-/** Below this the date goes, and below the next one the seconds go too. */
-export const DATE_FROM = 330;
+/** Below this the seconds go. The date stays at every size. */
 export const SECONDS_FROM = 230;
 
-export type Mode = 'full' | 'noDate' | 'min';
+export type Mode = 'full' | 'min';
 
 /** Share of the clock's width that light and wings reach past it. Left and right must not depend on the mode. */
 const BLEED: Record<Theme, { left: number; right: number; top: number; bottom: number; aspect: number; minAspect: number }> = {
@@ -28,7 +27,7 @@ export interface ClockLayout {
   window: { width: number; height: number };
 }
 
-export const modeFor = (width: number): Mode => (width >= DATE_FROM ? 'full' : width >= SECONDS_FROM ? 'noDate' : 'min');
+export const modeFor = (width: number): Mode => (width >= SECONDS_FROM ? 'full' : 'min');
 
 export function clockHeight(theme: Theme, width: number, mode = modeFor(width)): number {
   const b = BLEED[theme];
@@ -47,6 +46,11 @@ export function layout(theme: Theme, clockWidth: number): ClockLayout {
     window: { width: frame.width + 2 * EDGE, height: TOOLBAR + frame.height + EDGE },
   };
 }
+
+/** Smallest size of the date on the screen, in pixels. */
+const READABLE = 11.5;
+/** Size of the date in the units of a drawing that is `units` wide: as designed, but never too small to read. */
+export const smallText = (usual: number, units: number, width: number): number => Math.max(usual, (READABLE * units) / width);
 
 /** The clock width a window of this width was made for. */
 export function clockWidthOf(theme: Theme, windowWidth: number): number {

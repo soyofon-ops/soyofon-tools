@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clockWidthOf, layout, MIN_WIDTH, pulledWidth } from '../src/shared/clock-layout';
+import { clockWidthOf, layout, smallText, MIN_WIDTH, pulledWidth } from '../src/shared/clock-layout';
 import { FF14, gameMinutes, hhmm, setGameTo, setRate } from '../src/shared/game-time';
 import { clean, cleanClock, DEFAULTS } from '../src/shared/settings';
 import type { Theme } from '../src/shared/types';
@@ -8,7 +8,10 @@ const themes: Theme[] = ['light', 'wing', 'sword'];
 
 describe('clock layout', () => {
   it('drops the date first, then the seconds', () => {
-    expect([500, 330, 329, 230, 229, 150].map((w) => layout('light', w).mode)).toEqual(['full', 'full', 'noDate', 'noDate', 'min', 'min']);
+    expect([500, 230, 229, 150].map((w) => layout('light', w).mode)).toEqual(['full', 'full', 'min', 'min']);
+    // the date is there at every size, and never too small to read
+    for (const w of [150, 229, 330, 600]) expect((smallText(22, 800, w) * w) / 800).toBeGreaterThanOrEqual(11.5);
+    expect(smallText(22, 800, 600)).toBe(22);
   });
   it('gets the clock width back from any window it made', () => {
     for (const t of themes) for (let w = MIN_WIDTH; w <= 1600; w++) expect(clockWidthOf(t, layout(t, w).window.width)).toBe(w);

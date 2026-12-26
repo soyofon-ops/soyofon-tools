@@ -72,7 +72,7 @@ function ClockPage({ app }: { app: AppState }) {
         <div className="themes">
           {THEMES.map((t) => (
             <button key={t.id} aria-pressed={c.theme === t.id} onClick={() => set({ theme: t.id })}>
-              <span aria-hidden="true"><Clock settings={{ ...c, theme: t.id, darkText: false }} width={150} mode="min" now={now} /></span>{t.name}
+              <span aria-hidden="true"><Clock settings={{ ...c, theme: t.id, darkText: false, date: false, gameTime: false }} width={150} mode="min" now={now} /></span>{t.name}
             </button>
           ))}
         </div>
