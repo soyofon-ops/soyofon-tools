@@ -2,12 +2,14 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Bot, Chat, Desk, Message, Work } from '../../shared/secretary';
 import { ready, wordsOf } from '../../shared/secretary';
+import { fullTime, type Card, type RunLine } from '../../shared/schedule';
 import type { AppState, SettingsPage } from '../../shared/types';
 import '../fonts';
 import { Icon } from '../ui/Icon';
 import '../ui/ui.css';
 import { useAsk } from '../ui/useAsk';
 import './chat.css';
+import { History } from './History';
 import { Text } from './Text';
 
 const act = window.api.desk.do;
@@ -36,12 +38,23 @@ function Report({ w }: { w: Work }) {
 
 type Asking = ReturnType<typeof useAsk>;
 
+/** A plan she wants to make, as it would be. */
+const PlanCard = ({ c }: { c: Card }) => (
+  <section className="plancard" aria-label="要排的工作">
+    <header><time>{c.time}</time><span><b>{c.bot}</b><small>{c.when}</small></span></header>
+    <p>{c.task}</p>
+    <footer>第一次：{c.first}</footer>
+  </section>
+);
+const lastLine = (s: string) => s.trimEnd().split('\n').at(-1)!;
+
 /** A question that still waits. Its choices stand on the user's side, because one of them will be the user's words. */
-function Choices({ a }: { a: Asking }) {
+function Choices({ a, plan }: { a: Asking; plan: Card | undefined }) {
   const q = a.q!;
   return (
     <>
-      <div className="says">{a.count > 1 && <span className="step">第 {a.at + 1} 題，共 {a.count} 題</span>}<Text>{q.question}</Text></div>
+      {plan && <PlanCard c={plan} />}
+      <div className="says">{a.count > 1 && <span className="step">第 {a.at + 1} 題，共 {a.count} 題</span>}<Text>{plan ? lastLine(q.question) : q.question}</Text></div>
       <div className="choices" role="group" aria-label={q.question}>
         {q.options.map((o, i) => (
           <button key={i} className="choice" aria-pressed={q.multi ? a.picked.includes(i) : undefined} onClick={() => a.choose(i)}>
@@ -57,7 +70,7 @@ function Choices({ a }: { a: Asking }) {
 }
 
 function Said({ m, name, live }: { m: Message; name: string; live: Asking | null }) {
-  if (m.who === 'me') return <article className="me" aria-label="你說"><p>{wordsOf(m)}</p></article>;
+  if (m.who === 'me') return <article className="me" aria-label="你說">{m.about && <small>關於 {m.about}</small>}<p>{wordsOf(m)}</p></article>;
   const busy = m.state === 'writing';
   const last = m.parts.at(-1);
   // while helpers are out or a question waits, that says enough
@@ -68,8 +81,8 @@ function Said({ m, name, live }: { m: Message; name: string; live: Asking | null
       {m.parts.map((p, i) => (
         p.type === 'text' ? <div key={i} className="says"><Text>{p.text}</Text></div>
           : p.type === 'works' ? <Works key={i} works={p.works} />
-            : live && i === m.parts.length - 1 ? <Fragment key={i}><Choices a={live} /></Fragment>
-              : <Fragment key={i}>{p.asks.map((x, k) => <Fragment key={k}><div className="says"><Text>{x.question}</Text></div>{x.answer !== null ? <div className="reply">{x.answer}</div> : <p className="aside">這題沒有回答。</p>}</Fragment>)}</Fragment>
+            : live && i === m.parts.length - 1 ? <Fragment key={i}><Choices a={live} plan={p.asks[0]?.plan} /></Fragment>
+              : <Fragment key={i}>{p.asks.map((x, k) => <Fragment key={k}>{x.plan && <PlanCard c={x.plan} />}<div className="says"><Text>{x.plan ? lastLine(x.question) : x.question}</Text></div>{x.answer !== null ? <div className="reply">{x.answer}</div> : <p className="aside">這題沒有回答。</p>}</Fragment>)}</Fragment>
       ))}
       {still && <p className="says thinking" role="status"><i /><i /><i /><span>{last?.type === 'works' ? '正在彙整' : '正在想'}</span></p>}
       {m.state === 'stopped' && <p className="aside">你停止了這次回覆。</p>}
@@ -89,7 +102,7 @@ function Works({ works }: { works: Work[] }) {
   );
 }
 
-function Team({ desk, chat, pick }: { desk: Desk; chat: Chat; pick: (b: Bot) => void }) {
+function Team({ desk, chat, pick, unread, history, show }: { desk: Desk; chat: Chat; pick: (b: Bot) => void; unread: number; history: boolean; show: (history: boolean) => void }) {
   const works = chat.busy ? chat.messages.at(-1)?.parts.flatMap((p) => (p.type === 'works' ? p.works : [])) ?? [] : [];
   const usable = ready(desk.settings.bots);
   return (
@@ -112,6 +125,7 @@ function Team({ desk, chat, pick }: { desk: Desk; chat: Chat; pick: (b: Bot) => 
         })}
       </ul>
       {!desk.settings.bots.length && <p className="none">還沒有子機器人。新增後，秘書就能把工作分出去。</p>}
+      <button className="plain records" aria-pressed={history} onClick={() => show(!history)}><Icon name={history ? 'chat' : 'clock'} /><span>{history ? '回到對話' : '排程紀錄'}</span>{!history && unread > 0 && <em aria-label={`${unread} 份還沒看`}>{unread}</em>}</button>
       <button className="plain" onClick={() => settings('bots')}><Icon name={desk.settings.bots.length ? 'sliders' : 'plus'} />{desk.settings.bots.length ? '新增或修改' : '新增子機器人'}</button>
     </aside>
   );
@@ -124,6 +138,10 @@ function Talk() {
   const a = useAsk(chat?.ask ?? null);
   const [draft, setDraft] = useState('');
   const [sure, setSure] = useState(false);
+  const [runs, setRuns] = useState<RunLine[]>([]);
+  const [history, setHistory] = useState(false);
+  /** The report the next words are about. */
+  const [about, setAbout] = useState<RunLine | null>(null);
   const list = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   const low = useRef(true);
@@ -131,23 +149,25 @@ function Talk() {
     void window.api.desk.load().then(setDesk);
     void window.api.desk.loadChat().then(setChat);
     void window.api.getState().then(setApp);
-    const off = [window.api.desk.on(setDesk), window.api.desk.onChat(setChat), window.api.onState(setApp)];
+    void window.api.desk.loadRuns().then(setRuns);
+    const off = [window.api.desk.onRuns(setRuns), window.api.desk.on(setDesk), window.api.desk.onChat(setChat), window.api.onState(setApp)];
     return () => off.forEach((f) => f());
   }, []);
-  useLayoutEffect(() => { const l = list.current; if (l && low.current) l.scrollTop = l.scrollHeight; }, [chat, a.at]);
+  useLayoutEffect(() => { const l = list.current; if (l && low.current) l.scrollTop = l.scrollHeight; }, [chat, a.at, history]);
+  useEffect(() => { if (desk && desk.reading !== null) setHistory(true); }, [desk?.reading]);
   useLayoutEffect(() => { const f = field.current; if (f) { f.style.height = 'auto'; f.style.height = `${Math.min(180, f.scrollHeight)}px`; } }, [draft]);
   useEffect(() => { if (!sure) return; const t = setTimeout(() => setSure(false), 4000); return () => clearTimeout(t); }, [sure]);
   if (!desk || !chat || !app) return null;
   const name = desk.settings.persona.name.trim() || '秘書';
   const link = desk.link;
   const asked = !!a.q;
-  const say = () => { if (!draft.trim() || (chat.busy && !asked)) return; low.current = true; if (asked) a.answer(draft); else act({ type: 'say', text: draft }); setDraft(''); };
+  const say = () => { if (!draft.trim() || (chat.busy && !asked)) return; low.current = true; if (asked) a.answer(draft); else { act({ type: 'say', text: draft, ...(about ? { about: about.id } : {}) }); setAbout(null); } setDraft(''); };
   const status = asked ? '等你回答' : chat.busy ? '正在處理' : link.state === 'ready' ? '可以開始說話' : link.state === 'checking' ? '正在確認連線' : link.state === 'missing' ? '還沒裝 Claude Code' : link.state === 'signedout' ? '還沒登入 Claude' : link.state === 'problem' ? '連線有問題' : '';
   const ideas = ready(desk.settings.bots).length ? ['幫我比較三款降噪耳機，分頭查價格和評價', '把這週要做的事排成一張表', '先寫一封請假信，再請人挑錯'] : ['把這週要做的事排成一張表', '幫我寫一封請假信', '解釋一下什麼是複利'];
   return (
     <div className={`room ${app.secretary.bubble}`}>
-      <Team desk={desk} chat={chat} pick={(b) => { setDraft((d) => `${`請${b.name}`}${d ? `，${d}` : ''}`); field.current?.focus(); }} />
-      <main>
+      <Team desk={desk} chat={chat} unread={runs.filter((r) => !r.seen && r.end !== null).length} history={history} show={setHistory} pick={(b) => { setHistory(false); setDraft((d) => `${`請${b.name}`}${d ? `，${d}` : ''}`); setTimeout(() => field.current?.focus()); }} />
+      {history ? <History desk={desk} runs={runs} ask={(r) => { setAbout(r); setHistory(false); low.current = true; }} /> : <main>
         <header className="top">
           <div className="grow"><h1>{name}</h1><p>{status}</p></div>
           {chat.messages.length > 0 && <button className={`plain ${sure ? 'sure' : ''}`} disabled={chat.busy} onClick={() => { if (!sure) setSure(true); else { setSure(false); act({ type: 'fresh' }); } }}><Icon name={sure ? 'trash' : 'plus'} />{sure ? '清掉這段對話？再按一次' : '新對話'}</button>}
@@ -164,13 +184,14 @@ function Talk() {
           )}
           {chat.messages.map((m, i) => <Said key={m.id} m={m} name={name} live={asked && i === chat.messages.length - 1 ? a : null} />)}
         </div>
+        {about && !asked && <p className="about"><Icon name="clock" size={16} /><span>接著問 {about.name} {fullTime(about.at)} 的報告</span><button aria-label="不問這份了" title="不問這份了" onClick={() => setAbout(null)}><Icon name="close" size={16} /></button></p>}
         <form onSubmit={(e) => { e.preventDefault(); say(); }}>
           <textarea ref={field} autoFocus rows={1} aria-label={`對${name}說`} placeholder={asked ? '或自己說…' : `對${name}說…`} value={draft} onChange={(e) => setDraft(e.target.value)}
             // while a character is still being composed, Enter belongs to the input method
             onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && e.keyCode !== 229) { e.preventDefault(); say(); } }} />
           {asked && draft.trim() ? <button className="go"><Icon name="send" />回答</button> : chat.busy ? <button type="button" className="go halt" onClick={() => act({ type: 'stop' })}><Icon name="stop" />停止</button> : <button className="go" disabled={!draft.trim()}><Icon name="send" />送出</button>}
         </form>
-      </main>
+      </main>}
     </div>
   );
 }

@@ -93,7 +93,7 @@ function Talk() {
     setSize((s) => (s.w === next.w && s.h === next.h && s.below === next.below ? s : next));
     link.areas([...(root.current?.querySelectorAll('[data-area]') ?? [])].map((e) => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; }));
   });
-  if (!v || !b || (b.kind === 'none' && !mine && !v.input)) return null;
+  if (!v || !b || (b.kind === 'none' && !mine && !v.input && !v.news)) return null;
 
   const { top, at } = stack(v.tip, size.h, size.below, v.height);
   const pickMine = (t: string) => { setMine(t); };
@@ -108,16 +108,25 @@ function Talk() {
   } else if (asking) {
     body = <>{a.count > 1 ? <span className="step"><span>第 {a.at + 1} 題，共 {a.count} 題</span><span className="bars" aria-hidden="true">{v.ask!.questions.map((_, i) => <i key={i} data-on={i < a.at ? 'done' : i === a.at ? 'now' : undefined} />)}</span></span> : <Name>{v.name}</Name>}<p>{a.q!.question}</p></>;
   }
+  else if (v.news) {
+    const n = v.news;
+    body = <>
+      <div className="from"><span className="name">{v.name}</span><span><Icon name="clock" size={14} />{n.from}</span></div>
+      <p>{n.text}</p>
+      <div className="acts"><button className="go" data-area onClick={() => window.api.desk.do({ type: 'run.open', id: n.id })}>{n.good ? '看完整報告' : '看是怎麼了'}</button><button data-area onClick={() => window.api.desk.do({ type: 'run.seen', id: n.id })}>知道了</button>{n.more > 0 && <small>還有 {n.more} 份</small>}</div>
+    </>;
+  }
   else if (v.input) body = <><Name>{v.name}</Name><p>我在聽。</p></>;
   // a click on the words turns the page; a question has its own buttons
   const turns = (b.kind === 'say' || b.kind === 'works') && !v.locked;
   return (
     <div ref={root} className={`room ${v.style} ${v.side}`} style={{ height: v.height, opacity: Math.max(0.6, v.opacity / 100) }}>
       {body && (
-        <div ref={head} className={`bubble ${b.kind}`} style={{ top, visibility: size.h ? 'visible' : 'hidden' }} data-area={turns || undefined}
+        <div ref={head} className={`bubble ${v.news ? 'news' : b.kind}`} style={{ top, visibility: size.h ? 'visible' : 'hidden' }} data-area={turns || undefined}
           onClick={turns ? link.next : undefined} title={turns ? (b.kind === 'say' && b.more ? '看下一段' : '打開對話') : undefined} onPointerEnter={() => link.hold(true)} onPointerLeave={() => link.hold(false)}>
           {size.h > 0 && <svg className="shape" aria-hidden="true" width={size.w + 40} height={size.h + 24} viewBox={`-2 -10 ${size.w + 40} ${size.h + 24}`}><path d={outline(v.style, size.w, size.h, at)} />{v.style === 'game' && <path className="gem" d="M0 -8L5 0L0 8L-5 0Z" />}</svg>}
           <div className="words">{body}</div>
+          <LetGo />
         </div>
       )}
       <div ref={foot} className="foot" style={{ top: body ? top + size.h + 12 : v.tip }}>
@@ -142,6 +151,8 @@ function Talk() {
     </div>
   );
 }
+/** A bubble that goes away under the pointer never sees it leave. */
+const LetGo = () => { useEffect(() => () => link.hold(false), []); return null; };
 const Name = ({ children }: { children: string }) => <span className="name">{children}</span>;
 
 createRoot(document.getElementById('root')!).render(<Talk />);

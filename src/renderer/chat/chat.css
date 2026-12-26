@@ -119,6 +119,46 @@ textarea::placeholder { color: #7fb5ae; }
 textarea:focus { outline: none; border-color: #3df0cb; }
 .go { flex: none; display: flex; align-items: center; justify-content: center; gap: 8px; height: 46px; padding: 0 18px; border: 0; border-radius: 10px; background: #3df0cb; color: #03141d; font-weight: 600; }
 .go.halt { background: #ff9f8a; color: #3a0f08; }
+.records span { flex: 1; text-align: left; }
+.records em { min-width: 22px; box-sizing: border-box; padding: 0 6px; border-radius: 11px; background: #e2ff8c; color: #03141d; font-size: 13px; font-style: normal; line-height: 22px; font-weight: 600; text-align: center; }
+.me { flex-direction: column; align-items: flex-end; gap: 4px; }
+.me small { font-size: 13px; color: #9fd0c9; }
+.about { box-sizing: border-box; display: flex; align-items: center; gap: 8px; width: calc(100% - 52px); max-width: 700px; margin: 0 auto 8px; padding: 6px 6px 6px 14px; border-radius: 9px; background: #0a3a47; font-size: 14px; color: #cfeee7; }
+.about span { flex: 1; min-width: 0; }
+.about button { display: flex; padding: 7px; border: 0; border-radius: 7px; background: transparent; color: #a8ffe6; }
+.about button:hover { background: #14606c; }
+.plancard { width: min(480px, 92%); box-sizing: border-box; border: 1px solid #1d5560; border-radius: 10px; background: #04202b; overflow: hidden; }
+.plancard header { display: flex; align-items: center; gap: 16px; padding: 13px 18px; border-bottom: 1px solid #12404b; }
+.plancard time { font-size: 26px; line-height: 1.2; font-weight: 500; font-variant-numeric: tabular-nums; color: #f1fffb; }
+.plancard b { display: block; line-height: 1.4; color: #f1fffb; }
+.plancard small { display: block; font-size: 14px; color: #a8ffe6; }
+.plancard p { margin: 0; padding: 13px 18px; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; color: #cfeee7; }
+.plancard footer { padding: 0 18px 13px; font-size: 14px; font-variant-numeric: tabular-nums; color: #9fd0c9; }
+.game .plancard { border-radius: 0; }
+.history section h2 { margin: 0 0 8px; font-size: 14px; font-weight: 500; color: #9fd0c9; }
+.history section > ul { list-style: none; margin: 0; padding: 0; border: 1px solid #1d5560; border-radius: 10px; background: #04202b; overflow: hidden; }
+.run + .run { border-top: 1px solid #12404b; }
+.runline { display: flex; align-items: center; }
+.runline > .line { flex: none; margin-right: 12px; }
+.runhead { flex: 1; min-width: 0; display: flex; align-items: center; gap: 14px; min-height: 54px; padding: 6px 16px; border: 0; background: transparent; text-align: left; }
+.runhead:disabled { opacity: 0.7; }
+.runline:hover { background: #072d39; }
+.runhead time { flex: none; width: 46px; font-variant-numeric: tabular-nums; color: #a8ffe6; }
+.runhead b { flex: none; font-weight: 600; color: #f1fffb; }
+.runhead .what { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #b9ddd7; }
+.runhead .state { flex: none; max-width: 45%; display: flex; align-items: center; gap: 7px; font-size: 13px; color: #9fd0c9; }
+.run[data-new] .what { color: #f1fffb; font-weight: 500; }
+.run[data-state='done'] .lamp { background: #3df0cb; }
+.run[data-state='working'] .lamp { background: #e2ff8c; animation: glow 1.4s infinite; }
+.run[data-state='failed'] .lamp { background: #ff9f8a; }
+.run[data-state='failed'] .state { color: #ffb8a7; }
+.runbody { padding: 4px 20px 18px 76px; user-select: text; }
+.runbody h4 { margin: 14px 0 4px; font-size: 13px; font-weight: 600; color: #9fd0c9; }
+.runbody .files { margin: 0; padding: 0; list-style: none; color: #cfeee7; overflow-wrap: anywhere; }
+.runbody details { margin-top: 14px; font-size: 14px; color: #b9ddd7; }
+.runbody summary { cursor: pointer; color: #9fd0c9; }
+.runbody details p { margin: 6px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.runacts { display: flex; gap: 10px; margin-top: 14px; }
 @keyframes glow { 0%, 60%, 100% { opacity: 0.35; } 30% { opacity: 1; } }
 @media (max-width: 700px) { aside { width: 176px; } }
 @media (prefers-reduced-motion: reduce) { .lamp, .thinking i { animation: none !important; } }

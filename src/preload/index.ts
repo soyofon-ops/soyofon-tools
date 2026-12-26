@@ -4,6 +4,7 @@ import type { GcdEvent } from '../shared/gcd';
 import type { Beat, MonitorView } from '../shared/monitor';
 import type { Chat, Cue, Desk, DeskCommand } from '../shared/secretary';
 import type { BubbleView } from '../main/secretary/bubble';
+import type { RunLine } from '../shared/schedule';
 import type { Bubble } from '../shared/speaker';
 import type { RotationFile } from '../shared/rotation/types';
 import type { AppState, Command, Rect, Region, SettingsPage, WatchReading } from '../shared/types';
@@ -59,6 +60,9 @@ const api = {
     do: (c: DeskCommand) => ipcRenderer.send(CH.deskDo, c),
     loadChat: (): Promise<Chat> => ipcRenderer.invoke(CH.chatGet),
     onChat: (fn: (c: Chat) => void) => on(CH.chat, fn),
+    loadRuns: (): Promise<RunLine[]> => ipcRenderer.invoke(CH.runsGet),
+    onRuns: (fn: (r: RunLine[]) => void) => on(CH.runs, fn),
+    report: (id: string): Promise<string | null> => ipcRenderer.invoke(CH.report, id),
     onCue: (fn: (c: Cue) => void) => on(CH.cue, fn),
     /** Where the pointer is, seen from the middle of the figure: -1 to 1 inside its window, more outside. */
     onEyes: (fn: (p: { x: number; y: number }) => void) => on(CH.eyes, fn),

@@ -1,4 +1,4 @@
-import { app, BrowserWindow, desktopCapturer, globalShortcut, ipcMain, Menu, nativeImage, nativeTheme, net, protocol, screen, shell, Tray } from 'electron';
+import { app, BrowserWindow, desktopCapturer, globalShortcut, ipcMain, Menu, nativeImage, nativeTheme, net, Notification, protocol, screen, shell, Tray } from 'electron';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -191,6 +191,7 @@ setInterval(() => {
   track.raise();
   figure.raise();
   bubble.raise();
+  tellNews();
   // a plan that ran to its end waits at the countdown again
   if (head.running && head.over(performance.now()) > 3) { head.reset(); tellTrack(); }
 }, 1000);
@@ -261,8 +262,10 @@ function makeBubble(): BubbleWindow {
     words: () => state.secretary.words,
     pinned: () => state.secretary.pinned,
     ask: () => desk.ask,
+    news: () => (state.secretary.words ? desk.news : null),
     looks: () => ({ name: state.helper.name, style: state.secretary.bubble, opacity: state.secretary.opacity, locked: state.secretary.through, busy: state.helper.busy }),
     typing: (on) => figure.win?.webContents.send(CH.bubbleStay, on),
+    hold: (on) => figure.win?.webContents.send(CH.bubbleHold, on),
   });
 }
 
@@ -292,6 +295,29 @@ function cue(c: Cue): void {
   // a question nobody can see would wait forever
   if (c.ask && !state.secretary.visible && !chat) openChat();
   bubble.update();
+}
+
+/** What a helper did by the clock is said in the bubble, or by the system when she is away. During a game it waits. */
+let notice: Notification | null = null;
+let noticed = '';
+let announced = '';
+function tellNews(): void {
+  if (!state || !bubble) return;
+  const n = desk.news;
+  const key = n ? `${n.id} ${n.more}` : '';
+  if (n && state.hideInFullscreen && coveredByFullscreen) return;
+  if (!n || (state.secretary.visible && state.secretary.words)) {
+    if (key !== announced && (!n || bubble.placed)) { announced = key; bubble.update(); }
+    return;
+  }
+  desk.passed(n.id);
+  noticed = n.id;
+  if (process.platform === 'win32') tray?.displayBalloon({ iconType: 'none', title: n.from, content: n.text });
+  else if (Notification.isSupported()) {
+    notice = new Notification({ title: n.from, body: n.text });
+    notice.on('click', () => desk.do({ type: 'run.open', id: n.id }));
+    notice.show();
+  }
 }
 
 let eyes: NodeJS.Timeout | null = null;
@@ -704,12 +730,14 @@ function wire(): void {
   ipcMain.on(CH.drop, (e) => floats().find((f) => from(e, f.win))?.endDrag());
   ipcMain.handle(CH.deskGet, (e) => ([settings, chat, figure.win].some((w) => from(e, w)) ? desk.view() : null));
   ipcMain.handle(CH.chatGet, (e) => ([chat, figure.win].some((w) => from(e, w)) ? desk.chat() : null));
+  ipcMain.handle(CH.runsGet, (e) => ([settings, chat].some((w) => from(e, w)) ? desk.runs() : []));
+  ipcMain.handle(CH.report, (e, id: unknown) => (from(e, chat) && typeof id === 'string' ? desk.report(id) : null));
   ipcMain.on(CH.deskDo, (e, c: DeskCommand) => { if ([settings, chat, figure.win, bubble.win].some((w) => from(e, w))) desk.do(c); });
   ipcMain.on(CH.bubbleShow, (e, b: Bubble) => { if (from(e, figure.win)) bubble.show(b); });
   ipcMain.handle(CH.bubbleGet, (e) => (from(e, bubble.win) ? bubble.view() : null));
   ipcMain.on(CH.bubbleAreas, (e, a: Rect[]) => { if (from(e, bubble.win) && Array.isArray(a)) bubble.setAreas(a); });
   ipcMain.on(CH.bubbleType, (e, on: unknown) => { if (from(e, bubble.win)) bubble.type(on === true); });
-  ipcMain.on(CH.bubbleHold, (e, on: unknown) => { if (from(e, bubble.win)) figure.win?.webContents.send(CH.bubbleHold, on === true); });
+  ipcMain.on(CH.bubbleHold, (e, on: unknown) => { if (from(e, bubble.win)) bubble.hold(on === true); });
   ipcMain.on(CH.bubbleClose, (e) => { if (from(e, bubble.win)) bubble.close(); });
   ipcMain.on(CH.bubbleNext, (e) => { if (from(e, bubble.win)) figure.win?.webContents.send(CH.bubbleNext); });
   ipcMain.handle(CH.trackGet, (e) => (from(e, track.win) ? { file: plans.current(), pictures: plans.pictures() } : null));
@@ -750,7 +778,7 @@ if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on('second-instance', () => openSettings());
   app.on('window-all-closed', () => { /* lives in the tray */ });
-  app.on('before-quit', () => { flush(); plans.flush(); desk?.do({ type: 'stop' }); desk?.flush(); });
+  app.on('before-quit', () => { flush(); plans.flush(); desk?.do({ type: 'stop' }); desk?.agenda.stopAll(); desk?.flush(); });
   app.on('will-quit', () => globalShortcut.unregisterAll());
   void app.whenReady().then(() => {
     app.setAppUserModelId('tw.soyofon.desktop-tools');
@@ -760,7 +788,7 @@ else {
     const start = load();
     saved = start.saved;
     const fullscreenProblem = saved.hideInFullscreen || process.platform === 'linux' ? prepare() : null;
-    desk = new Desk({ desk: (d) => { tellDesk(CH.desk, d); if (figure) followShape(); }, chat: (c) => tellDesk(CH.chat, c), cue, openChat, changed: deskChanged, window: () => BrowserWindow.getFocusedWindow() ?? settings ?? chat });
+    desk = new Desk({ desk: (d) => { tellDesk(CH.desk, d); if (figure) followShape(); }, chat: (c) => tellDesk(CH.chat, c), cue, openChat, openPlans: () => openSettings('plans'), runs: (r) => tellDesk(CH.runs, r), news: tellNews, changed: deskChanged, window: () => BrowserWindow.getFocusedWindow() ?? settings ?? chat });
     serveFigures();
     updates = new Updates({ version, own: join(app.getPath('userData'), 'updates'), folders: () => [...(process.platform === 'darwin' ? [] : [app.getPath('downloads')]), state.resultFolder], changed: () => { if (state) set({ update: updates.view }); }, open: () => openSettings('update') });
     state = {
@@ -782,6 +810,7 @@ else {
     tray = new Tray(process.platform === 'win32' ? nativeImage.createFromPath(winIcon) : nativeImage.createFromPath(trayIcon));
     tray.setToolTip('桌面小工具');
     tray.on('click', togglePanel);
+    tray.on('balloon-click', () => { if (noticed) desk.do({ type: 'run.open', id: noticed }); });
     if (process.platform === 'darwin') tray.on('right-click', () => { if (trayMenu) tray?.popUpContextMenu(trayMenu); });
     listen();
     buildMenu();
@@ -789,6 +818,7 @@ else {
     clock.settle();
     applyFigure();
     if (state.secretary.visible) void desk.check();
+    desk.begin();
     // a first start shows where things are; later ones, and starting with Windows, stay quiet
     if (start.first && !process.argv.includes('--quiet')) openSettings('clock');
     const settle = () => { displaysChanged(); for (const f of floats()) if (!f.dragging) f.settle(); };

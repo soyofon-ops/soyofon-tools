@@ -2,11 +2,12 @@ import { screen, type BrowserWindow } from 'electron';
 import { BUBBLE_WIDTH, bubblePlace, type BubblePlace } from '../../shared/bubble-layout';
 import { CH } from '../../shared/channels';
 import { inside } from '../../shared/geometry';
+import type { News } from '../../shared/schedule';
 import type { Ask } from '../../shared/secretary';
 import type { Bubble } from '../../shared/speaker';
 import type { BubbleStyle, Rect } from '../../shared/types';
 
-export interface BubbleView { bubble: Bubble; ask: Ask | null; side: BubblePlace['side']; tip: number; height: number; name: string; style: BubbleStyle; opacity: number; /** Only questions can be clicked. */ locked: boolean; /** The field to type in is open. */ input: boolean; /** Goes up each time the keyboard is wanted there. */ focus: number; busy: boolean }
+export interface BubbleView { bubble: Bubble; ask: Ask | null; /** Something done by the clock. It waits until she is quiet. */ news: News | null; side: BubblePlace['side']; tip: number; height: number; name: string; style: BubbleStyle; opacity: number; /** Only questions can be clicked. */ locked: boolean; /** The field to type in is open. */ input: boolean; /** Goes up each time the keyboard is wanted there. */ focus: number; busy: boolean }
 
 interface Needs {
   create: (at: Rect) => BrowserWindow;
@@ -16,8 +17,11 @@ interface Needs {
   words: () => boolean;
   pinned: () => boolean;
   ask: () => Ask | null;
+  news: () => News | null;
   looks: () => Pick<BubbleView, 'name' | 'style' | 'opacity' | 'locked' | 'busy'>;
   typing: (on: boolean) => void;
+  /** The pointer rests on the words, so they stay. */
+  hold: (on: boolean) => void;
 }
 
 /** The bubble beside her: a window of its own, because it is wider than she is and changes sides. */
@@ -37,7 +41,7 @@ export class BubbleWindow {
 
   view(): BubbleView | null {
     const p = this.place;
-    return p && { bubble: this.bubble, ask: this.needs.ask(), side: p.side, tip: p.tip, height: p.height, input: this.input, focus: this.focus, ...this.needs.looks() };
+    return p && { bubble: this.bubble, ask: this.needs.ask(), news: this.bubble.kind === 'none' ? this.needs.news() : null, side: p.side, tip: p.tip, height: p.height, input: this.input, focus: this.focus, ...this.needs.looks() };
   }
 
   show(b: Bubble): void { this.bubble = b; this.update(); }
@@ -53,7 +57,7 @@ export class BubbleWindow {
   update(): void {
     const frame = this.needs.frame();
     if (!frame) this.input = false;
-    const wanted = !!frame && (this.input || (this.bubble.kind === 'ask' ? !!this.needs.ask() : this.bubble.kind !== 'none' && this.needs.words()));
+    const wanted = !!frame && (this.input || (this.bubble.kind === 'none' && !!this.needs.news()) || (this.bubble.kind === 'ask' ? !!this.needs.ask() : this.bubble.kind !== 'none' && this.needs.words()));
     if (!wanted) { this.hide(); return; }
     this.follow();
     const at = this.place!;
@@ -87,6 +91,7 @@ export class BubbleWindow {
     if (!this.open) return;
     this.open = false;
     this.type(false);
+    this.needs.hold(false);
     if (this.pointer) clearInterval(this.pointer);
     this.pointer = null;
     this.areas = [];
@@ -119,7 +124,11 @@ export class BubbleWindow {
     if (pass === this.passing) return;
     this.passing = pass;
     this.win.setIgnoreMouseEvents(pass);
+    if (pass) this.needs.hold(false);
   }
+
+  /** The page may believe the pointer is still there long after the mouse goes through it. */
+  hold(on: boolean): void { this.needs.hold(on && !this.passing); }
 
   /** It takes the keyboard only while an answer is being typed into it. */
   type(on: boolean): void {

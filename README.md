@@ -1,6 +1,6 @@
 # 桌面小工具
 
-目前有：桌面時鐘（光帶、翅脈、晶劍）、FF14 排軸器（青魔道士以外的 21 個戰鬥職業）、浮在遊戲上的滾動軸（Windows）、GCD 監控（Windows）、Claude 秘書（Live2D 角色、子機器人分工）、系統匣面板與設定。
+目前有：桌面時鐘（光帶、翅脈、晶劍）、FF14 排軸器（青魔道士以外的 21 個戰鬥職業）、浮在遊戲上的滾動軸（Windows）、GCD 監控（Windows）、Claude 秘書（Live2D 角色、子機器人分工與排程）、系統匣面板與設定。
 
 - `npm install`，再 `npm run dev`：開發時執行
 - `npm test`、`npm run check`：測試與型別檢查
@@ -16,6 +16,7 @@
 - `src/shared/track.ts`：浮動軸的計時與版面
 - `src/main/floating.ts`：時鐘和浮動軸共用的透明視窗
 - `src/shared/secretary.ts`：秘書與子機器人的設定、給 Claude 的說明、錯誤的說法
+- `src/shared/schedule.ts`、`src/main/secretary/agenda.ts`、`crew.ts`：排程的時間計算、到點執行與紀錄、同時做幾個和同一目錄不同時改
 - `src/shared/speaker.ts`、`bubble-layout.ts`、`src/main/secretary/bubble.ts`：氣泡的節奏、樣子與擺放；秘書用 AskUserQuestion 發問時，選項在 `src/renderer/bubble` 和 `chat` 都能點
 - `src/shared/figure.ts`、`src/renderer/figure/stage.ts`：讀懂各種 model3.json；表情、動作、眨眼、視線、嘴型
 - `src/main/secretary`：`desk.ts` 對話與分工、`claude.ts` 透過 Claude Agent SDK 使用這台電腦上的 Claude Code、`cli.ts` 找執行檔與確認登入、`figures.ts` 匯入模型
@@ -29,5 +30,6 @@
 ## 秘書
 
 - 用使用者自己安裝並登入的 Claude Code 說話，程式不附帶它，也不讀登入檔。這種登入方式只適合自己用；要給別人用時，請改成 API 金鑰。
+- 排程只在程式執行時才會做。秘書用 schedule 工具排的，一定先拿給使用者看，同意才算數。每次執行會附上同一排程上次的報告。
 - 不載入使用者 Claude Code 的設定、外掛和連接器。子機器人只靠想，或能上網查。設定工作目錄後，它只做那個目錄裡的工作：預設只能讀，打開「可以修改檔案」才能改；不能上網，也都不能執行指令。範圍由 `claude.ts` 的 `fence` 在每次使用工具前檢查。
 - Live2D 模型和 Cubism Core 都不附在程式裡，由使用者匯入和下載，存在使用者資料夾的 `secretary/`。

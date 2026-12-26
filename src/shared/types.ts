@@ -12,7 +12,7 @@ export interface Region extends Rect {
 export type Theme = 'light' | 'wing' | 'sword';
 export type ResizeMode = 'live' | 'stretch';
 export type Verdict = 'pass' | 'fail' | null;
-export type SettingsPage = 'general' | 'update' | 'test' | 'clock' | 'clockGame' | 'clockWindow' | 'secretary' | 'bots' | 'figure' | 'figureWindow' | 'link' | 'track' | 'monitor' | 'record';
+export type SettingsPage = 'general' | 'update' | 'test' | 'clock' | 'clockGame' | 'clockWindow' | 'secretary' | 'bots' | 'plans' | 'figure' | 'figureWindow' | 'link' | 'track' | 'monitor' | 'record';
 export type CheckId = 'resize' | 'lock' | 'top' | 'watch';
 
 export interface GameClock {

@@ -11,6 +11,7 @@ import '../ui/ui.css';
 import { RecordPage, Tests } from './Tests';
 import { useDesk } from './useDesk';
 import { BotsPage } from './BotsPage';
+import { PlansPage } from './PlansPage';
 import { FigurePage } from './FigurePage';
 import { MonitorPage } from './MonitorPage';
 import { FigureWindowPage, LinkPage, RolePage } from './SecretaryPage';
@@ -118,7 +119,7 @@ type Tool = 'general' | 'clock' | 'secretary' | 'ff14';
 const TOOLS: { id: Tool; name: string; icon: 'home' | 'clock' | 'person' | 'plan'; pages: { id: SettingsPage; name: string }[] }[] = [
   { id: 'general', name: '一般', icon: 'home', pages: [{ id: 'general', name: '啟動與視窗' }, { id: 'update', name: '更新' }, { id: 'test', name: '測試' }] },
   { id: 'clock', name: '時鐘', icon: 'clock', pages: [{ id: 'clock', name: '外觀' }, { id: 'clockGame', name: '遊戲時間' }, { id: 'clockWindow', name: '視窗' }] },
-  { id: 'secretary', name: '秘書', icon: 'person', pages: [{ id: 'secretary', name: '角色與對話' }, { id: 'bots', name: '子機器人' }, { id: 'figure', name: 'Live2D 模型' }, { id: 'figureWindow', name: '視窗' }, { id: 'link', name: '連線' }] },
+  { id: 'secretary', name: '秘書', icon: 'person', pages: [{ id: 'secretary', name: '角色與對話' }, { id: 'bots', name: '子機器人' }, { id: 'plans', name: '排程' }, { id: 'figure', name: 'Live2D 模型' }, { id: 'figureWindow', name: '視窗' }, { id: 'link', name: '連線' }] },
   { id: 'ff14', name: 'FF14 排軸', icon: 'plan', pages: [{ id: 'track', name: '浮動軸' }, { id: 'monitor', name: 'GCD 監控' }, { id: 'record', name: '監控測試' }] },
 ];
 
@@ -132,6 +133,7 @@ function Body({ page, app }: { page: SettingsPage; app: AppState }) {
     case 'clockWindow': return <ClockWindowPage app={app} />;
     case 'secretary': return <RolePage app={app} />;
     case 'bots': return <BotsPage />;
+    case 'plans': return <PlansPage app={app} />;
     case 'figure': return <FigurePage app={app} />;
     case 'figureWindow': return <FigureWindowPage app={app} />;
     case 'link': return <LinkPage />;

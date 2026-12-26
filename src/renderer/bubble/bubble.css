@@ -8,7 +8,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid #e2ff8c; outline-
 .left .bubble { right: 40px; }
 .right .bubble { left: 40px; }
 .bubble[data-area] { cursor: pointer; }
-.say, .ask, .works { width: 334px; }
+.say, .ask, .works, .news { width: 334px; }
 .none { min-width: 150px; }
 .shape { position: absolute; left: -2px; top: -10px; overflow: visible; }
 .right .shape { left: auto; right: -2px; transform: scaleX(-1); }
@@ -35,6 +35,18 @@ button:focus-visible, input:focus-visible { outline: 2px solid #e2ff8c; outline-
 .bars i { width: 16px; height: 4px; border-radius: 2px; background: #2f6a74; }
 .bars i[data-on='done'] { background: #3df0cb; }
 .bars i[data-on='now'] { background: #e2ff8c; }
+.from { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 13px; color: #b9e6de; }
+.from .name { flex: none; }
+.from span:last-child { display: flex; align-items: center; gap: 5px; min-width: 0; font-variant-numeric: tabular-nums; }
+.acts { display: flex; align-items: center; gap: 8px; margin: 10px 0 2px; }
+.acts button { min-height: 38px; padding: 0 16px; border: 1.5px solid rgba(168, 255, 230, 0.55); border-radius: 20px; background: transparent; color: #a8ffe6; font-size: 14px; }
+.acts button:hover { background: rgba(61, 240, 203, 0.18); }
+.acts .go { border-color: #3df0cb; background: #3df0cb; color: #03141d; font-weight: 600; }
+.acts .go:hover { background: #a8ffe6; }
+.acts small { margin-left: auto; font-size: 13px; color: #b9e6de; }
+.game .acts button { border: 0; border-radius: 0; padding: 0 22px; clip-path: polygon(11px 0, 100% 0, calc(100% - 11px) 100%, 0 100%); background: rgba(168, 255, 230, 0.16); }
+.game .acts .go { background: #3df0cb; }
+.game .acts button:hover { background: #e2ff8c; color: #03141d; }
 
 .foot { position: absolute; width: 296px; }
 .left .foot { right: 40px; }

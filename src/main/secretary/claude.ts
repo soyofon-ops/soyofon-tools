@@ -176,12 +176,35 @@ export async function run(job: Job): Promise<Outcome> {
 export interface Handed { bot: string; task: string }
 
 /** The tool the secretary hands work out with. It answers when every helper is done. */
-export const assignServer = (names: string[], work: (jobs: Handed[]) => Promise<string>): McpServerConfig => createSdkMcpServer({
-  name: 'desk', version: '1.0.0', alwaysLoad: true,
-  tools: [tool(
-    'assign',
-    '把工作交給子機器人。可以一次交給好幾個，它們同時進行，全部做完才會回報告。',
-    { jobs: z.array(z.object({ bot: z.string().describe(`子機器人的名字：${names.join('、')}`), task: z.string().describe('完整的工作內容，要能單獨看懂') })).min(1).max(8) },
-    async (a) => ({ content: [{ type: 'text' as const, text: await work(a.jobs) }] }),
-  )],
-});
+/** A plan as she writes it down. */
+const WISH = {
+  id: z.string().optional().describe('要改現有的排程時，它的 id'),
+  bot: z.string(),
+  task: z.string().min(1).describe('完整的工作內容，要能單獨看懂；做的時候沒有人能回答問題'),
+  repeat: z.enum(['once', 'daily', 'weekly', 'hours']).describe('只做一次、每天、每週某幾天、每隔幾小時'),
+  time: z.string().optional().describe('幾點做，HH:MM，24 小時制。once、daily、weekly 用'),
+  date: z.string().optional().describe('哪一天，YYYY-MM-DD。once 用'),
+  days: z.array(z.number().int().min(0).max(6)).optional().describe('星期幾，0 是週日。weekly 用'),
+  every: z.number().int().min(1).max(12).optional().describe('隔幾小時。hours 用'),
+  from: z.string().optional().describe('從幾點開始，HH:MM。hours 用'),
+  to: z.string().optional().describe('到幾點為止，HH:MM。hours 用'),
+  catch_up: z.boolean().optional().describe('那時電腦關著的話，開機後要不要補做一次。預設要；過了時間就沒意義的（例如提醒）填 false'),
+  tell: z.boolean().optional().describe('做完要不要用氣泡告訴使用者。預設要'),
+};
+export type Wish = z.infer<z.ZodObject<typeof WISH>>;
+
+/** What she can do in this program. */
+export const deskServer = (names: string[], does: { assign: (jobs: Handed[]) => Promise<string>; schedule: (w: Wish) => Promise<string>; pause: (id: string) => string }): McpServerConfig => {
+  const said = (text: string) => ({ content: [{ type: 'text' as const, text }] });
+  const who = `子機器人的名字：${names.join('、')}`;
+  return createSdkMcpServer({
+    name: 'desk', version: '1.0.0', alwaysLoad: true,
+    tools: [
+      tool('assign', '把工作交給子機器人。可以一次交給好幾個，它們同時進行，全部做完才會回報告。',
+        { jobs: z.array(z.object({ bot: z.string().describe(who), task: z.string().describe('完整的工作內容，要能單獨看懂') })).min(1).max(8) },
+        async (a) => said(await does.assign(a.jobs))),
+      tool('schedule', '新增排程，或改現有的排程：到時間由子機器人自動做。會先拿給使用者看，他同意才算數。一次一個。', { ...WISH, bot: z.string().describe(who) }, async (a) => said(await does.schedule(a))),
+      tool('pause_schedule', '停掉一個現有的排程。', { id: z.string() }, async (a) => said(does.pause(a.id))),
+    ],
+  });
+};
