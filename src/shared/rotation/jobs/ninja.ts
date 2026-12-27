@@ -79,7 +79,7 @@ const JUTSU = ['fuma', 'katon', 'raiton', 'hyoton', 'huton', 'doton', 'suiton', 
  * The page gives the recast with the level 45 trait in it, 2.12 s.
  * Every 印 is a GCD of 0.5 s, and the 忍術 after them one of 1.5 s. In 天地人 they take 1 s, 1 s and 1.5 s.
  * 活殺自在 is missing in the page's own list; 60 s and 15 s are the values of the game.
- * 水遁之術 is used 8 s before the pull, as most groups do.
+ * 水遁之術 is used 8 s before the pull, as most groups do, unless the plan begins with it.
  */
 const old: Record<string, string[]> = {
   raiton: ['mten', 'mchi', 'raiton'], suiton: ['mten', 'mchi', 'mjin', 'suiton'], hyosho: ['mten', 'mjin', 'hyosho'], ten: ['mten', 'mchi', 'mjin'], fuma: ['mten', 'fuma'],
@@ -115,7 +115,7 @@ export const ninja: JobData = {
     mchi: { name: '地之印', en: 'Chi', cn: '地之印', mark: '地', kind: 'gcd', tone: 'third', ...seal(2) },
     mjin: { name: '人之印', en: 'Jin', cn: '人之印', mark: '人', kind: 'gcd', tone: 'third', ...seal(3) },
     raiton: { name: '雷遁之術', en: 'Raiton', cn: '雷遁之术', mark: '雷', kind: 'gcd', tone: 'third', ...jutsu([1, 2]), gain: { raiju: 1 } },
-    suiton: { name: '水遁之術', en: 'Suiton', cn: '水遁之术', mark: '水', kind: 'gcd', tone: 'third', ...jutsu([1, 2, 3]), gain: { hidden: 1 } },
+    suiton: { name: '水遁之術', en: 'Suiton', cn: '水遁之术', mark: '水', kind: 'gcd', tone: 'third', ...jutsu([1, 2, 3]), gain: { hidden: 1 }, note: '結天、地、人。軸的開頭沒有排，就當作開戰前 8 秒放過' },
     hyosho: { name: '冰晶亂流之術', en: 'Hyosho Ranryu', cn: '冰晶乱流之术', mark: '晶', kind: 'gcd', tone: 'third', ...jutsu([1, 3]), cost: { kassatsu: 1 } },
     fuma: { name: '風魔手裏劍', en: 'Fuma Shuriken', cn: '风魔手里剑', mark: '裏', kind: 'gcd', tone: 'third', ...jutsu([1]) },
     huton: { name: '風遁之術', en: 'Huton', cn: '风遁之术', mark: '遁', kind: 'gcd', tone: 'third', ...jutsu([3, 2, 1]), gain: { hidden: 1 } },

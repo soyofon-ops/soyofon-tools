@@ -277,6 +277,20 @@ describe('statuses', () => {
     // one that comes a little early is one mistake
     expect(hard(`${none} kassatsu, mten, mjin, hyosho, dagger kassatsu, mten, mjin, hyosho`).map((x) => x.id)).toEqual(['kassatsu']);
   });
+  it('does not count the 水遁 before the pull twice when the plan begins with it', () => {
+    const nin = at('ninja');
+    const rest = 'spinning, gust dokumori, aeolian, spinning bunshin, kama kunai, mten, mjin, hyosho tcj, mten, mchi, mjin, mten, mchi, raiton, raijuM, raijuM, dagger, mten, mchi, raiton';
+    const r = nin(`mten, mchi, mjin, suiton kassatsu, ${rest}`, 2.12);
+    expect(r.problems).toEqual([]);
+    // the last 雷遁 is pressed about 30 s in
+    expect(r.rows.at(-1)!.t).toBeCloseTo(29.5, 0);
+    expect(nin('mjin, mchi, mten, huton, dagger kunai, mten, mchi, raiton', 2.12).problems).toEqual([]);
+    // two charges are still only two
+    expect(kinds(nin('mten, mchi, mjin, suiton, dagger, mten, mchi, raiton, raijuM, mten, mchi, raiton', 2.12))).toEqual(['recast']);
+    // and without it the one before the pull counts as before
+    expect(kinds(nin('spinning, mten, mchi, raiton, raijuM, mten, mchi, raiton', 2.12))).toEqual(['recast']);
+    expect(nin('spinning kunai', 2.12).problems).toEqual([]);
+  });
   it('minds the order of the 印, and that nothing comes between them', () => {
     const nin = at('ninja');
     expect(nin('raiton', 2.12).problems.map((x) => x.text)).toEqual(['@raiton 要先結 @mten @mchi']);

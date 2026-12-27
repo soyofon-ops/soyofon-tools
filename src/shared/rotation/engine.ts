@@ -220,7 +220,10 @@ export function calculate(steps: Step[], gcd: number, skills: SkillSet, rules: J
     return true;
   };
 
-  for (const { id, ago } of rules.prepull ?? []) {
+  // a plan that begins with that 忍術 itself, or one for the same status, has it written down: it was not used twice
+  const opener = skills[steps.find((x) => !skills[x.g]?.part)?.g ?? ''];
+  const written = !!opener?.lead && !!rules.prepull?.some(({ id }) => Object.keys(skills[id]!.gain ?? {}).some((g) => opener.gain?.[g]));
+  for (const { id, ago } of written ? [] : rules.prepull ?? []) {
     const s = skills[id]!;
     if (s.recast || s.cool) start(id, -ago, s.cool ?? s.recast!, -1);
     for (const [g, n] of Object.entries(s.gain ?? {})) levels[g]!.give(n, -ago);
