@@ -33,7 +33,8 @@ const becomes = (now: Now, own: number) => { const n = digits(now.n('seals')); r
 
 const seal = (own: number): Partial<Skill> => ({
   part: true, free: true, recast: 0.5, lock: 0.5, cool: 20, charges: 2, keeps: ['seals'], ...(own === 1 ? {} : { pool: 'mten' }),
-  // only the first one takes a charge
+  // only the first one takes a charge, and none does after 活殺自在
+  freedBy: 'kassatsu',
   uncooled: (now) => !!(now.n('seals') || now.n('kassatsu') || now.n('tcj')),
   recastOf: (now) => (now.n('tcj') ? (digits(now.n('seals')).length === 2 ? 1.5 : 1) : 0.5),
   shows: (now) => becomes(now, own),
@@ -129,7 +130,7 @@ export const ninja: JobData = {
     kunai: { name: '百雷銃', en: "Kunai's Bane", cn: '百雷铳', mark: '銃', kind: 'ability', recast: 60, lasts: 15, buff: true, cost: { hidden: 1 } },
     dokumori: { name: '介毒之術', en: 'Dokumori', cn: '介毒之术', mark: '毒', kind: 'ability', recast: 120, lasts: 20, buff: true, gain: { ninki: 40, secret: 1 } },
     bunshin: { name: '分身術', en: 'Bunshin', cn: '分身术', mark: '身', kind: 'ability', recast: 90, lasts: 30, cost: { ninki: 50 }, gain: { clones: 5, kamaR: 1 } },
-    kassatsu: { name: '活殺自在', en: 'Kassatsu', cn: '活杀自在', mark: '活', kind: 'ability', recast: 60, lasts: 15, gain: { kassatsu: 1 } },
+    kassatsu: { name: '活殺自在', en: 'Kassatsu', cn: '活杀自在', mark: '活', kind: 'ability', recast: 60, lasts: 15, gain: { kassatsu: 1 }, note: '下一個忍術不用等天地人之印的次數，也不會用掉次數' },
     tcj: { name: '天地人', en: 'Ten Chi Jin', cn: '天地人', mark: '三', kind: 'ability', recast: 120, lasts: 6, run: 3, without: ['kassatsu'], gain: { tcj: 1, tenriR: 1 }, note: '接著的天、地、人直接變成忍術，不能移動' },
     tenri: { name: '天理人道', en: 'Tenri Jindo', cn: '天理人道', mark: '道', kind: 'ability', recast: 1, cost: { tenriR: 1 } },
     meisui: { name: '命水', en: 'Meisui', cn: '命水', mark: '命', kind: 'ability', recast: 120, lasts: 30, cost: { hidden: 1 }, gain: { ninki: 50 } },

@@ -253,7 +253,9 @@ export function calculate(steps: Step[], gcd: number, skills: SkillSet, rules: J
     const cools = !!s.cool && !spare && !(at0 && s.uncooled?.(at0));
     const as = at0 ? s.shows?.(at0) : undefined;
     const late = cools ? waiting(step.g, s, t) : 0;
-    if (late > EPS) add({ kind: 'recast', id: step.g, wait: late, text: `@${step.g} 還差 ${up(late)} 秒才轉好` });
+    // an ability that lifts the charges is only worth a word if it could be used just before
+    const lift = late > EPS && s.freedBy && waiting(s.freedBy, skills[s.freedBy]!, t - LOCK) <= EPS ? s.freedBy : undefined;
+    if (late > EPS) add({ kind: 'recast', id: step.g, wait: late, ...(lift ? { by: lift } : {}), text: `@${step.g} 還差 ${up(late)} 秒才轉好${lift ? `，或前面先用 @${lift}` : ''}` });
     const lack = missing(step.g, s, t, i, fast);
     if (lack) add({ kind: 'needs', id: step.g, ...lack });
 
@@ -279,8 +281,8 @@ export function calculate(steps: Step[], gcd: number, skills: SkillSet, rules: J
       if (wait > EPS) { bad = true; add({ j, kind: 'recast', id, wait, text: `@${id} 還差 ${up(wait)} 秒才轉好` }); }
       const why = missing(id, k, at, i);
       if (why) { if (!bad) add({ j, kind: 'needs', id, ...why }); bad = true; }
-      // what cannot be used neither pays nor gives anything
-      if (!bad && !pay(id, k, at, i, true, (p) => add({ j, ...p }))) bad = true;
+      // what cannot be used neither pays nor gives anything. One that only comes too early still does: that is one mistake, not many
+      if (!why && !pay(id, k, at, i, true, (p) => add({ j, ...p }))) bad = true;
       (uses[id] ??= []).push(start(id, at, k.recast ?? 0, i));
       row.abilities.push({ id, j, t: at, lock, bad });
       at += lock;

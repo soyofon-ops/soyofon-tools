@@ -87,6 +87,8 @@ export interface Skill {
   when?: (now: Now) => string | null;
   castOf?: (now: Now, cast: number) => number;
   recastOf?: (now: Now) => number;
+  /** With this ability before it, it needs no charge. */
+  freedBy?: SkillId;
   /** This use takes no charge. */
   uncooled?: (now: Now) => boolean;
   /** The skill it is at that moment, whose picture it then carries. */

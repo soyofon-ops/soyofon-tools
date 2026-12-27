@@ -58,7 +58,17 @@ export function Editor(p: Props) {
   const after = (id: string) => (skills[id]!.part ? sel : groupAt(groups, sel)[1]) + 1;
   const between = (id: string, at: number) => { if (skills[id]!.part) return at; const [a, b] = groupAt(groups, at); return at === a ? a : at - a < (b - a + 1) / 2 ? a : b + 1; };
   const addGcd = (id: string, at = after(id)) => { const q = copySteps(steps); const all = withLead(q.slice(0, at), id, skills); q.splice(at, 0, ...all.map((g) => ({ g, o: [] }))); edit(q, at + all.length - 1, shift(at, all.length)); };
-  const addAbility = (id: string, into = sel) => { const at = groupAt(groups, into)[1]; const q = copySteps(steps); if (!q[at] || q[at]!.o.length >= 5) return; q[at]!.o.push(id); edit(q, at); };
+  /** An ability the chosen GCD is waiting for goes before it, any other one after it. */
+  const place = (id: string): number => { const [a, b] = groupAt(groups, sel); return a && steps[a - 1]!.o.length < 5 && problems.some((x) => x.i >= a && x.i <= b && !x.hint && x.j === undefined && x.by === id) ? a - 1 : b; };
+  const addAbility = (id: string, into?: number) => {
+    const at = into === undefined ? place(id) : groupAt(groups, into)[1];
+    const q = copySteps(steps);
+    if (!q[at] || q[at]!.o.length >= 5) return;
+    q[at]!.o.push(id);
+    const ahead = into === undefined && at < groupAt(groups, sel)[0];
+    edit(q, ahead ? sel : at);
+    if (ahead) setNote(`${skills[id]!.name}放在這一招前面，才用得到`);
+  };
   /** What moves or goes together with a GCD: a 忍術 takes its 印 along, a 印 only itself. */
   const whole = (i: number): [number, number] => (skills[steps[i]!.g]!.part ? [i, i] : [groupAt(groups, i)[0], i]);
   const [first, final] = whole(Math.min(sel, steps.length - 1));
@@ -170,7 +180,7 @@ export function Editor(p: Props) {
     // a GCD goes in after the chosen one, an ability into it
     return Object.keys(skills).map((id) => {
       const gcdSkill = skills[id]!.kind === 'gcd';
-      const q = copySteps(steps.slice(0, gcdSkill ? after(id) : groupAt(groups, sel)[1] + 1));
+      const q = copySteps(steps.slice(0, gcdSkill ? after(id) : place(id) + 1));
       const all = gcdSkill ? withLead(q, id, skills) : [];
       if (gcdSkill) q.push(...all.map((g) => ({ g, o: [] }))); else q.at(-1)!.o.push(id);
       const i = q.length - 1;
@@ -178,7 +188,7 @@ export function Editor(p: Props) {
       const b = found.find((x) => x.i > i - all.length && x.i < i && !x.hint) ?? found.find((x) => x.i === i && x.j === (gcdSkill ? undefined : q[i]!.o.length - 1) && x.id === id && !x.hint && x.kind !== 'combo');
       return { id, gcdSkill, wait: b?.wait ?? null, by: b?.by, why: b ? b.text.replace(/@([\w-]+)/g, (_, x: string) => skills[x]?.name ?? x).replace(skills[id]!.name, '').trim() : '', lead: all.slice(0, -1) };
     });
-  }, [steps, sel, gcd, skills, job, groups]);
+  }, [steps, sel, gcd, skills, job, groups, problems]);
 
   const offer = (x: (typeof palette)[number]) => {
     const s = skills[x.id]!;

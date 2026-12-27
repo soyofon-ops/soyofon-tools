@@ -262,6 +262,21 @@ describe('statuses', () => {
     expect(nin('spinning kassatsu, mten, mjin, hyosho, mten, mchi, raiton', 2.12).problems).toEqual([]);
     expect(kinds(nin(`${many('dagger', 7)}, dagger kunai`, 2.12))).toEqual(['needs']);
   });
+  it('needs no charge after 活殺自在, whichever 忍術 follows', () => {
+    const nin = at('ninja');
+    const none = 'dagger, mten, mchi, raiton, raijuM, mten, mchi, mjin, suiton';
+    const hard = (text: string) => nin(text, 2.12).problems.filter((x) => !x.hint && x.i > 5);
+    for (const j of ['mten, mjin, hyosho', 'mchi, mten, goka', 'mten, mchi, raiton', 'mten, mchi, mjin, suiton', 'mjin, fuma', 'mten, mjin, mchi, doton']) expect(hard(`${none} kassatsu, ${j}`)).toEqual([]);
+    // also some GCDs later, and it leaves the charges alone
+    expect(hard(`${none} kassatsu, dagger, dagger, mten, mjin, hyosho`)).toEqual([]);
+    const free = nin('dagger kassatsu, mten, mjin, hyosho, mten, mchi, raiton, mten, mchi, raiton', 2.12).problems;
+    expect(kinds({ problems: free } as never)).toEqual(['recast']);
+    // only one 忍術, and the way out is named while there is one
+    expect(hard(`${none}, mten, mchi, raiton`)).toMatchObject([{ by: 'kassatsu', id: 'mten' }]);
+    expect(hard(`${none} kassatsu, mten, mjin, hyosho, mten, mchi, raiton`).map((x) => [x.id, x.by])).toEqual([['mten', undefined]]);
+    // one that comes a little early is one mistake
+    expect(hard(`${none} kassatsu, mten, mjin, hyosho, dagger kassatsu, mten, mjin, hyosho`).map((x) => x.id)).toEqual(['kassatsu']);
+  });
   it('minds the order of the 印, and that nothing comes between them', () => {
     const nin = at('ninja');
     expect(nin('raiton', 2.12).problems.map((x) => x.text)).toEqual(['@raiton 要先結 @mten @mchi']);
