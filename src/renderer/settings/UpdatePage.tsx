@@ -11,6 +11,7 @@ const SAYS: Record<Online['state'], string> = {
   signin: 'GitHub 還沒登入，或登入的帳號看不到這個專案。按「檢查更新」會跳出登入視窗。',
   offline: '連不上 GitHub，連上網路後會再試。',
   nogit: '這台電腦找不到 Git，所以沒辦法從 GitHub 拿更新。裝好 Git 再試，或自己選檔案。',
+  disk: '更新檔寫不進這台電腦，可能暫時被別的程式占住。再按一次「檢查更新」。',
   failed: 'GitHub 沒有正常回應，晚點再試。',
 };
 

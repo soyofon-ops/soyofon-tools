@@ -71,7 +71,7 @@ export class Updates {
   private going: Promise<void> | null = null;
   /** Asks GitHub. By itself it never opens a window; when the user asks and is not signed in, Git's own sign-in comes up. */
   private online(ask: boolean): Promise<void> {
-    return (this.going ??= bring(this.o.own, ask).catch((e: unknown) => { console.error(e); return 'failed' as const; }).then(async (state) => { this.going = null; this.set({ online: { state, at: Date.now() } }); await this.running; await this.look(); }));
+    return (this.going ??= bring(this.o.own, ask).catch((e: unknown) => { console.error(e); return 'disk' as const; }).then(async (state) => { this.going = null; this.set({ online: { state, at: Date.now() } }); await this.running; await this.look(); }));
   }
   async ask(): Promise<void> {
     if (this.view.busy) return;

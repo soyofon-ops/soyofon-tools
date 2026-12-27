@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
 import { BRANCH, PACK_NAME, REPO, type Online } from '../shared/update';
 
@@ -35,6 +35,14 @@ export function reason(err: string): Online['state'] {
   return 'failed';
 }
 
+/** Git writes its files read-only, and Windows does not delete those. What cannot go now stays, and is never in the way. */
+export function discard(folder: string): void {
+  try {
+    for (const f of readdirSync(folder, { recursive: true, withFileTypes: true })) if (f.isFile()) try { chmodSync(join(f.parentPath, f.name), 0o666); } catch { /* it may still go */ }
+    rmSync(folder, { recursive: true, force: true, maxRetries: 3 });
+  } catch (e) { console.error(e); }
+}
+
 /** Brings the newest update into `folder`, if it is not there already. Only `ask` may open a window to sign in. */
 export async function bring(folder: string, ask: boolean): Promise<Online['state']> {
   const exe = gitPlaces(process.platform, process.env).find((p) => existsSync(p));
@@ -48,8 +56,9 @@ export async function bring(folder: string, ask: boolean): Promise<Online['state
   const mark = join(folder, 'from');
   try { if (existsSync(pack) && readFileSync(mark, 'utf8') === newest) return 'ok'; } catch { /* fetched for the first time */ }
   mkdirSync(folder, { recursive: true });
-  const room = join(folder, 'fetching');
-  rmSync(room, { recursive: true, force: true });
+  for (const old of readdirSync(folder)) if (old.startsWith('fetching')) discard(join(folder, old));
+  // a new one each time, so that a leftover cannot block it
+  const room = mkdtempSync(join(folder, 'fetching-'));
   try {
     const start = await git(exe, ['init', '--quiet', '--bare', room], false, 1);
     const got = start.code ? start : await git(exe, ['-C', room, 'fetch', '--quiet', '--depth', '1', '--no-tags', REPO, `+${ref}:${ref}`], false, 20);
@@ -59,5 +68,5 @@ export async function bring(folder: string, ask: boolean): Promise<Online['state
     renameSync(`${pack}.part`, pack);
     writeFileSync(mark, newest);
     return 'ok';
-  } finally { try { rmSync(room, { recursive: true, force: true, maxRetries: 3 }); } catch { /* removed before the next one */ } }
+  } finally { discard(room); }
 }

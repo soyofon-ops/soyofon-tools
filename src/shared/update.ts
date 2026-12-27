@@ -10,7 +10,7 @@ export const BRANCH = 'updates';
 export const PACK_NAME = 'DesktopTools-update.zip';
 
 /** How the last look at GitHub went, and when that was. */
-export interface Online { state: 'unknown' | 'ok' | 'signin' | 'offline' | 'nogit' | 'failed'; at: number | null }
+export interface Online { state: 'unknown' | 'ok' | 'signin' | 'offline' | 'nogit' | /** Something on this computer, not GitHub. */ 'disk' | 'failed'; at: number | null }
 
 export interface Manifest {
   app: 'desktop-tools'; version: string; shell: number;
