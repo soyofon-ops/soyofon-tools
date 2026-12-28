@@ -5,7 +5,7 @@ import { readdir, readFile, stat } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { bring } from './github';
 import { strFromU8, unzipSync } from 'fflate/browser';
-import { compare, isUpdateName, KEY, MANIFEST, readManifest, SIGNATURE, type Manifest, type UpdateView } from '../shared/update';
+import { compare, isUpdateName, KEY, MANIFEST, readManifest, SIGNATURE, type Manifest, type UpdateView, runsOn } from '../shared/update';
 
 const MOST = 400 * 1024 * 1024;
 const publicKey = createPublicKey({ key: Buffer.from(KEY, 'base64'), format: 'der', type: 'spki' });
@@ -111,7 +111,7 @@ export class Updates {
       n.show();
     }
   }
-  private fits(m: Manifest): boolean { return m.shell <= (globalThis.deskShell?.shell ?? 0) && m.electron === Number(process.versions.electron.split('.')[0]); }
+  private fits(m: Manifest): boolean { return m.shell <= (globalThis.deskShell?.shell ?? 0) && runsOn(m.electron, Number(process.versions.electron.split('.')[0])); }
 
   async pick(): Promise<void> {
     const r = await dialog.showOpenDialog({ title: '選更新檔', properties: ['openFile'], filters: [{ name: '更新檔', extensions: ['zip'] }] });

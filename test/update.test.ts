@@ -20,6 +20,9 @@ describe('which version starts', () => {
     expect(choose('0.10.0', [v('0.11.0', 2), v('0.12.0', 1, 46), v('0.10.1')], none, 1, 45).version).toBe('0.10.1');
     // the whole program was replaced by a newer one
     expect(choose('0.11.0', [v('0.10.5')], none, 1, 45).version).toBe(null);
+    // a Mac that needs Electron 44 takes the same updates, but nothing for a later one
+    expect(choose('0.10.0', [v('0.11.0', 1, 45), v('0.12.0', 1, 46)], none, 1, 44).version).toBe('0.11.0');
+    expect(choose('0.10.0', [v('0.11.0', 1, 45)], none, 1, 43).version).toBe(null);
   });
   it('is not one that did not come up twice', () => {
     const all = [v('0.10.1'), v('0.10.2')];

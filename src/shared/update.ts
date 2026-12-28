@@ -64,10 +64,17 @@ export function readStarts(v: unknown): Starts {
   return { trying: t && isVersion(t.version) && typeof t.times === 'number' ? { version: t.version, times: t.times } : null, bad: Array.isArray(s.bad) ? s.bad.filter(isVersion) : [] };
 }
 /** Which version to start: the newest that works, or null for the one the program came with. */
+/**
+ * A version is made for one Electron, but some do equally well: 44 is there for Macs on which 45 cannot draw, and nothing
+ * here needs what is new in 45.
+ */
+const ALIKE = [44, 45];
+export const runsOn = (made: number, here: number): boolean => made === here || (ALIKE.includes(made) && ALIKE.includes(here));
+
 export function choose(own: string, there: { version: string; shell: number; electron: number }[], starts: Starts, shell: number, electron: number): { version: string | null; starts: Starts } {
   const { trying } = starts;
   // twice begun and never up: not a third time
   const bad = trying && trying.times >= 2 && !starts.bad.includes(trying.version) ? [...starts.bad, trying.version] : starts.bad;
-  const best = there.filter((v) => compare(v.version, own) > 0 && v.shell <= shell && v.electron === electron && !bad.includes(v.version)).sort((a, b) => compare(b.version, a.version))[0];
+  const best = there.filter((v) => compare(v.version, own) > 0 && v.shell <= shell && runsOn(v.electron, electron) && !bad.includes(v.version)).sort((a, b) => compare(b.version, a.version))[0];
   return { version: best?.version ?? null, starts: { bad, trying: best ? { version: best.version, times: trying?.version === best.version ? trying.times + 1 : 1 } : null } };
 }
