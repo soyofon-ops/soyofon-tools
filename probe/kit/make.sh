@@ -3,7 +3,9 @@
 # 確認繪圖加速真的有起來，才換掉「應用程式」裡的那一份。設定、排軸和模型都不會動到。
 export LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8
 HERE="$(cd "$(dirname "$0")" && pwd)"
-NAME=桌面小工具
+NAME=DesktopTools
+ID=tw.soyofon.desktop-tools
+OLD=/Applications/桌面小工具.app
 VERSION=0.14.2
 OUR="/Applications/$NAME.app"
 ARCH=$([ "$(uname -m)" = arm64 ] && echo arm64 || echo x64)
@@ -23,70 +25,100 @@ get() { # 版本 → $T/版本/Electron.app
   mkdir -p "$T/$1" && ditto -xk "$T/$z" "$T/$1" && rm -f "$T/$z"
 }
 
-build() { # 版本 程式名稱 → $APP
-  local n="$2" h old new p
-  APP="$T/build-$1-$2/$NAME.app"
-  mkdir -p "$(dirname "$APP")" && ditto "$T/$1/Electron.app" "$APP" || return 1
-  p="$APP/Contents/Info.plist"
-  mv "$APP/Contents/MacOS/Electron" "$APP/Contents/MacOS/$n"
-  set_() { plutil -replace "$1" "$2" "$3" "$p"; }
-  set_ CFBundleExecutable -string "$n"; set_ CFBundleName -string "$n"; set_ CFBundleDisplayName -string "$NAME"
-  set_ CFBundleIdentifier -string tw.soyofon.desktop-tools
-  set_ CFBundleShortVersionString -string "$VERSION"; set_ CFBundleVersion -string "$VERSION"
-  set_ CFBundleIconFile -string icon.icns; set_ LSUIElement -bool true
-  set_ LSApplicationCategoryType -string public.app-category.utilities
+shell() { # 來源app 目的app 程式名稱 識別碼 → 改名、改識別碼，還沒簽章
+  local n="$3" h old new p="$2/Contents/Info.plist"
+  mkdir -p "$(dirname "$2")" && ditto "$1" "$2" || return 1
+  [ "$n" = Electron ] || mv "$2/Contents/MacOS/Electron" "$2/Contents/MacOS/$n"
+  plutil -replace CFBundleExecutable -string "$n" "$p"; plutil -replace CFBundleName -string "$n" "$p"
+  plutil -replace CFBundleIdentifier -string "$4" "$p"; plutil -replace LSUIElement -bool true "$p"
   for h in "" " (GPU)" " (Renderer)" " (Plugin)"; do
     old="Electron Helper$h"; new="$n Helper$h"
-    mv "$APP/Contents/Frameworks/$old.app/Contents/MacOS/$old" "$APP/Contents/Frameworks/$old.app/Contents/MacOS/$new"
-    plutil -replace CFBundleExecutable -string "$new" "$APP/Contents/Frameworks/$old.app/Contents/Info.plist"
-    plutil -replace CFBundleName -string "$new" "$APP/Contents/Frameworks/$old.app/Contents/Info.plist"
-    mv "$APP/Contents/Frameworks/$old.app" "$APP/Contents/Frameworks/$new.app"
+    [ "$old" = "$new" ] && continue
+    mv "$2/Contents/Frameworks/$old.app/Contents/MacOS/$old" "$2/Contents/Frameworks/$old.app/Contents/MacOS/$new"
+    plutil -replace CFBundleExecutable -string "$new" "$2/Contents/Frameworks/$old.app/Contents/Info.plist"
+    plutil -replace CFBundleName -string "$new" "$2/Contents/Frameworks/$old.app/Contents/Info.plist"
+    mv "$2/Contents/Frameworks/$old.app" "$2/Contents/Frameworks/$new.app"
   done
-  plutil -remove ElectronAsarIntegrity "$p" 2>/dev/null
+}
+sign() { xattr -cr "$1"; codesign --force --deep -s - "$1" >/dev/null 2>&1 && codesign --verify --deep --strict "$1" 2>/dev/null; }
+
+build() { # 版本 識別碼 → $APP，路徑和名稱全用英文
+  local p
+  APP="$T/make-$1-$2/$NAME.app"; p="$APP/Contents/Info.plist"
+  shell "$T/$1/Electron.app" "$APP" "$NAME" "$2" || return 1
+  plutil -replace CFBundleDisplayName -string 桌面小工具 "$p"
+  plutil -replace CFBundleShortVersionString -string "$VERSION" "$p"; plutil -replace CFBundleVersion -string "$VERSION" "$p"
+  plutil -replace CFBundleIconFile -string icon.icns "$p"
+  plutil -replace LSApplicationCategoryType -string public.app-category.utilities "$p"
+  plutil -remove ElectronAsarIntegrity "$p" >/dev/null 2>&1
   rm -f "$APP/Contents/Resources/default_app.asar" "$APP/Contents/Resources/electron.icns"
   cp "$HERE/app.asar" "$HERE/icon.icns" "$APP/Contents/Resources/"
-  xattr -cr "$APP"
-  codesign --force --deep -s - "$APP" >/dev/null 2>&1 && codesign --verify --deep --strict "$APP" 2>/dev/null
+  sign "$APP"
 }
 
-look() { # app → STATE：打開 12 秒，看繪圖行程在不在、有沒有被關掉
-  local x pid line
-  x="$1/Contents/MacOS/$(ls "$1/Contents/MacOS" | head -1)"
-  "$x" --enable-logging=stderr </dev/null >"$T/log" 2>&1 &
+look() { # app 秒數 [參數…] → STATE：看繪圖行程在不在、有沒有被關掉
+  local a="$1" s="$2" x pid line; shift 2
+  x="$a/Contents/MacOS/$(ls "$a/Contents/MacOS" | head -1)"
+  "$x" --enable-logging=stderr "$@" </dev/null >"$T/log" 2>&1 &
   pid=$!; disown
-  sleep 12
-  line=$(ps -axo command | grep -F "$1/" | grep -- "--type=gpu-process" | grep -v grep | tail -1)
+  sleep "$s"
+  line=$(ps -axo command | grep -F "$a/" | grep -- "--type=gpu-process" | grep -v grep | tail -1)
+  WHY=""
   if ! kill -0 $pid 2>/dev/null; then STATE=沒開起來; WHY="$(grep -avE "^ *$" "$T/log" | cut -c1-240 | tail -4)"
-  elif [[ "$line" == *use-gl=disabled* ]] || grep -q "EGL display types failed" "$T/log"; then STATE=壞
+  elif [[ "$line" == *use-gl=disabled* ]] || grep -q "EGL display types failed" "$T/log"; then
+    STATE=壞; WHY="$(grep -aiE "angle|metal|egl|dylib" "$T/log" | grep -avE "EGL display types failed|GLDisplayEGL::Initialize" | sed 's/^\[[^]]*\] *//' | sort -u | cut -c1-240 | head -3)"
   elif [ -z "$line" ]; then STATE=沒看到繪圖行程
-  else STATE=好; fi
-  kill $pid 2>/dev/null; sleep 2; pkill -9 -f "$1/Contents" 2>/dev/null; sleep 1
+  else STATE=好; WHY="$(grep -ao 'STATUS.*' "$T/log" | head -1 | cut -c8-)"; fi
+  kill $pid 2>/dev/null; sleep 2; pkill -9 -f "$a/Contents" 2>/dev/null; sleep 1
+}
+report() { say "$STATE $1${WHY:+ ｜ $WHY}"; }
+mini() { # 說明 app：只用原版內容，看外殼本身
+  export DATA="$T/data-$RANDOM"; look "$2" 8 "$HERE/mini"; unset DATA; report "$1"
 }
 
 install() { # app
-  local old="/Applications/$NAME-舊版.app" to="$OUR"
-  rm -rf "$old" 2>/dev/null
-  if [ -d "$OUR" ] && ! mv "$OUR" "$old" 2>/dev/null; then to="$HOME/Applications/$NAME.app"; mkdir -p "$HOME/Applications"; rm -rf "$to"; fi
-  if ! ditto "$1" "$to"; then [ -d "$old" ] && rm -rf "$OUR" && mv "$old" "$OUR"; return 1; fi
-  rm -rf "$old" 2>/dev/null
+  local was="" to="$OUR" had=""
+  [ -d "$OUR" ] && had=1
+  # 舊的先移開，新的放好才刪；放不進去就還原
+  for was in "$OLD" "$OUR"; do [ -d "$was" ] && { rm -rf "$was.old"; mv "$was" "$was.old" 2>/dev/null; }; done
+  if ! ditto "$1" "$to" 2>/dev/null; then
+    # 沒能移開的就是原本那份，不能刪
+    { [ -d "$OUR.old" ] || [ -z "$had" ]; } && rm -rf "$to" 2>/dev/null
+    for was in "$OLD" "$OUR"; do [ -d "$was.old" ] && mv "$was.old" "$was"; done
+    to="$HOME/Applications/$NAME.app"; mkdir -p "$HOME/Applications"; rm -rf "$to"; ditto "$1" "$to" || return 1
+  else rm -rf "$OLD.old" "$OUR.old" 2>/dev/null; fi
   WHERE="$to"
 }
 
 [ -f "$HERE/app.asar" ] || { echo "套件不完整，請重新下載。"; exit 1; }
-say "macOS $(sw_vers -productVersion) $(sysctl -n machdep.cpu.brand_string)，小工具 $VERSION"
-echo "會有視窗自己開關幾次，不用理會。"
-pkill -f "$NAME.app/Contents/MacOS" 2>/dev/null && sleep 2
-IFS='|' read -r -a tries <<<"${TRY:-45.8.2 $NAME|44.13.3 $NAME|44.13.3 DesktopTools}"
-for t in "${tries[@]}"; do
-  v="${t%% *}"; n="${t#* }"
-  get "$v" || continue
-  if ! build "$v" "$n"; then say "組不起來：Electron ${v}（${n}）"; continue; fi
-  look "$APP"; say "$STATE Electron ${v}（${n}）"
-  [ "$STATE" = 沒開起來 ] && say "$WHY"
-  [ "$STATE" = 好 ] || continue
-  install "$APP" || { say "放不進應用程式資料夾"; finish "沒有換掉原本的。結果已複製，請貼回對話。" 1; }
+say "macOS $(sw_vers -productVersion) $(sysctl -n machdep.cpu.brand_string)，小工具 $VERSION，第二版套件"
+echo "會有視窗自己開關十次左右，不用理會。"
+pkill -f "桌面小工具.app/Contents/MacOS" 2>/dev/null; pkill -f "$NAME.app/Contents/MacOS" 2>/dev/null; sleep 2
+
+say "== 對照組"
+FIRST="44.13.3"
+if get 44.13.3; then
+  E="$T/44.13.3/Electron.app"
+  mini "原版 44.13.3" "$E"; stock="$STATE"
+  shell "$E" "$T/zh/桌面小工具.app" Electron com.github.Electron; sign "$T/zh/桌面小工具.app"; mini "原版，放在中文路徑" "$T/zh/桌面小工具.app"
+  shell "$E" "$T/id/$NAME.app" "$NAME" "$ID"; sign "$T/id/$NAME.app"; mini "原版，用小工具的名稱和識別碼" "$T/id/$NAME.app"
+  # 參考專案用的版本
+  if [ "$stock" != 好 ] && get 44.4.5; then mini "原版 44.4.5" "$T/44.4.5/Electron.app"; [ "$STATE" = 好 ] && FIRST="44.4.5"; fi
+fi
+
+say "== 小工具（全英文路徑）"
+attempt() { # 版本 識別碼 說明
+  get "$1" || return 1
+  build "$1" "$2" || { say "組不起來：$3"; return 1; }
+  look "$APP" 12; report "$3"
+  [ "$STATE" = 好 ] || return 1
+  install "$APP" || { say "放不進應用程式資料夾"; finish "結果已複製，請貼回對話。" 1; }
   say "已安裝：$WHERE"
   open "$WHERE"
-  finish "完成，小工具已經打開，去看看模型有沒有出來。上面的結果已複製，請貼回對話。" 0
-done
+  finish "完成，小工具已經打開（在「應用程式」裡叫 DesktopTools），去看看模型有沒有出來。上面的結果已複製，請貼回對話。" 0
+}
+attempt "$FIRST" "$ID" "Electron $FIRST"
+attempt "$FIRST" "$ID.mac" "Electron ${FIRST}，換識別碼"
+# 只用來找原因：全新的設定資料夾
+if [ -d "$APP" ]; then mkdir -p "$T/home/Library/Application Support"; CFFIXED_USER_HOME="$T/home" HOME="$T/home" look "$APP" 12; report "全新的設定（只測試）"; fi
 finish "每一種都開不起繪圖加速，原本的程式沒有動。結果已複製，請貼回對話。" 1

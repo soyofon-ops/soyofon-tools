@@ -6,7 +6,7 @@ jobs:
   gpu:
     strategy: { fail-fast: false, matrix: { os: [macos-15, macos-15-intel] } }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 8
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
       - env: { GH_TOKEN: '${{ github.token }}' }
@@ -15,11 +15,14 @@ jobs:
           hdiutil attach -nobrowse -mountpoint /tmp/dmg dist/*.dmg >/dev/null && cp -R "/tmp/dmg/桌面小工具.app" /Applications/
           :
           echo "=== start"
-          before=$(shasum "/Applications/桌面小工具.app/Contents/Resources/app.asar" | cut -c1-10)
-          TRY="99.0.0 x|44.13.3 桌面小工具" bash probe/kit/make.sh || echo "exit $?"
+          ls -d /Applications/桌面* /Applications/DesktopTools* 2>/dev/null || true
+          bash probe/kit/make.sh || echo "exit $?"
           echo "=== pasted"; pbpaste; sleep 8
-          A="/Applications/桌面小工具.app"; echo "before $before now $(shasum "$A/Contents/Resources/app.asar" | cut -c1-10)"; ls -d /Applications/桌面* /tmp/desktop-tools-make* 2>/dev/null || true
-          defaults read "$A/Contents/Info" CFBundleShortVersionString; defaults read "$A/Contents/Frameworks/Electron Framework.framework/Resources/Info" CFBundleVersion; codesign --verify --deep --strict "$A" && echo signed
-          ps -axo command | grep "$A" | grep -v grep | cut -c1-120 | head -3; screencapture -x /tmp/s.png
-          echo "=== again, both"; bash probe/kit/make.sh || echo "exit $?"
-          echo "=== end"; pkill -f 桌面小工具 || true
+          ls -d /Applications/桌面* /Applications/DesktopTools* /tmp/desktop-tools-make* 2>/dev/null || true
+          for A in "/Applications/桌面小工具.app" /Applications/DesktopTools.app; do [ -d "$A" ] || continue
+            echo "$A $(shasum "$A/Contents/Resources/app.asar" | cut -c1-10)"; codesign --verify --deep --strict "$A" && echo signed || true
+            ps -axo command | grep "$A" | grep -v grep | cut -c1-140 | head -4 || true; done
+          ls "$HOME/Library/Application Support/desktop-tools" | head -20 || true
+          echo "=== again"; bash probe/kit/make.sh || echo "exit $?"
+          ls -d /Applications/桌面* /Applications/DesktopTools* 2>/dev/null || true
+          echo "=== end"; pkill -f DesktopTools || true; pkill -f 桌面小工具 || true
