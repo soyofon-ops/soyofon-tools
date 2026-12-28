@@ -37,7 +37,7 @@ export interface Ask { id: string; questions: Question[]; /** A plan she wants t
 export interface Answered { question: string; answer: string | null; plan?: Card }
 /** An answer in the order it came: words, work that was handed out, and questions. */
 export type Part = { type: 'text'; text: string } | { type: 'works'; works: Work[] } | { type: 'ask'; asks: Answered[] };
-export interface Message { id: string; who: 'me' | 'her'; parts: Part[]; at: number; state: 'writing' | 'done' | 'stopped' | 'failed'; problem: string | null; /** The report it is about, in a few words. */ about?: string }
+export interface Message { id: string; who: 'me' | 'her'; parts: Part[]; at: number; state: 'writing' | 'done' | 'stopped' | 'failed'; problem: string | null; /** The report it is about, in a few words. */ about?: string; /** The names of the helpers the user chose for it. */ to?: string[] }
 
 export type Link =
   | { state: 'unknown' | 'checking' | 'missing' | 'signedout' }
@@ -86,7 +86,7 @@ export type DeskCommand =
   | { type: 'run.again'; id: string } | { type: 'run.stop'; id: string }
   /** Opens the report, or only takes note that it was heard. */
   | { type: 'run.open'; id: string } | { type: 'run.seen'; id: string } | { type: 'run.opened' }
-  | { type: 'say'; text: string; /** The report it is about. */ about?: string } | { type: 'stop' } | { type: 'stop.work'; id: string } | { type: 'fresh' }
+  | { type: 'say'; text: string; /** The report it is about. */ about?: string; /** Only these helpers get the work. */ to?: string[] } | { type: 'stop' } | { type: 'stop.work'; id: string } | { type: 'fresh' }
   | { type: 'chat.open' }
   | { type: 'web'; url: string };
 
@@ -170,6 +170,8 @@ const cleanWorks = (v: unknown): Work[] => (Array.isArray(v) ? v : []).map(obj).
 
 const cleanCard = (v: unknown): Card => { const c = obj(v); return { bot: str(c['bot']), time: str(c['time']), when: str(c['when']), task: str(c['task']), first: str(c['first']) }; };
 
+const cleanNames = (v: unknown): string[] => (Array.isArray(v) ? v : []).filter((x): x is string => typeof x === 'string' && !!x.trim()).slice(0, MAX_BOTS);
+
 /** A talk from the file. Whatever was under way when the program closed did not finish. */
 export function cleanMessages(v: unknown): Message[] {
   if (!Array.isArray(v)) return [];
@@ -187,7 +189,7 @@ export function cleanMessages(v: unknown): Message[] {
     }
     return {
       id: m['id'] as string, who: m['who'] === 'me' ? 'me' : 'her', parts: parts.filter((p) => p.type !== 'text' || p.text.trim()), at: typeof m['at'] === 'number' ? m['at'] : 0,
-      state: m['state'] === 'writing' ? 'stopped' : one(m['state'], ['done', 'stopped', 'failed'] as const, 'done'), problem: typeof m['problem'] === 'string' ? m['problem'] : null, ...(typeof m['about'] === 'string' ? { about: m['about'] } : {}),
+      state: m['state'] === 'writing' ? 'stopped' : one(m['state'], ['done', 'stopped', 'failed'] as const, 'done'), problem: typeof m['problem'] === 'string' ? m['problem'] : null, ...(typeof m['about'] === 'string' ? { about: m['about'] } : {}), ...(cleanNames(m['to']).length ? { to: cleanNames(m['to']) } : {}),
     };
   });
 }
@@ -296,9 +298,22 @@ export function botPrompt(b: Bot, now = new Date()): string {
   ].filter(Boolean).join('\n');
 }
 
+/** The user chose who does it. Goes in front of the words. */
+export const onlyFor = (names: string[]): string => `（使用者這次指定交給：${names.join('、')}。用 assign 交出去${names.length > 1 ? '，照各自的專長分工，每個都要有工作' : ''}，不要自己做完，也不要交給別的子機器人。要排程的話，也只排給指定的。）\n\n`;
+/** What to say when work was meant for others than the chosen ones, or null. */
+export function strayed(only: Bot[], bots: (Bot | undefined)[]): string | null {
+  const others = bots.filter((b) => !b || !only.some((o) => o.id === b.id));
+  return others.length ? `使用者這次只指定了 ${only.map((b) => b.name).join('、')}，所以沒有交出去。請只交給指定的，再用一次這個工具。` : null;
+}
+/** The chosen ones that have not got anything yet. */
+export function waiting(only: Bot[], had: ReadonlySet<string>): string {
+  const left = only.filter((b) => !had.has(b.id));
+  return left.length ? `\n\n（${left.map((b) => b.name).join('、')} 還沒有拿到工作，使用者也指定了。接著交給它，除非工作和它的工作目錄無關；那樣就告訴使用者原因。）` : '';
+}
+
 /** When Claude no longer has the talk, the recent part of it goes along with the new question. */
 export function withHistory(messages: Message[], text: string): string {
-  const past = messages.map((m) => ({ ...m, text: wordsOf(m) })).filter((m) => m.text && m.state !== 'writing').slice(-12).map((m) => `${m.who === 'me' ? '使用者' : '你'}：${m.text.slice(0, 1500)}`);
+  const past = messages.map((m) => ({ ...m, text: wordsOf(m) })).filter((m) => m.text && m.state !== 'writing').slice(-12).map((m) => `${m.who === 'me' ? `使用者${m.to ? `（指定交給 ${m.to.join('、')}）` : ''}` : '你'}：${m.text.slice(0, 1500)}`);
   return past.length ? `（以下是你們先前的對話，供你接續。）\n${past.join('\n\n')}\n\n（先前的對話到這裡。）\n\n使用者現在說：${text}` : text;
 }
 

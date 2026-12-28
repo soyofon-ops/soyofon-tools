@@ -3,11 +3,11 @@ import { BUBBLE_WIDTH, bubblePlace, type BubblePlace } from '../../shared/bubble
 import { CH } from '../../shared/channels';
 import { inside } from '../../shared/geometry';
 import type { News } from '../../shared/schedule';
-import type { Ask } from '../../shared/secretary';
+import type { Ask, Bot } from '../../shared/secretary';
 import type { Bubble } from '../../shared/speaker';
 import type { BubbleStyle, Rect } from '../../shared/types';
 
-export interface BubbleView { bubble: Bubble; ask: Ask | null; /** Something done by the clock. It waits until she is quiet. */ news: News | null; side: BubblePlace['side']; tip: number; height: number; name: string; style: BubbleStyle; opacity: number; /** Only questions can be clicked. */ locked: boolean; /** The field to type in is open. */ input: boolean; /** Goes up each time the keyboard is wanted there. */ focus: number; busy: boolean }
+export interface BubbleView { bubble: Bubble; ask: Ask | null; /** Something done by the clock. It waits until she is quiet. */ news: News | null; side: BubblePlace['side']; tip: number; height: number; name: string; style: BubbleStyle; opacity: number; /** Only questions can be clicked. */ locked: boolean; /** The field to type in is open. */ input: boolean; /** Goes up each time the keyboard is wanted there. */ focus: number; busy: boolean; /** Helpers that can be chosen with @. */ bots: Bot[] }
 
 interface Needs {
   create: (at: Rect) => BrowserWindow;
@@ -18,7 +18,7 @@ interface Needs {
   pinned: () => boolean;
   ask: () => Ask | null;
   news: () => News | null;
-  looks: () => Pick<BubbleView, 'name' | 'style' | 'opacity' | 'locked' | 'busy'>;
+  looks: () => Pick<BubbleView, 'name' | 'style' | 'opacity' | 'locked' | 'busy' | 'bots'>;
   typing: (on: boolean) => void;
   /** The pointer rests on the words, so they stay. */
   hold: (on: boolean) => void;

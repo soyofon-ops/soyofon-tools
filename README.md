@@ -19,6 +19,7 @@
 - `src/shared/track.ts`：浮動軸的計時與版面
 - `src/main/floating.ts`：時鐘和浮動軸共用的透明視窗
 - `src/shared/secretary.ts`：秘書與子機器人的設定、給 Claude 的說明、錯誤的說法
+- `src/shared/mention.ts`、`src/renderer/ui/Mention.tsx`：輸入 @ 選子機器人。選了之後，`desk.ts` 只讓秘書交給選到的
 - `src/shared/schedule.ts`、`src/main/secretary/agenda.ts`、`crew.ts`：排程的時間計算、到點執行與紀錄、同時做幾個和同一目錄不同時改
 - `src/shared/speaker.ts`、`bubble-layout.ts`、`src/main/secretary/bubble.ts`：氣泡的節奏、樣子與擺放；秘書用 AskUserQuestion 發問時，選項在 `src/renderer/bubble` 和 `chat` 都能點
 - `src/shared/figure.ts`、`src/renderer/figure/stage.ts`：讀懂各種 model3.json；表情、動作、眨眼、視線、嘴型

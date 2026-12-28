@@ -1,13 +1,15 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import type { Bot, Chat, Desk, Message, Work } from '../../shared/secretary';
+import type { Chat, Desk, Message, Work } from '../../shared/secretary';
 import { ready, wordsOf } from '../../shared/secretary';
 import { fullTime, type Card, type RunLine } from '../../shared/schedule';
 import type { AppState, SettingsPage } from '../../shared/types';
 import '../fonts';
 import { Icon } from '../ui/Icon';
 import '../ui/ui.css';
+import { canDo, Choose, Chosen } from '../ui/Mention';
 import { useAsk } from '../ui/useAsk';
+import { useMention } from '../ui/useMention';
 import './chat.css';
 import { History } from './History';
 import { Text } from './Text';
@@ -15,8 +17,6 @@ import { Text } from './Text';
 const act = window.api.desk.do;
 const settings = (page: SettingsPage) => window.api.send({ type: 'settings.open', page });
 const STATE: Record<Work['state'], string> = { waiting: '排隊中', working: '進行中', done: '完成', stopped: '已停止', failed: '沒完成' };
-const ABILITY: Record<Bot['ability'], string> = { think: '只靠想', web: '能上網查' };
-const last = (folder: string) => folder.split(/[\\/]/).filter(Boolean).at(-1) ?? folder;
 
 function Report({ w }: { w: Work }) {
   const [open, setOpen] = useState(false);
@@ -70,7 +70,7 @@ function Choices({ a, plan }: { a: Asking; plan: Card | undefined }) {
 }
 
 function Said({ m, name, live }: { m: Message; name: string; live: Asking | null }) {
-  if (m.who === 'me') return <article className="me" aria-label="你說">{m.about && <small>關於 {m.about}</small>}<p>{wordsOf(m)}</p></article>;
+  if (m.who === 'me') return <article className="me" aria-label="你說">{m.about && <small>關於 {m.about}</small>}{m.to && <small className="to"><Icon name="bots" size={15} />交給 {m.to.join('、')}</small>}<p>{wordsOf(m)}</p></article>;
   const busy = m.state === 'writing';
   const last = m.parts.at(-1);
   // while helpers are out or a question waits, that says enough
@@ -102,7 +102,7 @@ function Works({ works }: { works: Work[] }) {
   );
 }
 
-function Team({ desk, chat, pick, unread, history, show }: { desk: Desk; chat: Chat; pick: (b: Bot) => void; unread: number; history: boolean; show: (history: boolean) => void }) {
+function Team({ desk, chat, chosen, pick, unread, history, show }: { desk: Desk; chat: Chat; chosen: (id: string) => boolean; pick: (id: string) => void; unread: number; history: boolean; show: (history: boolean) => void }) {
   const works = chat.busy ? chat.messages.at(-1)?.parts.flatMap((p) => (p.type === 'works' ? p.works : [])) ?? [] : [];
   const usable = ready(desk.settings.bots);
   return (
@@ -115,10 +115,10 @@ function Team({ desk, chat, pick, unread, history, show }: { desk: Desk; chat: C
           const off = !usable.includes(b);
           return (
             <li key={b.id}>
-              <button className="bot" disabled={off} data-live={live || undefined} title={off ? undefined : `交代工作給${b.name}`} onClick={() => pick(b)}>
-                <b>{b.name}<span className="lamp" aria-hidden="true" /></b>
+              <button className="bot" disabled={off} data-live={live || undefined} aria-pressed={!off && chosen(b.id)} title={off ? undefined : chosen(b.id) ? `不交給${b.name}` : `交給${b.name}`} onClick={() => pick(b.id)}>
+                <b>{b.name}{!live && !off && chosen(b.id) ? <Icon name="check" size={16} /> : <span className="lamp" aria-hidden="true" />}</b>
                 <small>{live ? w.doing || '進行中' : off ? (b.on ? '還沒取名字' : '休息中') : b.skill || '還沒寫專長'}</small>
-                {!live && !off && <em title={b.folder ?? undefined}>{b.folder ? `只做「${last(b.folder)}」` : ABILITY[b.ability]}</em>}
+                {!live && !off && <em title={b.folder ?? undefined}>{canDo(b)}</em>}
               </button>
             </li>
           );
@@ -144,6 +144,7 @@ function Talk() {
   const [about, setAbout] = useState<RunLine | null>(null);
   const list = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
+  const to = useMention(ready(desk?.settings.bots ?? []), draft, setDraft, field);
   const low = useRef(true);
   useEffect(() => {
     void window.api.desk.load().then(setDesk);
@@ -155,18 +156,18 @@ function Talk() {
   }, []);
   useLayoutEffect(() => { const l = list.current; if (l && low.current) l.scrollTop = l.scrollHeight; }, [chat, a.at, history]);
   useEffect(() => { if (desk && desk.reading !== null) setHistory(true); }, [desk?.reading]);
-  useLayoutEffect(() => { const f = field.current; if (f) { f.style.height = 'auto'; f.style.height = `${Math.min(180, f.scrollHeight)}px`; } }, [draft]);
+  useLayoutEffect(() => { const f = field.current; if (f) { f.style.height = 'auto'; f.style.height = `${Math.min(158, f.scrollHeight)}px`; } }, [draft, history]);
   useEffect(() => { if (!sure) return; const t = setTimeout(() => setSure(false), 4000); return () => clearTimeout(t); }, [sure]);
   if (!desk || !chat || !app) return null;
   const name = desk.settings.persona.name.trim() || '秘書';
   const link = desk.link;
   const asked = !!a.q;
-  const say = () => { if (!draft.trim() || (chat.busy && !asked)) return; low.current = true; if (asked) a.answer(draft); else { act({ type: 'say', text: draft, ...(about ? { about: about.id } : {}) }); setAbout(null); } setDraft(''); };
+  const say = () => { if (!draft.trim() || (chat.busy && !asked)) return; low.current = true; if (asked) a.answer(draft); else { act({ type: 'say', text: draft, ...(about ? { about: about.id } : {}), ...(to.chosen.length ? { to: to.chosen.map((b) => b.id) } : {}) }); setAbout(null); to.clear(); } setDraft(''); };
   const status = asked ? '等你回答' : chat.busy ? '正在處理' : link.state === 'ready' ? '可以開始說話' : link.state === 'checking' ? '正在確認連線' : link.state === 'missing' ? '還沒裝 Claude Code' : link.state === 'signedout' ? '還沒登入 Claude' : link.state === 'problem' ? '連線有問題' : '';
   const ideas = ready(desk.settings.bots).length ? ['幫我比較三款降噪耳機，分頭查價格和評價', '把這週要做的事排成一張表', '先寫一封請假信，再請人挑錯'] : ['把這週要做的事排成一張表', '幫我寫一封請假信', '解釋一下什麼是複利'];
   return (
     <div className={`room ${app.secretary.bubble}`}>
-      <Team desk={desk} chat={chat} unread={runs.filter((r) => !r.seen && r.end !== null).length} history={history} show={setHistory} pick={(b) => { setHistory(false); setDraft((d) => `${`請${b.name}`}${d ? `，${d}` : ''}`); setTimeout(() => field.current?.focus()); }} />
+      <Team desk={desk} chat={chat} unread={runs.filter((r) => !r.seen && r.end !== null).length} history={history} show={setHistory} chosen={to.has} pick={(id) => { if (!history || !to.has(id)) to.flip(id); setHistory(false); setTimeout(() => field.current?.focus()); }} />
       {history ? <History desk={desk} runs={runs} ask={(r) => { setAbout(r); setHistory(false); low.current = true; }} /> : <main>
         <header className="top">
           <div className="grow"><h1>{name}</h1><p>{status}</p></div>
@@ -186,9 +187,10 @@ function Talk() {
         </div>
         {about && !asked && <p className="about"><Icon name="clock" size={16} /><span>接著問 {about.name} {fullTime(about.at)} 的報告</span><button aria-label="不問這份了" title="不問這份了" onClick={() => setAbout(null)}><Icon name="close" size={16} /></button></p>}
         <form onSubmit={(e) => { e.preventDefault(); say(); }}>
-          <textarea ref={field} autoFocus rows={1} aria-label={`對${name}說`} placeholder={asked ? '或自己說…' : `對${name}說…`} value={draft} onChange={(e) => setDraft(e.target.value)}
+          {!asked && <Choose m={to} wide />}
+          <div className="entry" onMouseDown={(e) => { if (e.target === e.currentTarget) { e.preventDefault(); field.current?.focus(); } }}>{!asked && <Chosen m={to} />}<textarea ref={field} autoFocus rows={1} aria-label={`對${name}說`} placeholder={asked ? '或自己說…' : to.chosen.length ? `要${to.chosen.length > 1 ? '它們' : '它'}做什麼？` : ready(desk.settings.bots).length ? `對${name}說，輸入 @ 選子機器人` : `對${name}說…`} value={draft} {...(asked ? { onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => setDraft(e.target.value) } : to.field)}
             // while a character is still being composed, Enter belongs to the input method
-            onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && e.keyCode !== 229) { e.preventDefault(); say(); } }} />
+            onKeyDown={(e) => { if (e.nativeEvent.isComposing || e.keyCode === 229 || (!asked && to.key(e))) return; if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); say(); } }} /></div>
           {asked && draft.trim() ? <button className="go"><Icon name="send" />回答</button> : chat.busy ? <button type="button" className="go halt" onClick={() => act({ type: 'stop' })}><Icon name="stop" />停止</button> : <button className="go" disabled={!draft.trim()}><Icon name="send" />送出</button>}
         </form>
       </main>}

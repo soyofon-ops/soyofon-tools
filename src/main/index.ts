@@ -11,7 +11,7 @@ import { keyName } from '../shared/keys';
 import { JOBS } from '../shared/rotation/jobs';
 import { Judge, type Beat, type MonitorView } from '../shared/monitor';
 import { cleanClock, cleanFigureWindow, cleanMonitor, cleanTrack, type Saved } from '../shared/settings';
-import type { Cue, DeskCommand } from '../shared/secretary';
+import { ready, type Cue, type DeskCommand } from '../shared/secretary';
 import { pulledTrack, trackLayout, Transport, tuneOf } from '../shared/track';
 import type { AppState, CheckId, ClockSettings, Command, FigureWindow, MonitorSettings, Rect, Region, SettingsPage, TrackKey, TrackSettings } from '../shared/types';
 import type { Moment, Shown } from '../preload';
@@ -273,7 +273,7 @@ function makeBubble(): BubbleWindow {
     pinned: () => state.secretary.pinned,
     ask: () => desk.ask,
     news: () => (state.secretary.words ? desk.news : null),
-    looks: () => ({ name: state.helper.name, style: state.secretary.bubble, opacity: state.secretary.opacity, locked: state.secretary.through, busy: state.helper.busy }),
+    looks: () => ({ name: state.helper.name, style: state.secretary.bubble, opacity: state.secretary.opacity, locked: state.secretary.through, busy: state.helper.busy, bots: ready(desk.settings.bots) }),
     typing: (on) => figure.win?.webContents.send(CH.bubbleStay, on),
     hold: (on) => figure.win?.webContents.send(CH.bubbleHold, on),
   });
@@ -802,7 +802,7 @@ else {
     const start = load();
     saved = start.saved;
     const fullscreenProblem = saved.hideInFullscreen || process.platform === 'linux' ? prepare() : null;
-    desk = new Desk({ desk: (d) => { tellDesk(CH.desk, d); if (figure) followShape(); }, chat: (c) => tellDesk(CH.chat, c), cue, openChat, openPlans: () => openSettings('plans'), runs: (r) => tellDesk(CH.runs, r), news: tellNews, changed: deskChanged, window: () => BrowserWindow.getFocusedWindow() ?? settings ?? chat });
+    desk = new Desk({ desk: (d) => { tellDesk(CH.desk, d); if (figure) followShape(); if (state) bubble?.update(); }, chat: (c) => tellDesk(CH.chat, c), cue, openChat, openPlans: () => openSettings('plans'), runs: (r) => tellDesk(CH.runs, r), news: tellNews, changed: deskChanged, window: () => BrowserWindow.getFocusedWindow() ?? settings ?? chat });
     serveFigures();
     updates = new Updates({ version, own: join(app.getPath('userData'), 'updates'), // a Mac asks the user before a program may look into these
       folders: () => (process.platform === 'darwin' ? [] : [app.getPath('downloads'), state.resultFolder]), changed: () => { if (state) set({ update: updates.view }); }, open: () => openSettings('update') });

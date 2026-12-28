@@ -2,7 +2,7 @@ import { createSdkMcpServer, query, tool, type McpServerConfig, type Options, ty
 import { lstatSync, realpathSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join as joinPath, relative, resolve } from 'node:path';
 import { z } from 'zod';
-import type { Ability, Model } from '../../shared/secretary';
+import { MAX_BOTS, type Ability, type Model } from '../../shared/secretary';
 
 export interface Job {
   claude: string;
@@ -201,7 +201,7 @@ export const deskServer = (names: string[], does: { assign: (jobs: Handed[]) => 
     name: 'desk', version: '1.0.0', alwaysLoad: true,
     tools: [
       tool('assign', '把工作交給子機器人。可以一次交給好幾個，它們同時進行，全部做完才會回報告。',
-        { jobs: z.array(z.object({ bot: z.string().describe(who), task: z.string().describe('完整的工作內容，要能單獨看懂') })).min(1).max(8) },
+        { jobs: z.array(z.object({ bot: z.string().describe(who), task: z.string().describe('完整的工作內容，要能單獨看懂') })).min(1).max(MAX_BOTS) },
         async (a) => said(await does.assign(a.jobs))),
       tool('schedule', '新增排程，或改現有的排程：到時間由子機器人自動做。會先拿給使用者看，他同意才算數。一次一個。', { ...WISH, bot: z.string().describe(who) }, async (a) => said(await does.schedule(a))),
       tool('pause_schedule', '停掉一個現有的排程。', { id: z.string() }, async (a) => said(does.pause(a.id))),
