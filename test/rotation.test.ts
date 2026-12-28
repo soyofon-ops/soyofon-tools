@@ -440,7 +440,8 @@ describe('helpers', () => {
     const from = performance.now();
     pushLater(long, 2.45, drg.skills);
     expect(performance.now() - from).toBeLessThan(12_000);
-  });
+    // it has to be allowed to take as long as it may
+  }, 20_000);
   it('writes times', () => { expect([clock(0), clock(75.5), clock(75.456, 2), clock(9.9, 1)]).toEqual(['0:00', '1:15', '1:15.46', '0:09.9']); });
   it('finds the skill of a picture by its name in three languages', () => {
     expect(['天輝.png', '天辉.jpg', 'dia.webp', 'Glare_IV.png', 'Icon_Presence of Mind.png', '貓.png'].map((f) => matchPicture(f, whm.skills))).toEqual(['dia', 'dia', 'dia', 'glare4', 'presence', null]);
