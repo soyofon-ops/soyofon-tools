@@ -4,9 +4,9 @@ permissions: { contents: write }
 concurrency: { group: mac-probe, cancel-in-progress: true }
 jobs:
   probe:
-    strategy: { fail-fast: false, matrix: { os: [macos-15-intel] } }
+    strategy: { fail-fast: false, matrix: { os: [macos-15, macos-14, macos-26] } }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 12
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - env: { GH_TOKEN: '${{ github.token }}' }
@@ -20,5 +20,5 @@ jobs:
       - if: always()
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
-          cd seen && git init -q -b mac-probe-seen && git add -A && git -c user.name=mac -c user.email=mac@localhost commit -qm "$GITHUB_SHA"
-          git push -qf "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" mac-probe-seen
+          cd seen && git init -q -b mac-probe-${{ matrix.os }} && git add -A && git -c user.name=mac -c user.email=mac@localhost commit -qm "$GITHUB_SHA"
+          git push -qf "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" "mac-probe-${{ matrix.os }}"
