@@ -1,0 +1,92 @@
+ERR git fatal: could not read Password for 'https://soyofon-ops@github.com': terminal prompts disabled
+
+start {"problem":null,"loading":null,"core":false,"figure":null,"figures":[]}
+zip front: Finder
+
+
+zip {"problem":null,"loading":null,"core":false,"figure":"m-my6o4sqp-e9b744","figures":[["firefly",null]]}
+figure window says: 小秘書
+
+還差 Live2D 的顯示元件。
+
+滑鼠移過來，按人物圖示去設定。
+core front: Finder
+
+
+[w] log [CSM][I]Live2D Cubism Core version: 05.00.0000 (83886080)
+
+[w] log [CSM][I]CubismFramework.startUp() is complete.
+
+[w] log [CSM][I]CubismFramework.initialize() is complete.
+
+[settings] log [CSM][I]Live2D Cubism Core version: 05.00.0000 (83886080)
+
+[settings] log [CSM][I]CubismFramework.startUp() is complete.
+
+[settings] log [CSM][I]CubismFramework.initialize() is complete.
+
+core {"problem":null,"loading":null,"core":true,"figure":"m-my6o4sqp-e9b744","figures":[["firefly",{"width":1243.8426000000002,"height":2618.9163000000003}]]}
+end {"problem":null,"loading":null,"core":true,"figure":"m-my6o4sqp-e9b744","figures":[["firefly",{"width":1243.8426000000002,"height":2618.9163000000003}]]}
+settings page: 模型
+firefly
+5 個表情，6 個動作，3 個可點的部位
+移除
+加入別的模型
+全部還原
+外觀
+表情與動作
+參數
+大小與範圍
+大小
+高 480
+顯示多少
+全身
+
+視窗會自動貼合模型的比例。位置直接在桌面上拖動。
+
+自然動作
+待機動作
+沒事時輪流播 2 個
+兩個動作之間休息
+約 20 秒
+眨眼
+多久眨一次
+約 4 秒
+視線跟著滑鼠
+轉頭幅度
+100%
+呼吸和輕微晃動
+頭髮和衣服的擺動
+嘴型
+嘴巴參數
+找到「嘴巴開合」
+自動
+頭：左右轉
+頭：上下看
+頭：歪頭
+身體：左右轉
+左眼開合
+右眼開合
+眼珠左右
+眼珠上下
+嘴巴開合
+嘴形
+呼吸
+臉紅
+ParamGlasses
+ParamEars
+ParamTear
+ParamArm
+前髮搖動
+張開幅度
+100%
+試說一句
+figure window says: (nothing: it is drawn)
+webgl [
+  16384,
+  'ANGLE (Apple, ANGLE Metal Renderer: Apple Paravirtual device, Unspecified Version)'
+]
+ERR 2026-12-28 02:39:22.444 桌面小工具 Helper[1222:6451] XPC error for connection com.apple.backupd.sandbox.xpc: Connection invalid
+ERR 2026-12-28 02:39:22.444 桌面小工具 Helper[1222:6451] XPC error for connection com.apple.backupd.sandbox.xpc: Connection invalid
+ERR 2026-12-28 02:39:22.445 桌面小工具 Helper[1222:6451] XPC error for connection com.apple.backupd.sandbox.xpc: Connection invalid
+core as Live2D serves it: [ 200, 207155, true, true ]
