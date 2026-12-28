@@ -1,13 +1,16 @@
 import { zipSync, strToU8 } from 'fflate/browser';
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 vi.mock('electron', () => ({ app: { getPath: () => tmpdir() }, net: {} }));
-import { fence, within } from '../src/main/secretary/claude';
+import { fence, gate } from '../src/main/secretary/claude';
+import { within } from '../src/main/secretary/folder';
+import { gitArgs, look } from '../src/main/secretary/git';
 import { candidates } from '../src/main/secretary/cli';
 import { bringIn, driveId, readDriveList, zipName, zipSource, folderSource } from '../src/main/secretary/figures';
-import { botPrompt, cleanMessages, cleanQuestions, cleanSettings, compose, wordsOf, DEFAULT_SETTINGS, doing, explain, readMood, ready, secretaryPrompt, withHistory, type Bot } from '../src/shared/secretary';
+import { askStep, botPrompt, cleanMessages, cleanQuestions, cleanSettings, compose, wordsOf, DEFAULT_SETTINGS, doing, explain, readMood, ready, secretaryPrompt, withHistory, type Bot } from '../src/shared/secretary';
 
 const bot = (p: Partial<Bot>): Bot => ({ ...DEFAULT_SETTINGS.bots[0]!, ...p });
 
@@ -34,7 +37,7 @@ describe('what Claude is told', () => {
     const read = botPrompt(bot({ ability: 'web', folder: 'D:\\帳務' }));
     for (const w of ['你的工作目錄是 D:\\帳務', '這不在我的工作目錄裡', '不能修改']) expect(read).toContain(w);
     expect(read).not.toContain('可以上網');
-    expect(botPrompt(bot({ folder: 'D:\\帳務', write: true }))).toContain('你可以修改和新增檔案');
+    expect(botPrompt(bot({ folder: 'D:\\帳務', mode: 'edits' }))).toContain('你可以修改和新增檔案');
     expect(botPrompt(bot({}))).not.toContain('工作目錄');
   });
   it('gets the recent talk again when it was lost', () => {
@@ -105,6 +108,53 @@ describe('a working folder', () => {
     expect(ok('Read', { file_path: '.git/config' })).toBe(true);
     expect(ok('Write', { file_path: 'a.txt' }, false)).toBe(false);
     for (const t of ['Bash', 'WebFetch', 'Agent', 'NotebookEdit']) expect(ok(t, { file_path: 'a' })).toBe(false);
+  });
+});
+
+describe('permission modes', () => {
+  const at = mkdtempSync(join(tmpdir(), 'mode-'));
+  it('come over from the older switch, and an older version can still read them', () => {
+    const s = cleanSettings({ bots: [{ id: 'a', folder: '/a', write: true }, { id: 'b', folder: '/b', write: false }, { id: 'c', folder: '/c', mode: 'auto' }, { id: 'd', folder: '/d', mode: 'manual', write: true }, { id: 'e', folder: '/e', mode: 'bypassPermissions' }] });
+    expect(s.bots.map((b) => [b.folder, b.mode, b.write])).toEqual([['/a', 'edits', true], ['/b', 'plan', false], ['/c', 'auto', true], ['/d', 'manual', false], ['/e', 'plan', false]]);
+    expect(cleanSettings(JSON.parse(JSON.stringify(s)))).toEqual(s);
+  });
+  it('decide what goes ahead, what is asked and what is refused', () => {
+    const way = (mode: Bot['mode'], name: string, input: Record<string, unknown> = {}) => { const g = gate(at, mode, name, input); return typeof g === 'object' ? 'no' : g; };
+    const all = (name: string, input?: Record<string, unknown>) => (['manual', 'edits', 'plan', 'auto'] as const).map((m) => way(m, name, input));
+    expect(all('Bash', { command: 'git push' })).toEqual(['ask', 'ask', 'no', 'check']);
+    expect(all('PowerShell', { command: 'git push' })).toEqual(['ask', 'ask', 'no', 'check']);
+    expect(all('Edit', { file_path: 'a.txt' })).toEqual(['ask', 'go', 'no', 'go']);
+    expect(all('Read', { file_path: 'a.txt' })).toEqual(['go', 'go', 'go', 'go']);
+    expect(all('mcp__folder__git')).toEqual(['go', 'go', 'go', 'go']);
+    for (const [name, input] of [['Bash', { command: 'x', run_in_background: true }], ['Write', { file_path: '../a' }], ['Write', { file_path: '.git/hooks/x' }], ['Read', { file_path: '/etc/passwd' }], ['WebFetch', {}], ['Agent', {}]] as const) expect(all(name, input), name).toEqual(['no', 'no', 'no', 'no']);
+  });
+  it('show the whole step, with nothing hidden in it', () => {
+    const long = `echo ${'a'.repeat(9000)} && rm -rf x`;
+    expect(askStep('小程', '/w/app', 'run', { command: long }).code).toBe(long);
+    expect(askStep('小程', '/w/app', 'run', { command: 'ls \u202e\rrm' }).code).toBe('ls \\u202e\\u000drm');
+    const q = askStep('小程', '/w/app', 'edit', { file_path: '/w/app/src/a.ts', old_string: 'a\nb', new_string: 'c' });
+    expect(q).toMatchObject({ question: '小程要修改 app 的 src/a.ts，可以嗎？', code: '- a\n- b\n+ c' });
+    const [m] = cleanMessages([{ id: '1', who: 'her', parts: [{ type: 'ask', asks: [{ question: 'q', answer: '執行', code: 'git push', note: 'n' }] }] }]);
+    expect(m!.parts).toEqual([{ type: 'ask', asks: [{ question: 'q', answer: '執行', code: 'git push', note: 'n' }] }]);
+  });
+  it('let Git be looked at, and nothing else be done with it', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'git-'));
+    const g = (...a: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...a], { cwd: root, stdio: 'pipe' });
+    mkdirSync(join(root, 'in'));
+    writeFileSync(join(root, 'in/a.txt'), 'one\n');
+    writeFileSync(join(root, 'secret.txt'), 'hidden\n');
+    g('init', '-q', '-b', 'main'); g('add', '.'); g('commit', '-qm', '第一個提交'); g('branch', 'dev');
+    writeFileSync(join(root, 'in/a.txt'), 'two\n');
+    writeFileSync(join(root, 'secret.txt'), 'altered\n');
+    const dir = join(root, 'in');
+    expect(await look(dir, { what: 'status' })).toMatch(/## main[\s\S]*a\.txt/);
+    expect(await look(dir, { what: 'log' })).toContain('第一個提交');
+    expect(await look(dir, { what: 'branches' })).toMatch(/dev[\s\S]*main/);
+    expect(await look(dir, { what: 'blame', path: 'a.txt' })).toContain('two');
+    for (const l of [{ what: 'diff' }, { what: 'show' }, { what: 'diff', ref: 'dev' }] as const) { const t = await look(dir, l); expect(t).toContain('a.txt'); expect(t).not.toMatch(/secret|hidden|altered/); }
+    for (const ref of ['--output=x', '-p', 'HEAD:secret.txt', 'a b', ':/x', '']) for (const what of ['log', 'diff', 'show', 'blame'] as const) expect(typeof gitArgs(dir, { what, ref, path: 'a.txt' }), ref).toBe('string');
+    for (const path of ['../secret.txt', '/etc/passwd']) expect(typeof gitArgs(dir, { what: 'log', path })).toBe('string');
+    expect(await look(at, { what: 'status' })).toBe('這個工作目錄不是 Git 專案。');
   });
 });
 

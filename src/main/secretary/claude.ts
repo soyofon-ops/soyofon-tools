@@ -1,8 +1,9 @@
 import { createSdkMcpServer, deleteSession, query, tool, type McpServerConfig, type Options, type SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
-import { lstatSync, realpathSync } from 'node:fs';
-import { basename, dirname, isAbsolute, join as joinPath, relative, resolve } from 'node:path';
+import { isAbsolute } from 'node:path';
 import { z } from 'zod';
-import { MAX_BOTS, type Ability, type Model } from '../../shared/secretary';
+import { MAX_BOTS, type Ability, type Mode, type Model } from '../../shared/secretary';
+import { inside } from './folder';
+import { gitServer } from './git';
 
 export interface Seen { type: 'image/png' | 'image/jpeg'; data: string }
 export interface Job {
@@ -15,8 +16,10 @@ export interface Job {
   ability: Ability;
   /** Where it runs. */
   cwd: string;
-  /** `cwd` is its working folder: it reads there, and changes files if it may, and touches nothing else. */
-  folder?: { write: boolean };
+  /** `cwd` is its working folder: its file tools reach nothing else. What it may do there without asking is up to the mode. */
+  folder?: { mode: Mode };
+  /** Asks the user about one step. True is a yes, words are why not. Without it nobody is there to ask. */
+  onAllow?: (step: Step, signal: AbortSignal) => Promise<true | string>;
   /** A file in its folder was changed, told from there. */
   onChanged?: (file: string) => void;
   signal: AbortSignal;
@@ -29,34 +32,19 @@ export interface Job {
   /** She needs a decision. Null: nobody answered. */
   onAsk?: (questions: unknown, signal: AbortSignal) => Promise<Record<string, string> | null>;
 }
+/** Something a helper wants to do that needs a yes. */
+export interface Step { kind: 'run' | 'edit'; tool: string; input: Record<string, unknown> }
 export interface Outcome { text: string; session: string | null; problem: { code: string; detail: string } | null }
 
 type Block = { type: 'text'; text: string } | { type: 'tool_use'; name: string; input: unknown } | { type: 'thinking' };
 const TOOLS: Record<Ability, string[]> = { think: [], web: ['WebSearch', 'WebFetch'] };
 const READING = ['Read', 'Glob', 'Grep'];
 const WRITING = ['Edit', 'Write'];
+/** Which of them there is depends on the computer. */
+const RUNNING = ['Bash', 'PowerShell'];
 /** Handing work out takes as long as the work does. */
 const PATIENCE = String(60 * 60 * 1000);
 process.env['CLAUDE_CODE_STREAM_CLOSE_TIMEOUT'] ??= PATIENCE;
-
-/** Where a path really leads, also for a file that is not there yet. Null for a link that leads nowhere. */
-function real(p: string): string | null {
-  try { return realpathSync.native(p); } catch { /* not there */ }
-  try { lstatSync(p); return null; } catch { /* no dead link either */ }
-  const up = dirname(p);
-  if (up === p) return p;
-  const above = real(up);
-  return above && joinPath(above, basename(p));
-}
-/** The way from the folder to the path, or null if that is outside. */
-function inside(folder: string, path: string): string | null {
-  const home = real(folder);
-  const there = real(resolve(folder, path));
-  if (!home || !there) return null;
-  const r = relative(home, there);
-  return r === '' || (r !== '..' && !/^\.\.[\\/]/.test(r) && !isAbsolute(r)) ? r : null;
-}
-export const within = (folder: string, path: string): boolean => inside(folder, path) !== null;
 
 /** Files in these decide what other programs run, so a helper leaves them alone. */
 const KEPT = ['.git', '.claude', '.vscode', '.idea', '.husky', '.mcp.json'];
@@ -75,6 +63,20 @@ export function fence(folder: string, write: boolean, name: string, input: Recor
   // Windows takes a name with dots or blanks after it for the same name
   if (changes && way.split(/[\\/]/).some((x) => KEPT.includes(x.toLowerCase().replace(/[. ]+$/, '')))) return '這是別的程式的設定，不能修改。';
   return null;
+}
+
+const NOBODY = '現在沒有人能回答，所以沒有做。不要換方法繞過，把想做的事寫在報告裡。';
+/** What happens to a step before it is taken: it goes ahead, the user is asked, Claude Code's own check decides, or it is refused with a reason. */
+export function gate(folder: string, mode: Mode, name: string, input: Record<string, unknown>): 'go' | 'ask' | 'check' | { no: string } {
+  if (name.startsWith('mcp__folder__')) return 'go';
+  if (RUNNING.includes(name)) {
+    if (mode === 'plan') return { no: '現在只做計畫，不能執行指令。看 Git 紀錄用 git 工具，要執行的指令寫在計畫裡。' };
+    // it would go on after the work is over
+    if (input['run_in_background']) return { no: '不能在背景執行。直接執行，或寫在報告裡讓使用者自己做。' };
+    return mode === 'auto' ? 'check' : 'ask';
+  }
+  const why = fence(folder, mode !== 'plan', name, input);
+  return why ? { no: why } : mode === 'manual' && WRITING.includes(name) ? 'ask' : 'go';
 }
 
 /** The pictures first, each with its number, and then the words about them. */
@@ -104,8 +106,9 @@ export async function run(job: Job): Promise<Outcome> {
   job.signal.addEventListener('abort', stop, { once: true });
   let stderr = '';
   const { folder } = job;
-  const tools = folder ? [...READING, ...(folder.write ? WRITING : [])] : TOOLS[job.ability];
-  const own = Object.keys(job.servers ?? {}).map((n) => `mcp__${n}__*`);
+  const tools = folder ? [...READING, ...(folder.mode === 'plan' ? [] : [...WRITING, ...RUNNING])] : TOOLS[job.ability];
+  const servers = { ...job.servers, ...(folder ? { folder: gitServer(job.cwd) } : {}) };
+  const own = Object.keys(servers).map((n) => `mcp__${n}__*`);
   const options: Options = {
     pathToClaudeCodeExecutable: job.claude,
     systemPrompt: job.system,
@@ -114,17 +117,19 @@ export async function run(job: Job): Promise<Outcome> {
     // nothing from the user's own Claude Code setup comes along: no hooks, no connectors, no CLAUDE.md
     settingSources: [],
     strictMcpConfig: true,
-    mcpServers: job.servers ?? {},
+    mcpServers: servers,
     tools: [...tools, ...(job.onAsk ? ['AskUserQuestion'] : [])],
     allowedTools: [...(folder ? [] : TOOLS[job.ability]), ...own],
-    permissionMode: 'default',
-    // Claude Code lets some reading through without asking, so the fence stands before every single use
+    // the other modes are kept by the gate below, which is stricter about commands than Claude Code is
+    permissionMode: folder?.mode === 'auto' ? 'auto' : 'default',
+    // Claude Code lets some reading through without asking, so the gate stands before every single use
     ...(folder ? { hooks: {
       PreToolUse: [{ hooks: [async (e) => {
         // a failure here would count as leave, so it is made a refusal
-        let why: string | null = '檢查不了這個動作，所以沒有做。';
-        try { why = e.hook_event_name === 'PreToolUse' ? fence(job.cwd, folder.write, e.tool_name, (e.tool_input ?? {}) as Record<string, unknown>) : null; } catch (x) { console.error(x); }
-        return why ? { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: why } } : {};
+        let way: ReturnType<typeof gate> = { no: '檢查不了這個動作，所以沒有做。' };
+        try { if (e.hook_event_name === 'PreToolUse') way = gate(job.cwd, folder.mode, e.tool_name, (e.tool_input ?? {}) as Record<string, unknown>); } catch (x) { console.error(x); }
+        if (typeof way === 'object') return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: way.no } };
+        return way === 'ask' ? { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'ask' } } : {};
       }] }],
       PostToolUse: [{ hooks: [async (e) => {
         const at = e.hook_event_name === 'PostToolUse' && WRITING.includes(e.tool_name) ? (e.tool_input as Record<string, unknown> | null)?.['file_path'] : null;
@@ -139,13 +144,20 @@ export async function run(job: Job): Promise<Outcome> {
         const answers = await job.onAsk(input['questions'], signal);
         return answers ? { behavior: 'allow', updatedInput: { questions: input['questions'], answers } } : { behavior: 'deny', message: '使用者沒有回答。' };
       }
-      const why = folder ? fence(job.cwd, folder.write, name, input) : '這個動作沒有開放。';
-      return why ? { behavior: 'deny', message: why } : { behavior: 'allow', updatedInput: input };
+      const way = folder ? gate(job.cwd, folder.mode, name, input) : { no: '這個動作沒有開放。' };
+      if (typeof way === 'object') return { behavior: 'deny', message: way.no };
+      // in this mode nobody is asked, so what the check does not let through stays undone
+      if (way === 'check') return { behavior: 'deny', message: '安全檢查沒有放行，所以沒有做。不要換方法繞過，寫在報告裡。' };
+      if (way === 'ask') {
+        const said = job.onAllow ? await job.onAllow({ kind: RUNNING.includes(name) ? 'run' : 'edit', tool: name, input }, signal) : NOBODY;
+        if (said !== true) return { behavior: 'deny', message: said };
+      }
+      return { behavior: 'allow', updatedInput: input };
     },
     includePartialMessages: !!job.onText,
     persistSession: !!job.keep,
     maxTurns: folder ? 120 : 40,
-    env: { ...process.env, MCP_TOOL_TIMEOUT: PATIENCE, CLAUDE_CODE_STREAM_CLOSE_TIMEOUT: PATIENCE, CLAUDE_AGENT_SDK_CLIENT_APP: 'desktop-tools' },
+    env: { ...process.env, MCP_TOOL_TIMEOUT: PATIENCE, CLAUDE_CODE_STREAM_CLOSE_TIMEOUT: PATIENCE, CLAUDE_AGENT_SDK_CLIENT_APP: 'desktop-tools', ...(folder ? { CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1', CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR: '1' } : {}) },
     stderr: (s) => { stderr = (stderr + s).slice(-2000); },
     ...(job.model === 'auto' ? {} : { model: job.model }),
     ...(job.resume ? { resume: job.resume } : {}),
@@ -161,6 +173,8 @@ export async function run(job: Job): Promise<Outcome> {
     const q = query({ prompt: say(), options });
     for await (const m of q) {
       if ('session_id' in m && typeof m.session_id === 'string') session = m.session_id;
+      // Claude Code falls back to another mode by itself where this one cannot be had
+      if (m.type === 'system' && m.subtype === 'init' && folder?.mode === 'auto' && m.permissionMode !== 'auto') { problem = { code: 'no_auto_mode', detail: '' }; stop(); break; }
       if (m.type === 'stream_event' && !m.parent_tool_use_id) {
         const e = m.event;
         if (e.type === 'content_block_delta' && e.delta.type === 'text_delta') { live += e.delta.text; tell(); }
@@ -171,7 +185,8 @@ export async function run(job: Job): Promise<Outcome> {
         if (said) { settled = join(settled, said); live = ''; tell(); }
         for (const b of blocks) if (b.type === 'tool_use') job.onTool?.(b.name, b.input);
       } else if (m.type === 'result') {
-        if (m.subtype !== 'success') problem ??= { code: m.subtype, detail: m.errors.join('\n') };
+        if (folder?.mode === 'auto' && m.permission_denials.some((d) => d.auto_mode_unchecked === 'no_check_in_session')) problem = { code: 'no_auto_mode', detail: '' };
+        else if (m.subtype !== 'success') problem ??= { code: m.subtype, detail: m.errors.join('\n') };
         else if (m.is_error) problem ??= { code: 'error', detail: m.result };
         else { problem = null; if (!settled) settled = m.result; }
         finish();

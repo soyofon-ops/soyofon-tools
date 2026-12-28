@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Chat, Desk, Message, Work } from '../../shared/secretary';
-import { ready, wordsOf } from '../../shared/secretary';
+import { overflows, ready, wordsOf } from '../../shared/secretary';
 import { fullTime, type Card, type RunLine } from '../../shared/schedule';
 import type { Picture } from '../../shared/pictures';
 import type { AppState, SettingsPage } from '../../shared/types';
@@ -51,13 +51,16 @@ const PlanCard = ({ c }: { c: Card }) => (
 );
 const lastLine = (s: string) => s.trimEnd().split('\n').at(-1)!;
 
+/** What a helper wants to do, word for word. */
+const Step = ({ code, note }: { code?: string; note?: string }) => (code !== undefined ? <><pre className="step-code" tabIndex={0}>{code}</pre>{overflows(code, 8, 60) && <p className="step-note">內容比較長，往下捲看完整內容</p>}{note && <p className="step-note">{note}</p>}</> : null);
+
 /** A question that still waits. Its choices stand on the user's side, because one of them will be the user's words. */
 function Choices({ a, plan }: { a: Asking; plan: Card | undefined }) {
   const q = a.q!;
   return (
     <>
       {plan && <PlanCard c={plan} />}
-      <div className="says">{a.count > 1 && <span className="step">第 {a.at + 1} 題，共 {a.count} 題</span>}<Text>{plan ? lastLine(q.question) : q.question}</Text></div>
+      <div className="says">{a.count > 1 && <span className="step">第 {a.at + 1} 題，共 {a.count} 題</span>}<Text>{plan ? lastLine(q.question) : q.question}</Text><Step code={q.code} note={q.note} /></div>
       <div className="choices" role="group" aria-label={q.question}>
         {q.options.map((o, i) => (
           <button key={i} className="choice" aria-pressed={q.multi ? a.picked.includes(i) : undefined} onClick={() => a.choose(i)}>
@@ -109,7 +112,7 @@ function Said({ m, name, live, zoom }: { zoom: (p: Picture) => void;  m: Message
         p.type === 'text' ? <div key={i} className="says"><Text>{p.text}</Text></div>
           : p.type === 'works' ? <Works key={i} works={p.works} />
             : live && i === m.parts.length - 1 ? <Fragment key={i}><Choices a={live} plan={p.asks[0]?.plan} /></Fragment>
-              : <Fragment key={i}>{p.asks.map((x, k) => <Fragment key={k}>{x.plan && <PlanCard c={x.plan} />}<div className="says"><Text>{x.plan ? lastLine(x.question) : x.question}</Text></div>{x.answer !== null ? <div className="reply">{x.answer}</div> : <p className="aside">這題沒有回答。</p>}</Fragment>)}</Fragment>
+              : <Fragment key={i}>{p.asks.map((x, k) => <Fragment key={k}>{x.plan && <PlanCard c={x.plan} />}<div className="says"><Text>{x.plan ? lastLine(x.question) : x.question}</Text><Step code={x.code} note={x.note} /></div>{x.answer !== null ? <div className="reply">{x.answer}</div> : <p className="aside">這題沒有回答。</p>}</Fragment>)}</Fragment>
       ))}
       {still && <p className="says thinking" role="status"><i /><i /><i /><span>{last?.type === 'works' ? '正在彙整' : '正在想'}</span></p>}
       {m.state === 'stopped' && <p className="aside">你停止了這次回覆。</p>}

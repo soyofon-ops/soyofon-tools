@@ -70,8 +70,15 @@ function Time({ label, value, onChange, small }: { label: string; value: string;
   return <input className={`clock ${small ? 'small' : ''}`} type="text" inputMode="numeric" maxLength={5} aria-label={label} aria-invalid={!good} value={text ?? value} onFocus={(e) => e.target.select()} onChange={(e) => { setText(e.target.value); const t = /^\d\d:\d\d$/.test(e.target.value) && readTime(e.target.value); if (t) onChange(t); }} onBlur={done} onKeyDown={(e) => { if (e.key === 'Enter') done(); }} />;
 }
 
+/** Nobody is there to say yes. */
+const ALONE: Record<Bot['mode'], string> = {
+  manual: '。改檔案和執行指令要你同意，所以排程時不會做，會寫在報告裡。',
+  edits: '，而且會在你不在的時候直接改檔案，重要的目錄先備份。執行指令要你同意，所以排程時不會做。',
+  plan: '，只看不改，把要怎麼做寫成計畫。',
+  auto: '，而且會在你不在的時候改檔案和執行指令，由 Claude 自己判斷。重要的目錄先備份。',
+};
 const WHAT = (b: Bot): string => (b.folder
-  ? `只做「${b.folder.split(/[\\/]/).filter(Boolean).at(-1) ?? b.folder}」裡的工作${b.write ? '，而且會在你不在的時候直接改檔案。重要的目錄先備份。' : '，只讀，不會改檔案。'}`
+  ? `只做「${b.folder.split(/[\\/]/).filter(Boolean).at(-1) ?? b.folder}」裡的工作${ALONE[b.mode]}`
   : b.ability === 'web' ? '可以上網查，會附上來源。' : '只靠想，不碰外面的東西。');
 
 function Edit({ p, bots, runs, app, now }: { p: Plan; bots: Bot[]; runs: RunLine[]; app: AppState; now: number }) {

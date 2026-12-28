@@ -4,7 +4,7 @@ import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync
 import { basename, join, relative, isAbsolute } from 'node:path';
 import { cleanFigureSettings, usualSettings, type Figure, type FigureSettings } from '../../shared/figure';
 import {
-  botPrompt, cleanBot, cleanMessages, cleanPersona, cleanQuestions, cleanSettings, compose, doing, explain, MAX_BOTS, MODELS, newBot, onlyFor, readMood, ready, secretaryPrompt, strayed, waiting, withHistory,
+  ALWAYS, askStep, NEVER, ONCE, botPrompt, cleanBot, cleanMessages, cleanPersona, cleanQuestions, cleanSettings, compose, doing, explain, MAX_BOTS, MODELS, newBot, onlyFor, readMood, ready, secretaryPrompt, strayed, waiting, withHistory,
   type Answered, type Ask, type Bot, type Chat, type Cue, type Desk as DeskView, type DeskCommand, type Link, type Message, type Settings, type Work,
 } from '../../shared/secretary';
 import {
@@ -15,7 +15,7 @@ import { LEAVE, pickHue, type Ufo } from '../../shared/fleet';
 import { aboutPictures, cleanSent, mediaOf, NO_WORDS, withPictures, type Picture } from '../../shared/pictures';
 import { writeJson } from '../store';
 import { Agenda } from './agenda';
-import { deskServer, forget, run, type Handed, type Seen, type Wish } from './claude';
+import { deskServer, forget, run, type Handed, type Job, type Seen, type Step, type Wish } from './claude';
 import { account, findClaude } from './cli';
 import { Crew } from './crew';
 import * as figures from './figures';
@@ -24,6 +24,9 @@ import * as figures from './figures';
 const CORE_URL = 'https://cubism.live2d.com/sdk-web/cubismcore/live2dcubismcore.min.js';
 const AT_ONCE = 4;
 const REPORT = 20_000;
+
+/** Puts a question into the answer, and later what was said to it. */
+type Tell = (line: Answered) => { show: (now?: boolean) => void; answered: (answer: string | null) => void };
 
 interface Out {
   desk: (d: DeskView) => void;
@@ -54,6 +57,8 @@ export class Desk {
   private messages: Message[];
   private session: string | null;
   private busy: AbortController | null = null;
+  /** Ends when nobody waits for an answer any more. */
+  private line: Promise<void> = Promise.resolve();
   private asking: { ask: Ask; done: (answers: string[] | null) => void } | null = null;
   private readonly jobs = new Map<string, AbortController>();
   private readonly root = join(app.getPath('userData'), 'secretary');
@@ -236,14 +241,14 @@ export class Desk {
     }
   }
 
-  /** Another folder starts with reading only: leave to change files was given for the one before. */
+  /** Another folder starts with planning only: leave to do more was given for the one before. */
   private giveFolder(id: string, folder: string | null): void {
     const home = app.getPath('home');
     if (folder && [home, join(home, '.claude'), join(home, '.ssh'), app.getPath('userData')].some((p) => { const r = relative(folder, p); return r === '' || (!r.startsWith('..') && !isAbsolute(r)); })) {
       dialog.showErrorBox('這個範圍太大了', '裡面有你的登入資料和其他程式的設定。請選裡面其中一個資料夾，例如某個專案。');
       return;
     }
-    this.bots(this.settings.bots.map((b) => (b.id === id && b.folder !== folder ? { ...b, folder, write: false } : b)));
+    this.bots(this.settings.bots.map((b) => (b.id === id && b.folder !== folder ? { ...b, folder, mode: 'plan', write: false } : b)));
   }
 
   private plans(plans: Plan[]): void { this.settings = { ...this.settings, plans }; this.tell(); }
@@ -496,7 +501,11 @@ export class Desk {
             if (no) return no;
             for (const j of jobs) had.add(this.helper(j.bot, only)?.id ?? '');
             const mine = works.push([]) - 1;
-            const reports = await this.assign(jobs, stop.signal, (w) => { works[mine] = w; show(); this.out.cue({ type: 'works', works: w.map((x) => ({ name: x.name, doing: x.doing, state: x.state })) }); }, only, seen);
+            const reports = await this.assign(jobs, stop.signal, (w) => { works[mine] = w; show(); this.out.cue({ type: 'works', works: w.map((x) => ({ name: x.name, doing: x.doing, state: x.state })) }); }, only, seen, (line) => {
+              marks.push({ kind: 'ask', at: raw.trimEnd().length });
+              const at = asks.push([line]) - 1;
+              return { show, answered: (answer) => { asks[at] = [{ ...line, answer }]; show(true); } };
+            });
             return reports + waiting(only, had);
           },
           schedule: async (w) => (only.length ? strayed(only, [this.helper(w.bot, only)]) : null) ?? this.propose(w, stop.signal, asks, show, only),
@@ -527,8 +536,32 @@ export class Desk {
     }
   }
 
-  /** Puts questions in front of the user and waits, for as long as it takes. */
-  private wait(ask: Ask, signal: AbortSignal, show: (now?: boolean) => void): Promise<string[] | null> {
+  /** Asks about the steps of one piece of work, until the user lets all of a kind through. */
+  private permit(bot: Bot, tell: Tell): NonNullable<Job['onAllow']> {
+    const free = new Set<Step['kind']>();
+    return async (s, signal) => {
+      if (free.has(s.kind)) return true;
+      const q = askStep(bot.name, bot.folder!, s.kind, s.input);
+      const line: Answered = { question: q.question, answer: null, code: q.code!, ...(q.note ? { note: q.note } : {}) };
+      let at: ReturnType<Tell> | null = null;
+      // several can come at once; by its turn the answer to one before may count for this one too
+      const said = (await this.wait({ id: randomUUID(), questions: [q] }, signal, (now) => at?.show(now), () => { if (free.has(s.kind)) return false; at = tell(line); return true; }))?.[0];
+      if (free.has(s.kind)) return true;
+      (at as ReturnType<Tell> | null)?.answered(said ?? null);
+      if (said === q.options[ALWAYS]!.label) free.add(s.kind);
+      if (said === q.options[ONCE]!.label || said === q.options[ALWAYS]!.label) return true;
+      return !said || said === q.options[NEVER]!.label ? '使用者不同意，所以沒有做。不要換方法繞過。' : `還沒有做。使用者說：「${said}」。照他的意思調整。`;
+    };
+  }
+
+  /** Puts questions in front of the user and waits, for as long as it takes. One after the other: `begin` is called when it is its turn, and may still call it off. */
+  private wait(ask: Ask, signal: AbortSignal, show: (now?: boolean) => void, begin: () => boolean = () => true): Promise<string[] | null> {
+    const turn = this.line.then(() => (signal.aborted || !begin() ? null : this.pose(ask, signal, show)));
+    this.line = turn.then(() => {}, () => {});
+    return turn;
+  }
+
+  private pose(ask: Ask, signal: AbortSignal, show: (now?: boolean) => void): Promise<string[] | null> {
     return new Promise((ok) => {
       const done = (answers: string[] | null) => {
         signal.removeEventListener('abort', gone);
@@ -549,7 +582,7 @@ export class Desk {
   private helper(name: string, only: Bot[] = []): Bot | undefined { const team = [...only, ...ready(this.settings.bots)]; return team.find((b) => b.name === name.trim()) ?? team.find((b) => name.includes(b.name)); }
 
   /** Sends the helpers out, a few at a time, and comes back with all their reports. */
-  private async assign(jobs: Handed[], signal: AbortSignal, show: (w: Work[]) => void, only: Bot[] = [], seen: Seen[] = []): Promise<string> {
+  private async assign(jobs: Handed[], signal: AbortSignal, show: (w: Work[]) => void, only: Bot[], seen: Seen[], tell: Tell): Promise<string> {
     const team = ready(this.settings.bots);
     const works: Work[] = jobs.map((j) => {
       const b = this.helper(j.bot, only);
@@ -560,19 +593,19 @@ export class Desk {
     await Promise.all(works.filter((w) => w.bot).map(async (w) => {
       const own = new AbortController();
       this.jobs.set(w.id, own);
-      await this.labour(team.find((b) => b.id === w.bot)!, w.task, '', AbortSignal.any([own.signal, signal]), (p) => put(w, p), () => w, seen);
+      await this.labour(team.find((b) => b.id === w.bot)!, w.task, '', AbortSignal.any([own.signal, signal]), (p) => put(w, p), () => w, seen, this.permit(team.find((b) => b.id === w.bot)!, tell));
       this.jobs.delete(w.id);
     }));
     const word = { waiting: '沒有開始', working: '沒有做完', done: '完成', stopped: '被使用者停止', failed: '失敗' };
-    return works.map((w) => `<報告 子機器人="${w.name}" 狀態="${word[w.state]}">\n${w.changed.length ? `（實際改到的檔案：${w.changed.slice(0, 50).join('、')}）\n` : ''}${w.report.length > REPORT ? `${w.report.slice(0, REPORT)}\n（後面太長，省略了）` : w.report}\n</報告>`).join('\n\n');
+    return works.map((w) => `<報告 子機器人="${w.name}" 狀態="${word[w.state]}">\n${w.changed.length ? `（用改檔工具改到的檔案：${w.changed.slice(0, 50).join('、')}）\n` : ''}${w.report.length > REPORT ? `${w.report.slice(0, REPORT)}\n（後面太長，省略了）` : w.report}\n</報告>`).join('\n\n');
   }
 
   /** One piece of work by one helper, from waiting for its turn to the report. The words of a failure come back as well. */
-  private async labour(bot: Bot, task: string, rules: string, signal: AbortSignal, put: (p: Partial<Pick<Work, 'state' | 'doing' | 'report' | 'changed'>>) => void, now: () => Pick<Work, 'doing' | 'changed'>, seen: Seen[] = []): Promise<string> {
+  private async labour(bot: Bot, task: string, rules: string, signal: AbortSignal, put: (p: Partial<Pick<Work, 'state' | 'doing' | 'report' | 'changed'>>) => void, now: () => Pick<Work, 'doing' | 'changed'>, seen: Seen[] = [], allow?: Job['onAllow']): Promise<string> {
     const { folder } = bot;
     let why = '';
     await this.crew.send({
-      folder, writes: bot.write, signal, dropped: () => put({ state: 'stopped' }), go: async () => {
+      folder, writes: bot.mode !== 'plan', signal, dropped: () => put({ state: 'stopped' }), go: async () => {
         if (folder && !existsSync(folder)) { why = '工作目錄找不到了'; put({ state: 'failed', report: `工作目錄找不到了：${folder}\n可能搬走或改名了，請到「設定 → 子機器人」重新選。` }); return; }
         put({ state: 'working', doing: '正在想' });
         const land = this.launch(bot);
@@ -580,7 +613,7 @@ export class Desk {
         try {
           const r = await run({
             claude: this.claude!, prompt: (seen.length ? withPictures(seen.length) : '') + task, pictures: seen, system: botPrompt(bot) + rules, model: bot.model === 'auto' ? this.settings.model : bot.model, ability: bot.ability,
-            cwd: folder ?? this.room, ...(folder ? { folder: { write: bot.write }, onChanged: (f: string) => { const { changed } = now(); if (!changed.includes(f)) put({ changed: [...changed, f] }); } } : {}), signal, onTool: (n, i) => put({ doing: doing(n, i) }), onText: () => { if (now().doing !== '正在寫報告') put({ doing: '正在寫報告' }); },
+            cwd: folder ?? this.room, ...(folder ? { folder: { mode: bot.mode }, ...(allow ? { onAllow: async (s: Step, off: AbortSignal) => { put({ doing: '等你決定' }); const said = await allow(s, AbortSignal.any([off, signal])); put({ doing: said === true ? doing(s.tool, s.input) : '正在想' }); return said; } } : {}), onChanged: (f: string) => { const { changed } = now(); if (!changed.includes(f)) put({ changed: [...changed, f] }); } } : {}), signal, onTool: (n, i) => put({ doing: doing(n, i) }), onText: () => { if (now().doing !== '正在寫報告') put({ doing: '正在寫報告' }); },
           });
           end = signal.aborted ? 'stopped' : r.problem ? 'failed' : 'done';
           if (signal.aborted) put({ state: 'stopped', doing: '', report: r.text });

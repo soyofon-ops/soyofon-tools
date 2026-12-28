@@ -20,11 +20,11 @@ export function gitPlaces(platform: NodeJS.Platform, env: NodeJS.ProcessEnv, has
   return [...path, ...usual].filter((p) => real || p.replace(/\/+$/, '') !== '/usr/bin').map((p) => `${p.replace(/[\\/]+$/, '')}${slash}${exe}`);
 }
 
-function git(exe: string, args: string[], ask: boolean, minutes: number): Promise<Said> {
-  const env: NodeJS.ProcessEnv = { ...process.env, GIT_TERMINAL_PROMPT: '0', GCM_INTERACTIVE: ask ? 'always' : 'never', LC_ALL: 'C' };
+export function git(exe: string, args: string[], ask: boolean, minutes: number, at: { cwd?: string; env?: NodeJS.ProcessEnv } = {}): Promise<Said> {
+  const env: NodeJS.ProcessEnv = { ...process.env, GIT_TERMINAL_PROMPT: '0', GCM_INTERACTIVE: ask ? 'always' : 'never', LC_ALL: 'C', ...at.env };
   for (const k of Object.keys(env)) if (/^(GIT_(DIR|WORK_TREE|INDEX_FILE|ASKPASS)|SSH_ASKPASS)$/.test(k)) delete env[k];
   return new Promise((ok) => {
-    execFile(exe, args, { env, windowsHide: true, encoding: 'buffer', maxBuffer: 400 * 1024 * 1024, timeout: minutes * 60_000 }, (e, out, err) => {
+    execFile(exe, args, { env, cwd: at.cwd, windowsHide: true, encoding: 'buffer', maxBuffer: 400 * 1024 * 1024, timeout: minutes * 60_000 }, (e, out, err) => {
       ok({ code: e ? (typeof e.code === 'number' ? e.code : 1) : 0, out, err: `${err.toString('utf8')}${e?.killed ? '\ntimed out' : ''}` });
     });
   });

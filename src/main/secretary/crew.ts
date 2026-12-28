@@ -1,4 +1,4 @@
-import { within } from './claude';
+import { within } from './folder';
 
 interface Errand { folder: string | null; writes: boolean; signal: AbortSignal; go: () => Promise<void>; dropped: () => void; done: () => void }
 

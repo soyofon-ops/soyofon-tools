@@ -182,3 +182,7 @@ main { position: relative; }
 .zoom img { width: auto; height: auto; max-width: calc(100vw - 150px); max-height: calc(100vh - 80px); border-radius: 10px; }
 .zoom button { position: absolute; top: 16px; right: 16px; display: flex; padding: 11px; border: 0; border-radius: 10px; background: #0a3a47; color: #a8ffe6; }
 .zoom button:hover { background: #14606c; }
+
+/* a command or a change that waits for a yes: all of it can be read, however long */
+.step-code { max-height: 220px; overflow: auto; margin: 10px 0 0; padding: 12px 14px; border-radius: 8px; background: #03161f; font: 13px/1.6 Consolas, 'SF Mono', Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+.step-note { margin: 8px 0 0; font-size: 14px; color: #b9ddd7; }

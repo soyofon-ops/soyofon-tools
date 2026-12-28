@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { BubbleView } from '../../main/secretary/bubble';
+import { overflows } from '../../shared/secretary';
 import { outline, stack } from '../../shared/bubble-layout';
 import '../fonts';
 import { Icon } from '../ui/Icon';
@@ -119,7 +120,7 @@ function Talk() {
     const done = b.works.filter((w) => w.state === 'done').length;
     body = <><p className="count">分頭在做了，完成 {done}／{b.works.length}</p><ul>{b.works.map((w, i) => <li key={i} data-state={w.state}><i /><b>{w.name}</b><span>{w.state === 'working' ? w.doing || '進行中' : { waiting: '排隊中', done: '完成', stopped: '已停止', failed: '沒完成' }[w.state]}</span></li>)}</ul></>;
   } else if (asking) {
-    body = <>{a.count > 1 ? <span className="step"><span>第 {a.at + 1} 題，共 {a.count} 題</span><span className="bars" aria-hidden="true">{v.ask!.questions.map((_, i) => <i key={i} data-on={i < a.at ? 'done' : i === a.at ? 'now' : undefined} />)}</span></span> : <Name>{v.name}</Name>}<p>{a.q!.question}</p></>;
+    body = <>{a.count > 1 ? <span className="step"><span>第 {a.at + 1} 題，共 {a.count} 題</span><span className="bars" aria-hidden="true">{v.ask!.questions.map((_, i) => <i key={i} data-on={i < a.at ? 'done' : i === a.at ? 'now' : undefined} />)}</span></span> : <Name>{v.name}</Name>}<p>{a.q!.question}</p>{a.q!.code !== undefined && <pre data-area tabIndex={0}>{a.q!.code}</pre>}{a.q!.code !== undefined && overflows(a.q!.code, 4, 30) && <p className="note">內容比較長，往下捲看完再決定</p>}{a.q!.note && <p className="note">{a.q!.note}</p>}</>;
   }
   else if (v.news) {
     const n = v.news;

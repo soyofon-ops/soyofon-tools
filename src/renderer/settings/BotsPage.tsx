@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
-import { MAX_BOTS, type Ability, type Bot } from '../../shared/secretary';
+import { MAX_BOTS, type Ability, type Bot, type Mode } from '../../shared/secretary';
 import { Icon } from '../ui/Icon';
-import { Row, Segments, Switch } from '../ui/controls';
+import { Segments, Switch } from '../ui/controls';
 import { MODEL_NAMES } from './SecretaryPage';
 import { useDesk, useDraft } from './useDesk';
 
 const act = window.api.desk.do;
 const ABILITIES: { id: Ability; name: string }[] = [{ id: 'think', name: '只靠想' }, { id: 'web', name: '上網查' }];
 const NOTES: Record<Ability, string> = { think: '寫作、整理、比較、挑錯，不碰外面的東西。', web: '可以搜尋和讀網頁，會附上來源。' };
+const MODES: { id: Mode; name: string }[] = [{ id: 'manual', name: '每次先問' }, { id: 'edits', name: '直接改檔' }, { id: 'plan', name: '只做計畫' }, { id: 'auto', name: '自動判斷' }];
+const MODE_NOTES: Record<Mode, string> = { manual: '改檔案和執行指令前都先問你', edits: '直接改檔案，執行指令前先問你', plan: '只看不改，把要怎麼做寫成計畫', auto: 'Claude 自己判斷，擋下危險的' };
 
 function Card({ b, open, toggle, same }: { b: Bot; open: boolean; toggle: () => void; same: boolean }) {
   const set = (patch: Partial<Omit<Bot, 'id' | 'folder'>>) => act({ type: 'bot.set', id: b.id, patch });
@@ -35,8 +37,8 @@ function Card({ b, open, toggle, same }: { b: Bot; open: boolean; toggle: () => 
             <button className="line" onClick={() => act({ type: 'bot.folder', id: b.id })}>{b.folder ? '換一個' : '選工作目錄'}</button>
             {b.folder && <button className="line soft" onClick={() => act({ type: 'bot.folder', id: b.id, clear: true })}>移除</button>}</div>
           {b.folder ? <>
-            <Row label="可以修改檔案" note={b.write ? '會直接改你的檔案，沒有復原，重要的目錄先備份' : '現在只能讀，要改的地方會寫在報告裡'} on={b.write} onChange={(write) => set({ write })} />
-            <p className="hint">目錄外的工作它不會做，也不能上網，免得檔案內容流出去。</p>
+            <div className="row"><div className="grow">權限模式<small>{MODE_NOTES[b.mode]}</small></div><div className="pick four"><Segments label="權限模式" value={b.mode} options={MODES} onChange={(mode) => set({ mode })} /></div></div>
+            <p className="hint under">{b.mode === 'plan' ? '只看這個目錄，也能看 Git 紀錄和分支，不會改任何東西。' : '讀檔和改檔只限這個目錄。指令能做的事比較多，也可能上網，重要的目錄先備份。'}</p>
           </> : <div className="row"><div className="grow">能做什麼<small>{NOTES[b.ability]}</small></div><div className="pick"><Segments label="能做什麼" value={b.ability} options={ABILITIES} onChange={(ability) => set({ ability })} /></div></div>}
           <div className="row"><div className="grow">模型</div><div className="pick wide"><Segments label="模型" value={b.model} options={MODEL_NAMES.map((m) => (m.id === 'auto' ? { ...m, name: '和秘書一樣' } : m))} onChange={(model) => set({ model })} /></div></div>
           <div className="end"><button className={`line ${sure ? 'danger' : 'soft'}`} onClick={() => (sure ? act({ type: 'bot.remove', id: b.id }) : setSure(true))}>{sure ? `確定刪除${b.name}` : '刪除'}</button></div>
