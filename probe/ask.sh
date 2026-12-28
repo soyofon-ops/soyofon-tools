@@ -1,0 +1,1 @@
+(sw_vers -productVersion; uname -m; system_profiler SPDisplaysDataType | grep -E "Chipset|Metal|Vendor"; /Applications/桌面小工具.app/Contents/MacOS/桌面小工具 --enable-logging=stderr >/tmp/dt.log 2>&1 & sleep 20; kill $!; grep -aiE "gpu|webgl|egl|metal|figure" /tmp/dt.log | cut -c1-300 | head -40) 2>&1 | tee /dev/tty | pbcopy
