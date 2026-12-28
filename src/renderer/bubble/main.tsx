@@ -4,7 +4,9 @@ import type { BubbleView } from '../../main/secretary/bubble';
 import { outline, stack } from '../../shared/bubble-layout';
 import '../fonts';
 import { Icon } from '../ui/Icon';
+import { Choose, Chosen } from '../ui/Mention';
 import { useAsk } from '../ui/useAsk';
+import { useMention, type Mentions } from '../ui/useMention';
 import './bubble.css';
 
 const { bubble: link } = window.api;
@@ -26,20 +28,21 @@ function Own({ back, send }: { back: () => void; send: (t: string) => void }) {
 }
 
 /** What the user wants to say. Enter sends it, but not the Enter that picks a word while writing Chinese. */
-function Say({ v, field, text, set, send }: { v: BubbleView; field: React.RefObject<HTMLTextAreaElement | null>; text: string; set: (t: string) => void; send: () => void }) {
-  useLayoutEffect(() => { const f = field.current; if (f) { f.style.height = 'auto'; f.style.height = `${Math.min(118, f.scrollHeight + 3)}px`; } }, [text]);
+function Say({ v, field, text, to, send }: { v: BubbleView; field: React.RefObject<HTMLTextAreaElement | null>; text: string; to: Mentions; send: () => void }) {
+  useLayoutEffect(() => { const f = field.current; if (f) { f.style.height = 'auto'; f.style.height = `${Math.min(99, f.scrollHeight)}px`; } }, [text]);
   return (
     <form className="talk" data-area onPointerDown={() => link.type(true)} onSubmit={(e) => { e.preventDefault(); send(); }}>
       <div className="line">
-        <textarea ref={field} rows={1} value={text} maxLength={20000} aria-label={`對${v.name}說`} placeholder={v.busy ? '可以先打，說完再送' : `對${v.name}說`} onChange={(e) => set(e.target.value)}
+        <div className="entry" onMouseDown={(e) => { if (e.target === e.currentTarget) { e.preventDefault(); field.current?.focus(); } }}><Chosen m={to} /><textarea ref={field} rows={1} value={text} maxLength={20000} aria-label={`對${v.name}說`} placeholder={to.chosen.length ? `要${to.chosen.length > 1 ? '它們' : '它'}做什麼？` : v.busy ? '可以先打，說完再送' : `對${v.name}說`} {...to.field}
           onKeyDown={(e) => {
             if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+            if (to.key(e)) return;
             if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } else if (e.key === 'Escape') { e.preventDefault(); link.close(); }
-          }} />
+          }} /></div>
         {v.busy ? <button type="button" className="go halt" aria-label="停止" title="停止" onClick={() => window.api.desk.do({ type: 'stop' })}><Icon name="stop" size={18} /></button>
           : <button className="go" aria-label="送出" title="送出" disabled={!text.trim()}><Icon name="send" size={18} /></button>}
       </div>
-      <div className="tips"><span>Enter 送出，Esc 收起</span><button type="button" aria-label="打開對話視窗" title="打開對話視窗" onClick={() => window.api.send({ type: 'secretary.talk' })}><Icon name="chat" size={16} /></button><button type="button" aria-label="收起" title="收起" onClick={link.close}><Icon name="close" size={16} /></button></div>
+      <div className="tips"><span>{to.open ? '選好後直接打字' : v.bots.length ? '@ 選子機器人，Enter 送出' : 'Enter 送出，Esc 收起'}</span><button type="button" aria-label="打開對話視窗" title="打開對話視窗" onClick={() => window.api.send({ type: 'secretary.talk' })}><Icon name="chat" size={16} /></button><button type="button" aria-label="收起" title="收起" onClick={link.close}><Icon name="close" size={16} /></button></div>
     </form>
   );
 }
@@ -48,6 +51,8 @@ function Talk() {
   const [v, setV] = useState<BubbleView | null>(null);
   const [own, setOwn] = useState(false);
   const [mine, setMine] = useState('');
+  /** Who that was given to. */
+  const [given, setGiven] = useState('');
   const [size, setSize] = useState({ w: 0, h: 0, below: 0 });
   const head = useRef<HTMLDivElement>(null);
   const foot = useRef<HTMLDivElement>(null);
@@ -58,6 +63,7 @@ function Talk() {
   // for which opening the keyboard went elsewhere. An earlier one says nothing about this one
   const [left, setLeft] = useState(0);
   const field = useRef<HTMLTextAreaElement>(null);
+  const to = useMention(v?.bots ?? [], draft, setDraft, field);
   const seen = useRef(0);
   useEffect(() => { void link.load().then(setV); return link.on(setV); }, []);
   useEffect(() => { setOwn(false); }, [v?.ask?.id, a.at]);
@@ -78,14 +84,14 @@ function Talk() {
     return () => { window.removeEventListener('blur', out); window.removeEventListener('focus', back); };
   }, []);
   // left alone with nothing in it and nothing to read, it goes by itself
-  const idle = !!v?.input && left === v.focus && !draft.trim() && b?.kind === 'none' && !v.busy;
+  const idle = !!v?.input && left === v.focus && !draft.trim() && !to.chosen.length && b?.kind === 'none' && !v.busy;
   // not at once: while a window opens, the keyboard can go back and forth for a moment
   useEffect(() => {
     if (!idle) return;
     const t = setTimeout(() => { if (!document.hasFocus()) link.close(); }, 350);
     return () => clearTimeout(t);
   }, [idle]);
-  const say = () => { const t = draft.trim(); if (!t || v?.busy) return; setMine(t); setDraft(''); window.api.desk.do({ type: 'say', text: t }); };
+  const say = () => { const t = draft.trim(); if (!t || v?.busy) return; setMine(t); setGiven(to.chosen.map((x) => x.name).join('、')); setDraft(''); window.api.desk.do({ type: 'say', text: t, ...(to.chosen.length ? { to: to.chosen.map((x) => x.id) } : {}) }); to.clear(); };
   // measured after every change, and the see-through rest is told to let the mouse pass
   useLayoutEffect(() => {
     const [h, f] = [head.current, foot.current];
@@ -96,7 +102,7 @@ function Talk() {
   if (!v || !b || (b.kind === 'none' && !mine && !v.input && !v.news)) return null;
 
   const { top, at } = stack(v.tip, size.h, size.below, v.height);
-  const pickMine = (t: string) => { setMine(t); };
+  const pickMine = (t: string) => { setMine(t); setGiven(''); };
   const last = a.at + 1 === a.count;
   const choose = (i: number) => { if (!a.q!.multi && last) pickMine(a.q!.options[i]!.label); a.choose(i); };
   let body: ReactNode = null;
@@ -145,8 +151,9 @@ function Talk() {
             </div>
           </div>
         ))}
-        {!asking && mine && <div className="mine">{mine}</div>}
-        {!asking && v.input && <Say v={v} field={field} text={draft} set={setDraft} send={say} />}
+        {!asking && mine && <div className="mine">{given && <small><Icon name="bots" size={14} />交給 {given}</small>}<span>{mine}</span></div>}
+        {!asking && v.input && <Say v={v} field={field} text={draft} to={to} send={say} />}
+        {!asking && v.input && <Choose m={to} />}
       </div>
     </div>
   );

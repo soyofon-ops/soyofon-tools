@@ -70,8 +70,10 @@ button:focus-visible, input:focus-visible { outline: 2px solid #e2ff8c; outline-
 .own .go { border-color: #3df0cb; background: #3df0cb; color: #03141d; font-weight: 600; }
 .talk { display: flex; flex-direction: column; gap: 6px; padding: 10px 10px 6px; border: 1.5px solid #e2ff8c; background: rgba(5, 44, 57, 0.96); }
 .talk .line { display: flex; align-items: flex-end; gap: 8px; }
-.talk textarea { flex: 1; min-width: 0; box-sizing: border-box; min-height: 42px; max-height: 118px; padding: 8px 12px; border: 1.5px solid #4c9a97; border-radius: 10px; background: #03161f; color: inherit; font: inherit; font-size: 15px; line-height: 23px; resize: none; user-select: text; }
-.talk textarea:focus { outline: none; border-color: #3df0cb; }
+.entry { flex: 1; min-width: 0; box-sizing: border-box; min-height: 42px; padding: 8px 12px; border: 1.5px solid #4c9a97; border-radius: 10px; background: #03161f; cursor: text; }
+.talk textarea { display: block; width: 100%; box-sizing: border-box; height: 23px; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; font-size: 15px; line-height: 23px; resize: none; user-select: text; }
+.talk textarea:focus { outline: none; }
+.entry:focus-within { border-color: #3df0cb; }
 .talk textarea::placeholder { color: #7fb5ae; }
 .talk .go { flex: none; display: flex; align-items: center; justify-content: center; width: 42px; height: 42px; padding: 0; border: 0; border-radius: 10px; background: #3df0cb; color: #03141d; }
 .talk .halt { background: #ff9f8a; color: #3a0f08; }
@@ -80,7 +82,14 @@ button:focus-visible, input:focus-visible { outline: 2px solid #e2ff8c; outline-
 .tips button { display: flex; align-items: center; justify-content: center; width: 30px; height: 28px; padding: 0; border: 0; border-radius: 7px; background: transparent; color: #a8ffe6; }
 .tips button:hover { background: rgba(61, 240, 203, 0.18); }
 .foot { display: flex; flex-direction: column; gap: 10px; }
-.mine { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+.mine span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+.mine small { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 400; color: #a8ffe6; }
+/* four rows: the window ends not far below */
+.choose .list { max-height: 168px; }
+/* half a row more says that there are others */
+.choose .list:has(button:nth-child(5)) { max-height: 148px; }
+.choose .list button { gap: 10px; height: 42px; padding: 0 14px; }
+.choose footer { justify-content: space-between; padding: 6px 14px; }
 .mine { width: fit-content; max-width: 100%; box-sizing: border-box; margin-left: auto; padding: 9px 18px; background: rgba(26, 96, 105, 0.95); color: #f1fffb; font-weight: 500; overflow-wrap: anywhere; }
 
 .glass .choice, .glass .own, .glass .talk, .glass .mine { border-radius: 18px 18px 5px 18px; }
@@ -110,7 +119,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid #e2ff8c; outline-
 .game .extra button { background: linear-gradient(#4c9a97, #4c9a97) 0 100% / 100% 2px no-repeat rgba(3, 32, 44, 0.94); padding: 0 24px; }
 .game .extra button:hover { background: #e2ff8c; color: #03141d; }
 .game .own, .game .talk { clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px)); border-color: transparent; box-shadow: inset 0 3px #e2ff8c; }
-.game .own input, .game .talk textarea, .game .talk .go, .game .tips button { border-radius: 0; }
+.game .own input, .game .entry, .game .talk .go, .game .tips button { border-radius: 0; }
 .game .talk { padding: 13px 14px 8px; }
 .game .mine { background: linear-gradient(#e2ff8c, #e2ff8c) 0 100% / 100% 2px no-repeat rgba(26, 96, 105, 0.95); padding: 9px 30px; }
 .game .bars i, .game .works li i { border-radius: 0; }
