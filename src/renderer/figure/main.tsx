@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { LOCK_KEYS, TRAY } from '../../shared/keys';
 import { TOOLBAR } from '../../shared/clock-layout';
-import { cleanRatio, figureLayoutOf, USUAL_RATIO } from '../../shared/figure-layout';
+import { cleanRatio, figureLayoutOf, toolsPlace, USUAL_RATIO } from '../../shared/figure-layout';
 import { Speaker } from '../../shared/speaker';
 import { SHAKE } from '../../shared/geometry';
 import type { Desk } from '../../shared/secretary';
@@ -62,6 +62,8 @@ function Secretary() {
   const [pointing, setPointing] = useState(false);
   const { box, stage, state, why } = useStage(desk, ROOM, measured);
   useWords(stage);
+  // where she stands decides where the buttons go
+  const [, moved] = useState(0);
   const press = useRef<{ x: number; y: number; at: number } | null>(null);
   useEffect(() => {
     void window.api.getState().then(setApp);
@@ -81,6 +83,9 @@ function Secretary() {
   // the buttons keep to the side away from the bubble
   const room = window.screen as Screen & { availLeft?: number };
   const bubbleRight = window.screenX + wide / 2 < (room.availLeft ?? 0) + room.availWidth / 2;
+  const edge = room.availLeft ?? 0;
+  const seen = { from: Math.max(0, edge - window.screenX), to: Math.min(wide, edge + room.availWidth - window.screenX) };
+  const t = toolsPlace(l.frame, seen.from, seen.to, bubbleRight ? 'left' : 'right');
   const set = (patch: Partial<FigureWindow>) => window.api.send({ type: 'secretary.set', patch });
   const talk = () => window.api.send({ type: 'secretary.talk' });
   const name = app.helper.name;
@@ -95,6 +100,7 @@ function Secretary() {
     const p = press.current;
     press.current = null;
     window.api.float.drop();
+    setTimeout(() => moved((n) => n + 1), 80);
     // a press that went nowhere was a click on her
     if (p && Math.hypot(e.screenX - p.x, e.screenY - p.y) <= SHAKE && performance.now() - p.at < 1000) {
       stage?.click(...spot(e));
@@ -115,7 +121,7 @@ function Secretary() {
       {!w.through && <div className={`frame ${hover.on ? '' : 'calm'} ${pointing ? 'spot' : ''} ${w.locked ? 'fixed' : ''}`} style={{ left: l.frame.x, top: l.frame.y, width: l.frame.width, height: l.frame.height }}
         onPointerDown={grab('move')} onPointerUp={release} onLostPointerCapture={() => window.api.float.drop()} onDoubleClick={talk} onPointerMove={(e) => setPointing(!!stage?.at(...spot(e)))} />}
       {hover.on && <>
-        <div className="tools" style={{ [bubbleRight ? 'left' : 'right']: Math.max(4, Math.min(wide - 252, l.frame.x)), top: hover.low ? l.frame.y + 6 : 0 }}>
+        <div className={`tools ${t.rows === 2 ? 'two' : ''}`} style={{ left: t.left, top: hover.low ? l.frame.y + 6 : 0, gap: t.gap, '--button': `${t.size}px` } as React.CSSProperties}>
           <button aria-label="說話" title={w.tap ? '打開對話視窗，看完整的對話' : `和${name}說話`} onClick={talk}><Icon name="chat" /></button>
           <button aria-label="模型設定" title="模型設定" onClick={() => window.api.send({ type: 'settings.open', page: 'figure' })}><Icon name="figure" /></button>
           <button aria-label={w.pinned ? '取消置頂' : '永遠置頂'} title={w.pinned ? '取消置頂' : '永遠置頂'} aria-pressed={w.pinned} onClick={() => set({ pinned: !w.pinned })}><Icon name="pin" /></button>
@@ -123,7 +129,7 @@ function Secretary() {
           <button aria-label="滑鼠穿透" title={`滑鼠穿透，點得到後面的東西。從${TRAY}或 ${LOCK_KEYS} 關掉`} onClick={() => set({ through: true })}><Icon name="through" /></button>
           <button aria-label="隱藏" title={`隱藏，從${TRAY}再打開`} onClick={() => set({ visible: false })}><Icon name="close" /></button>
         </div>
-        {!w.locked && <div className="corner" title="拉這裡縮放" style={{ left: l.frame.x + l.frame.width - 22, top: l.frame.y + l.frame.height - 22 }} onPointerDown={grab('resize')} onLostPointerCapture={() => window.api.float.drop()} />}
+        {!w.locked && <div className="corner" title="拉這裡縮放" style={{ left: Math.round(Math.max(l.frame.x, Math.min(l.frame.x + l.frame.width - Math.min(22, l.frame.width * 0.3), seen.to - 31))), top: l.frame.y + l.frame.height - 22 }} onPointerDown={grab('resize')} onLostPointerCapture={() => window.api.float.drop()} />}
       </>}
     </div>
   );

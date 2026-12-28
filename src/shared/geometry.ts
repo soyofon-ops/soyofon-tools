@@ -40,3 +40,9 @@ export function panelPlace(tray: Rect, size: { width: number; height: number }, 
 
 /** A press that moves no further than this is a click, beyond it a drag. */
 export const SHAKE = 6;
+
+/** Keeps all of the frame inside the area, and the room above it. The window beside it may reach out. */
+export function keepWhole(at: { x: number; y: number }, frame: Rect, area: Rect): { x: number; y: number } {
+  const between = (v: number, lo: number, hi: number) => Math.round(Math.max(lo, Math.min(v, hi)));
+  return { x: between(at.x, area.x - frame.x, area.x + area.width - frame.x - frame.width), y: between(at.y, area.y, area.y + area.height - frame.y - frame.height) };
+}

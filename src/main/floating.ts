@@ -1,7 +1,7 @@
 import { screen, type BrowserWindow } from 'electron';
 import { CH } from '../shared/channels';
 import { TOOLBAR } from '../shared/clock-layout';
-import { inside, keepReachable, SHAKE } from '../shared/geometry';
+import { inside, keepReachable, keepWhole, SHAKE } from '../shared/geometry';
 import type { Rect } from '../shared/types';
 
 export interface Place { x: number; y: number; width: number }
@@ -19,6 +19,8 @@ interface Kind {
   pinned: () => boolean;
   /** Resize by changing only the content while pulling, and the window at the end. */
   stretch: () => boolean;
+  /** Too small to be left half outside or to have its buttons laid over it: all of it stays on the screen, and the room above too. */
+  small?: () => boolean;
   /** The place changed for good. */
   settled: () => void;
   /** Close the window while it is not shown, instead of hiding it. */
@@ -63,7 +65,9 @@ export class Floating {
 
   /** Put it back in sight when its screen is gone, then remember where it is. */
   settle(): void {
-    const { x, y } = keepReachable({ x: this.place.x, y: this.place.y, ...this.kind.layout(this.place.width).window }, workAreas(), TOOLBAR + 40);
+    const { frame, window } = this.kind.layout(this.place.width);
+    const at = { x: this.place.x, y: this.place.y, ...window };
+    const { x, y } = this.kind.small?.() ? keepWhole(at, frame, screen.getDisplayMatching(at).workArea) : keepReachable(at, workAreas(), TOOLBAR + 40);
     this.place = { ...this.place, x, y };
     this.put();
     this.kind.settled();

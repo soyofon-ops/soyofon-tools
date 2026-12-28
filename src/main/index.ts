@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url';
 import { CH } from '../shared/channels';
 import { layout, pulledWidth } from '../shared/clock-layout';
 import type { Bubble } from '../shared/speaker';
-import { cleanRatio, FIGURE_HIGH, FIGURE_LOW, FIGURE_USUAL, figureLayout, pulledFigure, refit, USUAL_RATIO, type Shape } from '../shared/figure-layout';
+import { cleanRatio, FIGURE_HIGH, FIGURE_LOW, FIGURE_SMALL, FIGURE_USUAL, figureLayout, pulledFigure, refit, USUAL_RATIO, type Shape } from '../shared/figure-layout';
 import { panelPlace } from '../shared/geometry';
 import { keyName } from '../shared/keys';
 import { JOBS } from '../shared/rotation/jobs';
@@ -246,6 +246,7 @@ function makeFigure(at: Place | null): Floating {
     shown: () => state.secretary.visible && !(state.hideInFullscreen && coveredByFullscreen),
     locked: () => state.secretary.through,
     fixed: () => state.secretary.locked,
+    small: () => figureNow().frame.height < FIGURE_SMALL,
     pinned: () => state.secretary.pinned,
     // the picture is redrawn for each size, so it always follows the corner
     stretch: () => false,
@@ -806,7 +807,7 @@ else {
     updates = new Updates({ version, own: join(app.getPath('userData'), 'updates'), // a Mac asks the user before a program may look into these
       folders: () => (process.platform === 'darwin' ? [] : [app.getPath('downloads'), state.resultFolder]), changed: () => { if (state) set({ update: updates.view }); }, open: () => openSettings('update') });
     state = {
-      secretary: saved.secretary, helper: helper(), figureHeight: FIGURE_USUAL, clock: saved.clock, track: saved.track, monitor: saved.monitor, regionProblem: regionProblem(saved.region), trackOffered: process.platform !== 'darwin', plan: planName(), openAtLogin: saved.openAtLogin, hideInFullscreen: saved.hideInFullscreen && !fullscreenProblem, fullscreenProblem,
+      secretary: saved.secretary, helper: helper(), figureHeight: FIGURE_USUAL, clock: saved.clock, track: saved.track, monitor: saved.monitor, regionProblem: regionProblem(saved.region), trackOffered: process.platform !== 'darwin', oddPath: process.platform === 'darwin' && /[^\x20-\x7e]/.test(app.getPath('exe')), plan: planName(), openAtLogin: saved.openAtLogin, hideInFullscreen: saved.hideInFullscreen && !fullscreenProblem, fullscreenProblem,
       resizeMode: saved.resizeMode, region: saved.region, watching: false, recording: null, checks: saved.checks, shortcutsTaken: [],
       resultFolder: join(app.getPath('documents'), '桌面小工具測試'), version, update: updates.view,
     };

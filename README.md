@@ -8,6 +8,7 @@
 - `npm run dist:update -- <私鑰>`：手動做更新檔 `dist/DesktopTools-update.zip`。沒有私鑰也能做；從「下載」資料夾自動找到的檔案要有簽章，從這個 repo 拿的不用
 - `npm run dist:win`：打包 Windows 版到 `dist/`。在 Linux 或 macOS 上打包前，先執行 `npm i --no-save --force @koromix/koffi-win32-x64@3.5.1`
 - Mac 版：把 `main` 推到 `mac` 分支。`.github/workflows/mac.yml` 會打包 `.dmg`、在 Intel 和 Apple 晶片的 Mac 上實際打開檢查（`scripts/mac-check.*`），都沒問題才放到 Releases，截圖在 `mac-check-*` 分支。只有要給完整程式時才需要；平常的更新檔兩邊通用。沒有 Apple 開發者帳號，所以第一次打開要手動允許
+- Mac 版的程式名稱和路徑只能用英文（`DesktopTools`，連裡面的 Helper 也是）。放在中文路徑時 macOS 15.0.1 不給 WebGL，Live2D 會畫不出來，`scripts/mac-check.sh` 會擋下來
 - `mac-kit/make.sh`：在使用者的 Mac 上現場組出程式（原版 Electron 當外殼、放進同資料夾的 `app.asar` 和 `icon.icns`、當場簽章），確認繪圖加速有起來才安裝，45 不行就用 44。更新檔在 Electron 44 和 45 上通用（`src/shared/update.ts` 的 `runsOn`），所以不要用只有 45 才有的功能
 - `node --experimental-strip-types scripts/replay.ts <錄製資料夾>`：把錄下來的圖示重新判斷一次
 

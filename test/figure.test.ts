@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { figureLayout, figureLayoutOf, pulledFigure, refit } from '../src/shared/figure-layout';
+import { figureLayout, figureLayoutOf, pulledFigure, refit, toolsPlace } from '../src/shared/figure-layout';
+import { keepWhole } from '../src/shared/geometry';
 import { blend, boxOf, cleanFigureSettings, findMouth, finder, guessMoods, lids, mouthAt, planFigure, readFace, usualSettings } from '../src/shared/figure';
 
 // the shape Live2DViewerEX writes: # in group names, entries without a movement, click areas with an address, physic3
@@ -125,5 +126,38 @@ describe('a window cut to the model', () => {
     expect(half.x + now.window.width / 2).toBeCloseTo(500 + was.window.width / 2, 0);
     const other = refit(place, before, { id: 'b', width: 50, height: 50 });
     expect(figureLayout(other.width, 1).frame.height).toBe(was.frame.height);
+  });
+});
+
+describe('a very small figure', () => {
+  const width = (t: ReturnType<typeof toolsPlace>) => (t.rows === 1 ? 6 * t.size + 5 * t.gap : 3 * t.size + 2 * t.gap) + 8;
+  it('keeps every button on the screen, wherever she stands', () => {
+    for (const tall of [60, 90, 160, 480]) for (const ratio of [0.5, 1.4, 3]) {
+      const { frame, window: w } = figureLayout(tall / ratio, ratio);
+      expect(frame.height).toBe(tall);
+      for (const [from, to] of [[0, w.width], [frame.x, w.width], [0, frame.x + frame.width]] as const) for (const side of ['left', 'right'] as const) {
+        const t = toolsPlace(frame, from, to, side);
+        expect(t.left).toBeGreaterThanOrEqual(from);
+        expect(t.left + width(t)).toBeLessThanOrEqual(to);
+        // above her, in the room that is there for them
+        if (t.rows === 2) expect(2 * t.size + t.gap + 6).toBeLessThanOrEqual(frame.y);
+      }
+    }
+  });
+  it('stays on the screen as a whole, with room for the buttons', () => {
+    const { frame } = figureLayout(60 / 2, 2);
+    const area = { x: 0, y: 25, width: 1920, height: 1000 };
+    for (const at of [{ x: -900, y: -900 }, { x: 5000, y: 5000 }, { x: 570, y: -54 }]) {
+      const p = keepWhole(at, frame, area);
+      expect(p.y).toBeGreaterThanOrEqual(area.y);
+      expect(p.y + frame.y + frame.height).toBeLessThanOrEqual(area.y + area.height);
+      expect(p.x + frame.x).toBeGreaterThanOrEqual(area.x);
+      expect(p.x + frame.x + frame.width).toBeLessThanOrEqual(area.x + area.width);
+    }
+    expect(keepWhole({ x: 570, y: -54 }, frame, area)).toEqual({ x: 570, y: 25 });
+  });
+  it('leaves the buttons as they were where there is room', () => {
+    const { frame, window: w } = figureLayout(480 / 1.4, 1.4);
+    expect(toolsPlace(frame, 0, w.width, 'left')).toEqual({ left: frame.x, size: 36, gap: 4, rows: 1 });
   });
 });

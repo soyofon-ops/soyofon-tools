@@ -94,7 +94,7 @@ export interface AppState {
   /** Why the framed icon cannot be watched, or null. */
   regionProblem: string | null;
   /** The track floats over the game, which is only on Windows. */
-  trackOffered: boolean;
+  trackOffered: boolean; /** a Mac program under a path with Chinese in it, which gets no WebGL */ oddPath: boolean;
   /** What the track plays: the plan open in the planner. */
   plan: { job: string; name: string };
   openAtLogin: boolean;

@@ -166,6 +166,9 @@ const FAILED: Record<Failure['kind'], string> = {
   model: '這個模型打不開，可能是檔案不完整，或版本比顯示元件新。',
 };
 
+/** macOS gives a program no WebGL when the way to it has anything but plain letters in it (seen on 15.0.1) */
+const ODD_PATH = '小工具放在有中文的路徑裡，macOS 就不給繪圖加速，所以畫不出模型。結束小工具，把程式改成英文名稱（例如 DesktopTools），放在「應用程式」裡再打開。';
+
 export function FigurePage({ app }: { app: AppState }) {
   const desk = useDesk();
   const { box, stage, state, why, again } = useStage(desk, undefined, (_, w, h) => setRatio(h / w));
@@ -185,7 +188,7 @@ export function FigurePage({ app }: { app: AppState }) {
             <div className="glass"><div ref={box} style={{ width: Math.min(232, 331 / ratio), height: Math.min(331, 232 * ratio) }} onPointerMove={(e) => { const r = e.currentTarget.getBoundingClientRect(); stage?.look(((e.clientX - r.left) / r.width) * 2 - 1, ((e.clientY - r.top) / r.height) * 2 - 1); }} onPointerLeave={() => stage?.look(0, 0)} onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); stage?.click(e.clientX - r.left, e.clientY - r.top); }} /></div>
             {state === 'loading' && <p className="hint" role="status">正在載入…</p>}
             {state === 'failed' && why && <div className="failed" role="alert">
-              <p>{FAILED[why.kind]}</p>
+              <p>{why.kind === 'webgl' && app.oddPath ? ODD_PATH : FAILED[why.kind]}</p>
               <div className="buttons"><button onClick={again}>再試一次</button>{why.kind === 'core' && <button disabled={!!desk.loading} onClick={() => act({ type: 'core.fetch' })}>重新下載元件</button>}</div>
               <small>{why.detail}</small>
             </div>}

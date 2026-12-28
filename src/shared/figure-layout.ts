@@ -2,9 +2,11 @@ import { EDGE, TOOLBAR } from './clock-layout';
 import type { Rect } from './types';
 
 /** How tall she may stand, in screen pixels. */
-export const FIGURE_LOW = 160;
+export const FIGURE_LOW = 60;
 export const FIGURE_HIGH = 1600;
 export const FIGURE_USUAL = 480;
+/** Shorter than this, buttons laid over her would leave nothing of her to take hold of, so they need their room above. */
+export const FIGURE_SMALL = 130;
 /** Before a model has been looked at: a standing figure. */
 export const USUAL_RATIO = 1.4;
 /** See-through room beside her, for arms and hair that swing out. */
@@ -30,6 +32,22 @@ export const figureLayoutOf = (windowHeight: number, ratio: number): FigureLayou
 
 export function pulledFigure(start: number, dx: number, dy: number, ratio: number): number {
   return clamp(start + (dx + dy * ratio) / (1 + ratio * ratio), FIGURE_LOW / ratio, FIGURE_HIGH / ratio);
+}
+
+export interface Tools { left: number; /** Side of a button. */ size: number; gap: number; rows: 1 | 2 }
+
+/**
+ * Six buttons over a slim figure are wider than she is, and beside the screen's edge a part of them would be outside.
+ * They stay in what is seen of the window (`from`..`to`, in its own pixels), smaller or in two rows where it is narrow.
+ */
+export function toolsPlace(frame: Rect, from: number, to: number, side: 'left' | 'right'): Tools {
+  const room = to - from - 8;
+  const one = Math.min(36, Math.floor((room - 8 - 5 * 4) / 6));
+  const rows = one < 26 ? 2 : 1;
+  const [size, gap] = rows === 1 ? [one, 4] : [22, 2];
+  const wide = rows === 1 ? 6 * size + 5 * gap + 8 : 3 * size + 2 * gap + 8;
+  const want = side === 'left' ? frame.x : frame.x + frame.width - wide;
+  return { left: Math.round(clamp(want, from + 4, Math.max(from + 4, to - 4 - wide))), size, gap, rows };
 }
 
 /** What is seen of a model, in its own units. */
