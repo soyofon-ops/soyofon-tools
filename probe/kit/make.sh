@@ -1,6 +1,7 @@
 #!/bin/bash
 # 在這台 Mac 上組出「桌面小工具」：用原版 Electron 當外殼、放進小工具的內容、當場簽章，
 # 確認繪圖加速真的有起來，才換掉「應用程式」裡的那一份。設定、排軸和模型都不會動到。
+export LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8
 HERE="$(cd "$(dirname "$0")" && pwd)"
 NAME=桌面小工具
 VERSION=0.14.2
@@ -14,7 +15,7 @@ finish() { pbcopy <"$OUT" 2>/dev/null; echo; echo "$1"; exit "$2"; }
 
 get() { # 版本 → $T/版本/Electron.app
   [ -d "$T/$1/Electron.app" ] && return 0
-  echo "下載原版 Electron $1（約 110 MB）…"
+  echo "下載原版 Electron ${1}（約 110 MB）…"
   local z="electron-v$1-darwin-$ARCH.zip" u="https://github.com/electron/electron/releases/download/v$1"
   curl -fL --progress-bar -o "$T/$z" "$u/$z" && curl -fsL -o "$T/sums" "$u/SHASUMS256.txt" || { say "下載失敗：Electron $1"; return 1; }
   # 和官方公布的檢查碼核對
@@ -53,7 +54,7 @@ look() { # app → STATE：打開 12 秒，看繪圖行程在不在、有沒有�
   pid=$!; disown
   sleep 12
   line=$(ps -axo command | grep -F "$1/" | grep -- "--type=gpu-process" | grep -v grep | tail -1)
-  if ! kill -0 $pid 2>/dev/null; then STATE=沒開起來
+  if ! kill -0 $pid 2>/dev/null; then STATE=沒開起來; WHY="$(grep -avE "^ *$" "$T/log" | cut -c1-240 | tail -4)"
   elif [[ "$line" == *use-gl=disabled* ]] || grep -q "EGL display types failed" "$T/log"; then STATE=壞
   elif [ -z "$line" ]; then STATE=沒看到繪圖行程
   else STATE=好; fi
@@ -77,8 +78,9 @@ IFS='|' read -r -a tries <<<"${TRY:-45.8.2 $NAME|44.13.3 $NAME|44.13.3 DesktopTo
 for t in "${tries[@]}"; do
   v="${t%% *}"; n="${t#* }"
   get "$v" || continue
-  if ! build "$v" "$n"; then say "組不起來：Electron $v（$n）"; continue; fi
-  look "$APP"; say "$STATE Electron $v（$n）"
+  if ! build "$v" "$n"; then say "組不起來：Electron ${v}（${n}）"; continue; fi
+  look "$APP"; say "$STATE Electron ${v}（${n}）"
+  [ "$STATE" = 沒開起來 ] && say "$WHY"
   [ "$STATE" = 好 ] || continue
   install "$APP" || { say "放不進應用程式資料夾"; finish "沒有換掉原本的。結果已複製，請貼回對話。" 1; }
   say "已安裝：$WHERE"
