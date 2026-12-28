@@ -22,12 +22,13 @@
 - `src/shared/mention.ts`、`src/renderer/ui/Mention.tsx`：輸入 @ 選子機器人。選了之後，`desk.ts` 只讓秘書交給選到的
 - `src/shared/schedule.ts`、`src/main/secretary/agenda.ts`、`crew.ts`：排程的時間計算、到點執行與紀錄、同時做幾個和同一目錄不同時改
 - `src/shared/speaker.ts`、`bubble-layout.ts`、`src/main/secretary/bubble.ts`：氣泡的節奏、樣子與擺放；秘書用 AskUserQuestion 發問時，選項在 `src/renderer/bubble` 和 `chat` 都能點
+- `src/shared/fleet.ts`、`src/main/secretary/fleet.ts`、`src/renderer/fleet`：子機器人做事時在角色上方飛的飛碟，滑鼠一律穿透。`desk.ts` 的 `launch` 決定誰在飛，沒人做事時沒有這個視窗
 - 設定的「小工具」頁籤（`src/renderer/settings/ToolsPage.tsx`）決定用哪些小工具，存在設定檔的 `tools`。沒勾的不開視窗、不佔快捷鍵、不出現在選單，秘書的排程也不跑（`src/main/index.ts` 的 `setTool`）；各自的「顯示」開關只是暫時收起來
 - `src/shared/figure.ts`、`src/renderer/figure/stage.ts`：讀懂各種 model3.json；表情、動作、眨眼、視線、嘴型
 - `src/main/secretary`：`desk.ts` 對話與分工、`claude.ts` 透過 Claude Agent SDK 使用這台電腦上的 Claude Code、`cli.ts` 找執行檔與確認登入、`figures.ts` 匯入模型
 - `src/main/boot.ts`、`update.ts`、`src/shared/update.ts`：啟動時挑最新的版本；更新放在使用者資料夾的 `versions/`，開不起來會退回。`src/main/github.ts` 用電腦上的 Git 和它記住的登入去拿更新，程式不碰密碼或權杖。換 Electron 大版本、改 `boot.ts` 或加有編譯部分的套件時，把 `SHELL` 加一，並給完整的程式
 - `src/main`：視窗、系統匣、存檔
-- `src/renderer`：`clock` 時鐘、`panel` 系統匣面板、`settings` 設定、`rotation` 排軸器、`track` 浮動軸、`figure` 秘書角色、`bubble` 角色旁邊的氣泡、`chat` 對話視窗、`select` 框選、`watch` 看轉圈
+- `src/renderer`：`clock` 時鐘、`panel` 系統匣面板、`settings` 設定、`rotation` 排軸器、`track` 浮動軸、`figure` 秘書角色、`bubble` 角色旁邊的氣泡、`fleet` 角色上方的飛碟、`chat` 對話視窗、`select` 框選、`watch` 看轉圈
 
 只看螢幕畫面。不讀遊戲記憶體、不攔封包、不改遊戲檔、不送按鍵。
 

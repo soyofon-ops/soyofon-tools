@@ -17,6 +17,6 @@ export default defineConfig({
   preload: { build: { rollupOptions: { output: { format: 'cjs', entryFileNames: 'index.cjs' } } } },
   renderer: {
     plugins: [onlyWoff2, react()],
-    build: { rollupOptions: { input: { clock: page('clock'), panel: page('panel'), settings: page('settings'), rotation: page('rotation'), track: page('track'), select: page('select'), watch: page('watch'), figure: page('figure'), chat: page('chat'), bubble: page('bubble') } } },
+    build: { rollupOptions: { input: { clock: page('clock'), panel: page('panel'), settings: page('settings'), rotation: page('rotation'), track: page('track'), select: page('select'), watch: page('watch'), figure: page('figure'), chat: page('chat'), bubble: page('bubble'), fleet: page('fleet') } } },
   },
 });

@@ -1,0 +1,8 @@
+html, body, #root { margin: 0; width: 100%; height: 100%; overflow: hidden; background: transparent; }
+.ufo { position: absolute; left: 0; top: 0; opacity: 0; pointer-events: none; will-change: transform, opacity; }
+.ufo svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.run { stroke-dasharray: 30 100; stroke-dashoffset: -35; animation: run 1.8s linear infinite; }
+.blink { transform-box: fill-box; transform-origin: center; animation: blink 3.7s infinite; }
+@keyframes run { from { stroke-dashoffset: 30; } to { stroke-dashoffset: -100; } }
+@keyframes blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(0.1); } }
+@media (prefers-reduced-motion: reduce) { .run, .blink { animation: none; } }

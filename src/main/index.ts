@@ -23,12 +23,13 @@ import { isFullscreen, prepare } from './fullscreen';
 import { Recorder } from './recorder';
 import * as plans from './plans';
 import { BubbleWindow } from './secretary/bubble';
+import { FleetWindow } from './secretary/fleet';
 import { Desk } from './secretary/desk';
 import { version } from './build';
 import { Updates } from './update';
 import { flush, load, save } from './store';
 
-type Page = 'clock' | 'panel' | 'settings' | 'rotation' | 'track' | 'select' | 'watch' | 'figure' | 'chat' | 'bubble';
+type Page = 'clock' | 'panel' | 'settings' | 'rotation' | 'track' | 'select' | 'watch' | 'figure' | 'chat' | 'bubble' | 'fleet';
 const LOCK_KEY = 'Control+Alt+L';
 const RECORD_KEY = 'Control+Alt+R';
 const PANEL_WIDTH = 332;
@@ -45,6 +46,7 @@ let clock: Floating;
 let track: Floating;
 let figure: Floating;
 let bubble: BubbleWindow;
+let fleet: FleetWindow;
 let chat: BrowserWindow | null = null;
 let desk: Desk;
 let updates: Updates;
@@ -237,6 +239,9 @@ setInterval(() => {
   clock.raise();
   track.raise();
   figure.raise();
+  // also brings them back once she is on the screen again
+  fleet.update();
+  fleet.raise();
   bubble.raise();
   tellNews();
   // a plan that ran to its end waits at the countdown again
@@ -294,24 +299,42 @@ function makeFigure(at: Place | null): Floating {
       if (figureHeight !== state.figureHeight) { state = { ...state, figureHeight }; broadcast(CH.state, state); }
     },
     brief: true,
-    moved: () => bubble.follow(),
+    moved: () => { bubble.follow(); fleet.update(); },
+    hovered: () => fleet.update(),
   }, at ?? figureHome());
+}
+
+/** Where she stands on the screen, or null while she is not there. */
+function standing(): Rect | null {
+  if (!figure.win?.isVisible()) return null;
+  const f = figureNow().frame;
+  return { ...f, x: figure.place.x + f.x, y: figure.place.y + f.y };
+}
+
+function makeFleet(): FleetWindow {
+  return new FleetWindow({
+    create: (r) => seeThrough('fleet', '子機器人')({ width: r.width, height: r.height }, { x: r.x, y: r.y, width: r.width }),
+    frame: standing,
+    shown: () => desk.view().look?.show ?? 100,
+    ufos: () => (state.secretary.ufos ? desk.ufos : []),
+    bubble: () => bubble.open,
+    buttons: () => figure.buttons,
+    pinned: () => state.secretary.pinned,
+    opacity: () => state.secretary.opacity,
+  });
 }
 
 function makeBubble(): BubbleWindow {
   return new BubbleWindow({
     create: (r) => seeThrough('bubble', '秘書的話')({ width: r.width, height: r.height }, { x: r.x, y: r.y, width: r.width }),
-    frame: () => {
-      if (!figure.win?.isVisible()) return null;
-      const f = figureNow().frame;
-      return { ...f, x: figure.place.x + f.x, y: figure.place.y + f.y };
-    },
+    frame: standing,
     shown: () => desk.view().look?.show ?? 100,
     words: () => state.secretary.words,
     pinned: () => state.secretary.pinned,
     ask: () => desk.ask,
     news: () => (state.secretary.words ? desk.news : null),
     looks: () => ({ name: state.helper.name, style: state.secretary.bubble, opacity: state.secretary.opacity, locked: state.secretary.through, busy: state.helper.busy, bots: ready(desk.settings.bots) }),
+    turned: () => fleet.update(),
     typing: (on) => figure.win?.webContents.send(CH.bubbleStay, on),
     hold: (on) => figure.win?.webContents.send(CH.bubbleHold, on),
   });
@@ -373,6 +396,7 @@ function applyFigure(): void {
   figure.apply();
   everywhere(figure.win);
   everywhere(bubble?.win);
+  everywhere(fleet?.win);
   if (figure.win && !eyes) {
     let last = '';
     eyes = setInterval(() => {
@@ -386,6 +410,7 @@ function applyFigure(): void {
     }, 50);
   } else if (!figure.win && eyes) { clearInterval(eyes); eyes = null; }
   if (!figure.win) bubble.show({ kind: 'none' }); else bubble.update();
+  fleet.update();
 }
 
 function setSecretary(patch: Partial<FigureWindow>): void {
@@ -789,6 +814,7 @@ function wire(): void {
   ipcMain.on(CH.deskDo, (e, c: DeskCommand) => { if ([settings, chat, figure.win, bubble.win].some((w) => from(e, w))) desk.do(c); });
   ipcMain.on(CH.bubbleShow, (e, b: Bubble) => { if (from(e, figure.win)) bubble.show(b); });
   ipcMain.handle(CH.bubbleGet, (e) => (from(e, bubble.win) ? bubble.view() : null));
+  ipcMain.handle(CH.fleetGet, (e) => (from(e, fleet.win) ? fleet.view() : null));
   ipcMain.on(CH.bubbleAreas, (e, a: Rect[]) => { if (from(e, bubble.win) && Array.isArray(a)) bubble.setAreas(a); });
   ipcMain.on(CH.bubbleType, (e, on: unknown) => { if (from(e, bubble.win)) bubble.type(on === true); });
   ipcMain.on(CH.bubbleHold, (e, on: unknown) => { if (from(e, bubble.win)) bubble.hold(on === true); });
@@ -845,7 +871,7 @@ else {
     const start = load();
     saved = start.saved;
     const fullscreenProblem = saved.hideInFullscreen || process.platform === 'linux' ? prepare() : null;
-    desk = new Desk({ desk: (d) => { tellDesk(CH.desk, d); if (figure) followShape(); if (state) bubble?.update(); }, chat: (c) => tellDesk(CH.chat, c), cue, openChat, openPlans: () => openSettings('plans'), runs: (r) => tellDesk(CH.runs, r), news: tellNews, changed: deskChanged, window: () => BrowserWindow.getFocusedWindow() ?? settings ?? chat });
+    desk = new Desk({ desk: (d) => { tellDesk(CH.desk, d); if (figure) followShape(); if (state) bubble?.update(); }, chat: (c) => tellDesk(CH.chat, c), cue, openChat, openPlans: () => openSettings('plans'), runs: (r) => tellDesk(CH.runs, r), news: tellNews, changed: deskChanged, fleet: () => fleet?.update(), window: () => BrowserWindow.getFocusedWindow() ?? settings ?? chat });
     serveFigures();
     updates = new Updates({ version, own: join(app.getPath('userData'), 'updates'), // a Mac asks the user before a program may look into these
       folders: () => (process.platform === 'darwin' ? [] : [app.getPath('downloads'), state.resultFolder]), changed: () => { if (state) set({ update: updates.view }); }, open: () => openSettings('update') });
@@ -862,6 +888,7 @@ else {
     const worn = desk.view().figures.find((f) => f.id === desk.settings.figure);
     shape = worn?.shape ? { id: worn.id, ...worn.shape } : null;
     figure = makeFigure(saved.secretaryPlace);
+    fleet = makeFleet();
     bubble = makeBubble();
     state.figureHeight = figureNow().frame.height;
     wire();

@@ -30,6 +30,14 @@ describe('talking to her', () => {
   });
 });
 
+describe('the saucers of the helpers', () => {
+  it('are shown for files from before, and stay off once turned off', () => {
+    const { ufos: _, ...old } = { ...DEFAULTS.secretary, visible: true, opacity: 70 };
+    expect(cleanFigureWindow(old)).toEqual({ ...old, ufos: true });
+    expect(cleanFigureWindow({ ...old, ufos: false }).ufos).toBe(false);
+  });
+});
+
 describe('the tools that are used', () => {
   it('are all of them for files from before, and nothing else in the file changes', () => {
     const { tools: _, ...old } = { ...DEFAULTS, clock: { ...DEFAULTS.clock, visible: false, theme: 'wing' as const }, place: { x: 10, y: 20, width: 500 } };

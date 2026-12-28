@@ -29,6 +29,8 @@ interface Kind {
   used?: () => boolean;
   /** It stands somewhere else or has another size. */
   moved?: () => void;
+  /** The pointer came to rest on it, or left. */
+  hovered?: () => void;
 }
 
 export const workAreas = (): Rect[] => {
@@ -46,6 +48,10 @@ export class Floating {
   private drag: { stretch: boolean; timer: NodeJS.Timeout } | null = null;
 
   constructor(kind: Kind, place: Place) { this.kind = kind; this.place = place; }
+
+  /** Where its buttons are out: above it, or laid over it where there is no room. */
+  get buttons(): 'none' | 'above' | 'over' { return !this.hovering || !this.win ? 'none' : this.low ? 'over' : 'above'; }
+  private low = false;
 
   get dragging(): boolean { return !!this.drag; }
 
@@ -96,7 +102,9 @@ export class Floating {
     this.hovering = on;
     this.win.setIgnoreMouseEvents(!on);
     const top = screen.getDisplayMatching(this.win.getBounds()).workArea.y;
-    this.win.webContents.send(CH.hover, { on, low: this.place.y < top });
+    this.low = this.place.y < top;
+    this.win.webContents.send(CH.hover, { on, low: this.low });
+    this.kind.hovered?.();
   }
 
   private watchPointer(): void {

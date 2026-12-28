@@ -11,6 +11,7 @@ import {
   cleanPlan, cleanRuns, cleanWhen, fullTime, lacks, lineOf, MAX_PLANS, newPlan, nextTimes, plannedRules, readTime, sayWhen, splitSpoken, timeOf, timeText,
   type Card, type News, type Plan, type Run, type RunLine,
 } from '../../shared/schedule';
+import { LEAVE, pickHue, type Ufo } from '../../shared/fleet';
 import { writeJson } from '../store';
 import { Agenda } from './agenda';
 import { deskServer, run, type Handed, type Wish } from './claude';
@@ -33,6 +34,8 @@ interface Out {
   /** There is something she should say, or no longer. */
   news: () => void;
   changed: () => void;
+  /** A helper began or ended its work. */
+  fleet: () => void;
   window: () => BrowserWindow | null;
 }
 
@@ -109,6 +112,20 @@ export class Desk {
     this.agenda.skip();
     this.resting = false;
     void this.check();
+  }
+
+  /** The helpers at work, and those that just ended. */
+  ufos: Ufo[] = [];
+  /** Shows one at work. What comes back ends it. */
+  private launch(bot: Bot): (state: Ufo['state']) => void {
+    const u: Ufo = { id: randomUUID(), hue: pickHue(this.settings.bots.findIndex((b) => b.id === bot.id), this.ufos.map((x) => x.hue)), state: 'working' };
+    this.ufos = [...this.ufos, u];
+    this.out.fleet();
+    return (state) => {
+      this.ufos = this.ufos.map((x) => (x.id === u.id ? { ...x, state } : x));
+      this.out.fleet();
+      setTimeout(() => { this.ufos = this.ufos.filter((x) => x.id !== u.id); this.out.fleet(); }, LEAVE * 1000);
+    };
   }
 
   /** An unreadable file is set aside instead of written over. */
@@ -523,11 +540,14 @@ export class Desk {
       folder, writes: bot.write, signal, dropped: () => put({ state: 'stopped' }), go: async () => {
         if (folder && !existsSync(folder)) { why = '工作目錄找不到了'; put({ state: 'failed', report: `工作目錄找不到了：${folder}\n可能搬走或改名了，請到「設定 → 子機器人」重新選。` }); return; }
         put({ state: 'working', doing: '正在想' });
+        const land = this.launch(bot);
+        let end: Ufo['state'] = 'failed';
         try {
           const r = await run({
             claude: this.claude!, prompt: task, system: botPrompt(bot) + rules, model: bot.model === 'auto' ? this.settings.model : bot.model, ability: bot.ability,
             cwd: folder ?? this.room, ...(folder ? { folder: { write: bot.write }, onChanged: (f: string) => { const { changed } = now(); if (!changed.includes(f)) put({ changed: [...changed, f] }); } } : {}), signal, onTool: (n, i) => put({ doing: doing(n, i) }), onText: () => { if (now().doing !== '正在寫報告') put({ doing: '正在寫報告' }); },
           });
+          end = signal.aborted ? 'stopped' : r.problem ? 'failed' : 'done';
           if (signal.aborted) put({ state: 'stopped', doing: '', report: r.text });
           else if (r.problem) {
             const e = explain(r.problem.code, r.problem.detail);
@@ -536,6 +556,7 @@ export class Desk {
             put({ state: 'failed', doing: '', report: [e.text, r.text].filter(Boolean).join('\n\n') });
           } else put({ state: 'done', doing: '', report: r.text || '（沒有內容）' });
         } catch (e) { console.error(e); why = '沒有正常完成'; put({ state: 'failed', doing: '', report: '沒有正常完成。' }); }
+        finally { land(end); }
       },
     });
     return why;

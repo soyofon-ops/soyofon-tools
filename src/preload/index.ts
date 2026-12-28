@@ -4,6 +4,7 @@ import type { GcdEvent } from '../shared/gcd';
 import type { Beat, MonitorView } from '../shared/monitor';
 import type { Chat, Cue, Desk, DeskCommand } from '../shared/secretary';
 import type { BubbleView } from '../main/secretary/bubble';
+import type { FleetView } from '../main/secretary/fleet';
 import type { RunLine } from '../shared/schedule';
 import type { Bubble } from '../shared/speaker';
 import type { RotationFile } from '../shared/rotation/types';
@@ -83,6 +84,10 @@ const api = {
     close: () => ipcRenderer.send(CH.bubbleClose),
     next: () => ipcRenderer.send(CH.bubbleNext),
     hold: (on: boolean) => ipcRenderer.send(CH.bubbleHold, on),
+  },
+  fleet: {
+    load: (): Promise<FleetView | null> => ipcRenderer.invoke(CH.fleetGet),
+    on: (fn: (v: FleetView | null) => void) => on(CH.fleet, fn),
   },
   select: {
     picked: (r: Rect) => ipcRenderer.send(CH.picked, r),

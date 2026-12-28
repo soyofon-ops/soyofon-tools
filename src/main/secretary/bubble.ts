@@ -20,6 +20,8 @@ interface Needs {
   news: () => News | null;
   looks: () => Pick<BubbleView, 'name' | 'style' | 'opacity' | 'locked' | 'busy' | 'bots'>;
   typing: (on: boolean) => void;
+  /** It came up or went away. */
+  turned: () => void;
   /** The pointer rests on the words, so they stay. */
   hold: (on: boolean) => void;
 }
@@ -30,7 +32,8 @@ export class BubbleWindow {
   private bubble: Bubble = { kind: 'none' };
   private areas: Rect[] = [];
   private place: BubblePlace | null = null;
-  private open = false;
+  /** It is on the screen. */
+  open = false;
   private typing = false;
   private input = false;
   private focus = 0;
@@ -72,10 +75,11 @@ export class BubbleWindow {
       w.on('closed', () => { if (this.win === w) this.win = null; });
       w.webContents.on('render-process-gone', () => { if (!w.isDestroyed()) w.destroy(); });
       this.open = true;
+      this.needs.turned();
       return;
     }
     this.win.webContents.send(CH.bubble, this.view());
-    if (!this.open) { this.open = true; this.reveal(); }
+    if (!this.open) { this.open = true; this.reveal(); this.needs.turned(); }
     this.win.setAlwaysOnTop(this.needs.pinned(), 'screen-saver');
   }
 
@@ -97,6 +101,7 @@ export class BubbleWindow {
     this.areas = [];
     this.win?.webContents.send(CH.bubble, null);
     this.win?.hide();
+    this.needs.turned();
   }
 
   /** Keeps beside her while she is moved. */

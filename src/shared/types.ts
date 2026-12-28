@@ -77,6 +77,8 @@ export interface FigureWindow {
   opacity: number;
   /** Shows what she says in a bubble beside her. */
   words: boolean;
+  /** Shows the helpers at work as small saucers over her. */
+  ufos: boolean;
   bubble: BubbleStyle;
   /** A click on her opens the bubble to type in. */
   tap: boolean;
