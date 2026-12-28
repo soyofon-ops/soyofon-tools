@@ -1,7 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { LOCK_KEYS, TRAY } from '../../shared/keys';
 import type { AppState, CheckId, Command, Verdict } from '../../shared/types';
-import { Segments } from '../ui/controls';
 import { Live } from './Live';
 
 const send = (c: Command) => window.api.send(c);
@@ -49,21 +47,6 @@ function Watcher({ app }: { app: AppState }) {
 }
 
 const Folder = () => <button className="line" onClick={() => send({ type: 'folder.open' })}>打開結果資料夾</button>;
-
-export function Tests({ app }: { app: AppState }) {
-  return (
-    <div className="tests">
-      <p className="hint">在你的電腦上確認這幾項，結果會存成檔案，傳給 Claude 就能接著調整。</p>
-      <Check id="resize" title="拉動縮放" app={app}>
-        <p>滑鼠移到時鐘上，拉右下角的圓點。兩種方式都試，留下比較順、不閃的那一種。</p>
-        <Segments label="縮放方式" value={app.resizeMode} options={[{ id: 'live', name: '方式一：邊拉邊改視窗' }, { id: 'stretch', name: '方式二：放開才改視窗' }]} onChange={(resizeMode) => send({ type: 'app.set', patch: { resizeMode } })} />
-      </Check>
-      <Check id="lock" title="鎖定後滑鼠穿透" app={app}><p>鎖定後點時鐘，應該會點到它後面的東西。解鎖可以用{TRAY}或 {LOCK_KEYS}。</p></Check>
-      <Check id="top" title="蓋在遊戲上" app={app}><p>遊戲改成無邊框視窗，點進遊戲打一陣子，時鐘要一直看得到，也不能搶走遊戲的鍵盤。</p></Check>
-      <Folder />
-    </div>
-  );
-}
 
 /** Trying out and recording what the GCD monitor sees. */
 export function RecordPage({ app }: { app: AppState }) {

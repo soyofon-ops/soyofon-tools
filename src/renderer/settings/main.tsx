@@ -9,7 +9,7 @@ import '../fonts';
 import { Icon } from '../ui/Icon';
 import { Row, Switch, THEMES } from '../ui/controls';
 import '../ui/ui.css';
-import { RecordPage, Tests } from './Tests';
+import { RecordPage } from './RecordPage';
 import { useDesk } from './useDesk';
 import { BotsPage } from './BotsPage';
 import { PlansPage } from './PlansPage';
@@ -118,7 +118,7 @@ function ClockWindowPage({ app }: { app: AppState }) {
 type Tool = 'general' | 'clock' | 'secretary' | 'ff14';
 /** Everything belongs to one tool, and each tool has its own pages. */
 const TOOLS: { id: Tool; name: string; icon: 'home' | 'clock' | 'person' | 'plan'; pages: { id: SettingsPage; name: string }[] }[] = [
-  { id: 'general', name: '一般', icon: 'home', pages: [{ id: 'general', name: '啟動與視窗' }, { id: 'update', name: '更新' }, { id: 'test', name: '測試' }] },
+  { id: 'general', name: '一般', icon: 'home', pages: [{ id: 'general', name: '啟動與視窗' }, { id: 'update', name: '更新' }] },
   { id: 'clock', name: '時鐘', icon: 'clock', pages: [{ id: 'clock', name: '外觀' }, { id: 'clockGame', name: '遊戲時間' }, { id: 'clockWindow', name: '視窗' }] },
   { id: 'secretary', name: '秘書', icon: 'person', pages: [{ id: 'secretary', name: '角色與對話' }, { id: 'bots', name: '子機器人' }, { id: 'plans', name: '排程' }, { id: 'figure', name: 'Live2D 模型' }, { id: 'figureWindow', name: '視窗' }, { id: 'link', name: '連線' }] },
   { id: 'ff14', name: 'FF14 排軸', icon: 'plan', pages: [{ id: 'track', name: '浮動軸' }, { id: 'monitor', name: 'GCD 監控' }, { id: 'record', name: '監控測試' }] },
@@ -128,7 +128,6 @@ function Body({ page, app }: { page: SettingsPage; app: AppState }) {
   switch (page) {
     case 'general': return <General app={app} />;
     case 'update': return <UpdatePage app={app} />;
-    case 'test': return <Tests app={app} />;
     case 'clock': return <ClockPage app={app} />;
     case 'clockGame': return <ClockGamePage app={app} />;
     case 'clockWindow': return <ClockWindowPage app={app} />;
