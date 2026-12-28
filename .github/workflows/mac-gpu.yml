@@ -16,9 +16,9 @@ jobs:
           :
           echo "=== start"
           before=$(shasum "/Applications/桌面小工具.app/Contents/Resources/app.asar" | cut -c1-10)
-          TRY="44.13.3 桌面小工具" bash probe/kit/make.sh || echo "exit $?"
+          TRY="99.0.0 x|44.13.3 桌面小工具" bash probe/kit/make.sh || echo "exit $?"
           echo "=== pasted"; pbpaste; sleep 8
-          A="/Applications/桌面小工具.app"; echo "before $before now $(shasum "$A/Contents/Resources/app.asar" | cut -c1-10)"; ls -d /Applications/桌面* /tmp/desktop-tools-make* 2>/dev/null
+          A="/Applications/桌面小工具.app"; echo "before $before now $(shasum "$A/Contents/Resources/app.asar" | cut -c1-10)"; ls -d /Applications/桌面* /tmp/desktop-tools-make* 2>/dev/null || true
           defaults read "$A/Contents/Info" CFBundleShortVersionString; defaults read "$A/Contents/Frameworks/Electron Framework.framework/Resources/Info" CFBundleVersion; codesign --verify --deep --strict "$A" && echo signed
           ps -axo command | grep "$A" | grep -v grep | cut -c1-120 | head -3; screencapture -x /tmp/s.png
           echo "=== again, both"; bash probe/kit/make.sh || echo "exit $?"
