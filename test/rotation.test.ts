@@ -435,7 +435,8 @@ describe('helpers', () => {
     const count = (s: Step[]) => s.reduce((n, x) => n + x.o.length, 0);
     expect(count(fixed)).toBeGreaterThan(count(drg.sample.steps) - 4);
   });
-  it('is quick enough for a whole fight', () => {
+  // a shared Mac takes 6 seconds for it once and 16 the next time, which says nothing; every version is timed on Linux
+  it.skipIf(process.env['UNEVEN'])('is quick enough for a whole fight', () => {
     const long = Array.from({ length: 8 }, () => drg.sample.steps).flat();
     const from = performance.now();
     pushLater(long, 2.45, drg.skills);

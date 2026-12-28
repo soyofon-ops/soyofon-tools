@@ -17,8 +17,8 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: npm }
       - run: npm ci --legacy-peer-deps
-      # one after the other: that Mac is slow, and one test looks at the time it takes
-      - run: npm run check && npm test -- --no-file-parallelism
+      - run: npm run check && npm test
+        env: { UNEVEN: '1' }
       - run: npm run dist:mac
       - uses: actions/upload-artifact@v4
         with: { name: mac, path: dist/*-mac.dmg, compression-level: 0, retention-days: 3 }
