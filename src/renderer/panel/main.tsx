@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import { LOCK_KEYS } from '../../shared/keys';
 import type { AppState, ClockSettings, TrackSettings } from '../../shared/types';
 import { Icon } from '../ui/Icon';
 import { Row, Segments, Switch, THEMES } from '../ui/controls';
@@ -33,7 +34,7 @@ function Panel() {
       <Segments label="時鐘主題" value={c.theme} options={THEMES} onChange={(theme) => set({ theme })} />
       <div>
         <Row icon={<Icon name="pin" />} label="永遠置頂" on={c.pinned} onChange={(pinned) => set({ pinned })} />
-        <Row icon={<Icon name="locked" />} label="鎖定" note={app.shortcutsTaken.includes('Ctrl+Alt+L') ? '滑鼠會穿透時鐘' : '滑鼠會穿透時鐘（Ctrl+Alt+L）'} on={c.locked} onChange={(locked) => set({ locked })} />
+        <Row icon={<Icon name="locked" />} label="鎖定" note={app.shortcutsTaken.includes(LOCK_KEYS) ? '滑鼠會穿透時鐘' : `滑鼠會穿透時鐘（${LOCK_KEYS}）`} on={c.locked} onChange={(locked) => set({ locked })} />
       </div>
       <div className="tool">
         <div className="badge"><Icon name="person" size={24} /></div>

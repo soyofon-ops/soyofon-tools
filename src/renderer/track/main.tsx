@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { createRoot } from 'react-dom/client';
+import { TRAY } from '../../shared/keys';
 import { clock, RAID } from '../../shared/rotation/engine';
 import { skillsOf } from '../../shared/rotation/file';
 import { JOBS } from '../../shared/rotation/jobs';
@@ -250,7 +251,7 @@ function Track() {
               <span>流速 {s.speed.toFixed(1)}</span>
               <button aria-label="流速快一點" disabled={s.speed >= 2} onClick={() => set({ speed: s.speed + 0.1 })}><Icon name="plus" size={16} /></button>
             </div>
-            <button aria-label="鎖定位置" title="鎖定，滑鼠會穿透。從系統匣解鎖" onClick={() => set({ locked: true })}><Icon name="unlocked" /></button>
+            <button aria-label="鎖定位置" title={`鎖定，滑鼠會穿透。從${TRAY}解鎖`} onClick={() => set({ locked: true })}><Icon name="unlocked" /></button>
             <button aria-label="收起浮動軸" title="收起浮動軸" onClick={() => set({ visible: false })}><Icon name="close" /></button>
           </div>
           <div className="corner" title="拉這裡縮放" style={{ left: l.frame.x + l.frame.width - 22, top: l.frame.y + l.frame.height - 22 }} onPointerDown={grab('resize')} onLostPointerCapture={drop} />

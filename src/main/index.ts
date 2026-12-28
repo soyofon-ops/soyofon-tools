@@ -16,6 +16,7 @@ import { pulledTrack, trackLayout, Transport, tuneOf } from '../shared/track';
 import type { AppState, CheckId, ClockSettings, Command, FigureWindow, MonitorSettings, Rect, Region, SettingsPage, TrackKey, TrackSettings } from '../shared/types';
 import type { Moment, Shown } from '../preload';
 import trayIcon from '../../resources/tray.png?asset';
+import menuIcon from '../../resources/trayTemplate.png?asset';
 import winIcon from '../../resources/icon.ico?asset';
 import { Floating, type Place } from './floating';
 import { isFullscreen, prepare } from './fullscreen';
@@ -157,11 +158,19 @@ const clockHome = (): Place => centred(480, layout(state.clock.theme, 480).windo
 
 let coveredByFullscreen = false;
 
-const seeThrough = (page: Page, title: string, more: Electron.BrowserWindowConstructorOptions = {}) => (size: { width: number; height: number }, at: Place) => open(page, {
+/** On a Mac a window belongs to one desktop unless it is told otherwise. */
+function everywhere(win: BrowserWindow | null | undefined): BrowserWindow | null | undefined {
+  if (process.platform === 'darwin') win?.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: !state.hideInFullscreen, skipTransformProcessType: true });
+  return win;
+}
+
+const seeThrough = (page: Page, title: string, more: Electron.BrowserWindowConstructorOptions = {}) => (size: { width: number; height: number }, at: Place) => everywhere(open(page, {
+  // on a Mac: the first click counts, and typing into it leaves the program in front where it is
+  ...(process.platform === 'darwin' ? { type: 'panel', acceptFirstMouse: true } : {}),
   x: at.x, y: at.y, ...size, transparent: true, frame: false, hasShadow: false, resizable: false, maximizable: false, minimizable: false, fullscreenable: false,
   // never takes the keyboard away from the game
   focusable: false, skipTaskbar: true, backgroundColor: '#00000000', title, ...more,
-});
+}))!;
 
 function makeClock(at: Place | null): Floating {
   return new Floating({
@@ -178,7 +187,7 @@ function makeClock(at: Place | null): Floating {
 
 function applyClock(): void {
   clock.apply();
-  if (process.platform === 'darwin') clock.win?.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: !state.hideInFullscreen, skipTransformProcessType: true });
+  everywhere(clock.win);
 }
 
 setInterval(() => {
@@ -323,7 +332,8 @@ function tellNews(): void {
 let eyes: NodeJS.Timeout | null = null;
 function applyFigure(): void {
   figure.apply();
-  if (process.platform === 'darwin') figure.win?.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: !state.hideInFullscreen, skipTransformProcessType: true });
+  everywhere(figure.win);
+  everywhere(bubble?.win);
   if (figure.win && !eyes) {
     let last = '';
     eyes = setInterval(() => {
@@ -772,6 +782,8 @@ function wire(): void {
 
 // a fixed plain-letter folder, whatever the program is called or however it is started
 app.setPath('userData', join(app.getPath('appData'), 'desktop-tools'));
+// opened from the Finder, a program does not get the terminal's PATH, and Claude Code may need Node.js from there
+if (process.platform === 'darwin') process.env['PATH'] = [...new Set([...(process.env['PATH'] ?? '').split(':'), '/opt/homebrew/bin', '/usr/local/bin'])].filter(Boolean).join(':');
 protocol.registerSchemesAsPrivileged([{ scheme: 'figure', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } }]);
 
 if (!app.requestSingleInstanceLock()) app.quit();
@@ -783,14 +795,16 @@ else {
   void app.whenReady().then(() => {
     app.setAppUserModelId('tw.soyofon.desktop-tools');
     if (process.platform === 'darwin') app.dock?.hide();
-    Menu.setApplicationMenu(null);
+    // a Mac takes copying, pasting and closing windows from the menu, even where none is shown
+    Menu.setApplicationMenu(process.platform === 'darwin' ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' }]) : null);
     nativeTheme.themeSource = 'dark';
     const start = load();
     saved = start.saved;
     const fullscreenProblem = saved.hideInFullscreen || process.platform === 'linux' ? prepare() : null;
     desk = new Desk({ desk: (d) => { tellDesk(CH.desk, d); if (figure) followShape(); }, chat: (c) => tellDesk(CH.chat, c), cue, openChat, openPlans: () => openSettings('plans'), runs: (r) => tellDesk(CH.runs, r), news: tellNews, changed: deskChanged, window: () => BrowserWindow.getFocusedWindow() ?? settings ?? chat });
     serveFigures();
-    updates = new Updates({ version, own: join(app.getPath('userData'), 'updates'), folders: () => [...(process.platform === 'darwin' ? [] : [app.getPath('downloads')]), state.resultFolder], changed: () => { if (state) set({ update: updates.view }); }, open: () => openSettings('update') });
+    updates = new Updates({ version, own: join(app.getPath('userData'), 'updates'), // a Mac asks the user before a program may look into these
+      folders: () => (process.platform === 'darwin' ? [] : [app.getPath('downloads'), state.resultFolder]), changed: () => { if (state) set({ update: updates.view }); }, open: () => openSettings('update') });
     state = {
       secretary: saved.secretary, helper: helper(), figureHeight: FIGURE_USUAL, clock: saved.clock, track: saved.track, monitor: saved.monitor, regionProblem: regionProblem(saved.region), trackOffered: process.platform !== 'darwin', plan: planName(), openAtLogin: saved.openAtLogin, hideInFullscreen: saved.hideInFullscreen && !fullscreenProblem, fullscreenProblem,
       resizeMode: saved.resizeMode, region: saved.region, watching: false, recording: null, checks: saved.checks, shortcutsTaken: [],
@@ -807,7 +821,7 @@ else {
     bubble = makeBubble();
     state.figureHeight = figureNow().frame.height;
     wire();
-    tray = new Tray(process.platform === 'win32' ? nativeImage.createFromPath(winIcon) : nativeImage.createFromPath(trayIcon));
+    tray = new Tray(process.platform === 'win32' ? nativeImage.createFromPath(winIcon) : nativeImage.createFromPath(process.platform === 'darwin' ? menuIcon : trayIcon));
     tray.setToolTip('桌面小工具');
     tray.on('click', togglePanel);
     tray.on('balloon-click', () => { if (noticed) desk.do({ type: 'run.open', id: noticed }); });

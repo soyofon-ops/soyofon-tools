@@ -13,3 +13,24 @@ win:
   signExecutable: false
   icon: resources/icon.ico
   artifactName: DesktopTools-${version}-windows.${ext}
+mac:
+  executableName: DesktopTools
+  category: public.app-category.utilities
+  icon: build/icon-mac.png
+  # signed for this program alone, without an Apple account: Apple chips start nothing unsigned, and the first start still has to be allowed by hand
+  identity: '-'
+  hardenedRuntime: false
+  gatekeeperAssess: false
+  notarize: false
+  target: [{ target: dmg, arch: [universal] }]
+  artifactName: DesktopTools-${version}-mac.${ext}
+  extendInfo:
+    # lives in the menu bar, not in the Dock
+    LSUIElement: true
+  files:
+    # only asks Windows about full screens
+    - '!node_modules/koffi/**'
+    - '!node_modules/@koromix/**'
+dmg:
+  title: 桌面小工具 ${version}
+  sign: false

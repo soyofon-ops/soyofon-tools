@@ -1,7 +1,7 @@
 {
   "name": "desktop-tools",
   "productName": "桌面小工具",
-  "version": "0.13.3",
+  "version": "0.14.0",
   "description": "桌面小工具集",
   "author": "soyofon",
   "private": true,
@@ -14,6 +14,7 @@
     "test": "vitest run",
     "check": "tsc --noEmit -p tsconfig.json",
     "dist:win": "npm run build && electron-builder --win zip --x64",
+    "dist:mac": "npm run build && electron-builder --mac --universal --publish never",
     "dist:update": "npm run build && node --experimental-strip-types scripts/pack-update.mjs"
   },
   "devDependencies": {

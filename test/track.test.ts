@@ -107,7 +107,9 @@ describe('shortcuts', () => {
     expect(key('KeyS')).toHaveProperty('problem');
     expect(key('KeyS', 's')).toHaveProperty('problem');
     expect(key('ControlLeft', 'c')).toBeNull();
-    expect([keyName('Control+Alt+S'), keyName('Alt+num3')]).toEqual(['Ctrl+Alt+S', 'Alt+數字鍵 3']);
+    expect([keyName('Control+Alt+S', false), keyName('Alt+num3', false)]).toEqual(['Ctrl+Alt+S', 'Alt+數字鍵 3']);
+    expect(keyName('Command+Alt+S', true)).toBe('Command+Option+S');
+    expect(shortcutOf({ code: 'KeyS', ctrlKey: false, altKey: false, shiftKey: false, metaKey: true }, true)).toEqual({ keys: 'Command+S' });
   });
   it('never opens the track by itself and drops broken shortcuts', () => {
     const t = clean({ track: { visible: true, speed: 9, lead: 2.4, mode: 'x', keys: { toggle: 'F9', align: 'rm -rf' } } }).track;

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import { LOCK_KEYS, TRAY } from '../../shared/keys';
 import { TOOLBAR } from '../../shared/clock-layout';
 import { cleanRatio, figureLayoutOf, USUAL_RATIO } from '../../shared/figure-layout';
 import { Speaker } from '../../shared/speaker';
@@ -119,8 +120,8 @@ function Secretary() {
           <button aria-label="模型設定" title="模型設定" onClick={() => window.api.send({ type: 'settings.open', page: 'figure' })}><Icon name="figure" /></button>
           <button aria-label={w.pinned ? '取消置頂' : '永遠置頂'} title={w.pinned ? '取消置頂' : '永遠置頂'} aria-pressed={w.pinned} onClick={() => set({ pinned: !w.pinned })}><Icon name="pin" /></button>
           <button aria-label="固定位置" title={w.locked ? '放開，可以再拖動和縮放' : '固定位置和大小，還是點得到'} aria-pressed={w.locked} onClick={() => set({ locked: !w.locked })}><Icon name={w.locked ? 'locked' : 'unlocked'} /></button>
-          <button aria-label="滑鼠穿透" title="滑鼠穿透，點得到後面的東西。從系統匣或 Ctrl+Alt+L 關掉" onClick={() => set({ through: true })}><Icon name="through" /></button>
-          <button aria-label="隱藏" title="隱藏，從系統匣再打開" onClick={() => set({ visible: false })}><Icon name="close" /></button>
+          <button aria-label="滑鼠穿透" title={`滑鼠穿透，點得到後面的東西。從${TRAY}或 ${LOCK_KEYS} 關掉`} onClick={() => set({ through: true })}><Icon name="through" /></button>
+          <button aria-label="隱藏" title={`隱藏，從${TRAY}再打開`} onClick={() => set({ visible: false })}><Icon name="close" /></button>
         </div>
         {!w.locked && <div className="corner" title="拉這裡縮放" style={{ left: l.frame.x + l.frame.width - 22, top: l.frame.y + l.frame.height - 22 }} onPointerDown={grab('resize')} onLostPointerCapture={() => window.api.float.drop()} />}
       </>}

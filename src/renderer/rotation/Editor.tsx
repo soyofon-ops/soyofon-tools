@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as RPointer, type ReactNode } from 'react';
+import { MAC } from '../../shared/keys';
 import { calculate, clock, CLOSE, copySteps, LOCK, pushLater, RAID, type Problem, type Row } from '../../shared/rotation/engine';
 import { MAX_GCD, MIN_GCD } from '../../shared/rotation/file';
 import { groupAt, groupsOf, withLead } from '../../shared/rotation/groups';
@@ -227,8 +228,8 @@ export function Editor(p: Props) {
         <PlanMenu {...p} />
         <span className="grow" />
         <span className="sum">{rows.length} 個 GCD，共 {clock(r.total)}</span>
-        <button className="icon" aria-label="復原上一步" data-tip="復原上一步（Ctrl+Z）" disabled={!undo} onClick={() => undo?.()}><Icon name="undo" size={18} /></button>
-        <button className="icon" aria-label="重做下一步" data-tip="重做（Ctrl+Y）" disabled={!redo} onClick={() => redo?.()}><Icon name="redo" size={18} /></button>
+        <button className="icon" aria-label="復原上一步" data-tip={`復原上一步（${MAC ? '⌘Z' : 'Ctrl+Z'}）`} disabled={!undo} onClick={() => undo?.()}><Icon name="undo" size={18} /></button>
+        <button className="icon" aria-label="重做下一步" data-tip={`重做（${MAC ? '⇧⌘Z' : 'Ctrl+Y'}）`} disabled={!redo} onClick={() => redo?.()}><Icon name="redo" size={18} /></button>
         {p.floating.offered && <button className={p.floating.on ? 'line strong' : 'primary'} onClick={() => p.floating.set(!p.floating.on)}>{p.floating.on ? '收起浮動軸' : '浮到遊戲上'}</button>}
       </header>
 

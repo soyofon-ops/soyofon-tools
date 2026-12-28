@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import { TRAY } from '../../shared/keys';
 import { clockWidthOf, layout } from '../../shared/clock-layout';
 import type { AppState, ClockSettings } from '../../shared/types';
 import { Icon } from '../ui/Icon';
@@ -42,9 +43,9 @@ function FloatingClock() {
       {hover.on && <>
         <div className="tools" style={{ right: `calc(100% - ${l.frame.x + l.frame.width}px)`, top: hover.low ? l.frame.y + 6 : 0 }}>
           <button aria-label={c.pinned ? '取消置頂' : '永遠置頂'} title={c.pinned ? '取消置頂' : '永遠置頂'} aria-pressed={c.pinned} onClick={() => set({ pinned: !c.pinned })}><Icon name="pin" /></button>
-          <button aria-label="鎖定位置" title="鎖定，滑鼠會穿透。從系統匣解鎖" onClick={() => set({ locked: true })}><Icon name="unlocked" /></button>
+          <button aria-label="鎖定位置" title={`鎖定，滑鼠會穿透。從${TRAY}解鎖`} onClick={() => set({ locked: true })}><Icon name="unlocked" /></button>
           <button aria-label="時鐘設定" title="時鐘設定" onClick={() => window.api.send({ type: 'settings.open', page: 'clock' })}><Icon name="sliders" /></button>
-          <button aria-label="隱藏時鐘" title="隱藏，從系統匣再打開" onClick={() => set({ visible: false })}><Icon name="close" /></button>
+          <button aria-label="隱藏時鐘" title={`隱藏，從${TRAY}再打開`} onClick={() => set({ visible: false })}><Icon name="close" /></button>
         </div>
         <div className="corner" title="拉這裡縮放" style={{ left: l.frame.x + l.frame.width - 22, top: l.frame.y + l.frame.height - 22 }} onPointerDown={grab('resize')} onLostPointerCapture={drop} />
       </>}

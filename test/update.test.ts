@@ -81,5 +81,8 @@ describe('GitHub', () => {
   it('is reached with the Git that is installed', () => {
     const w = gitPlaces('win32', { Path: 'C:\\Windows;"D:\\Git\\cmd"', ProgramFiles: 'C:\\Program Files', LOCALAPPDATA: 'C:\\Users\\a\\AppData\\Local' });
     expect(w).toEqual(['C:\\Windows\\git.exe', 'D:\\Git\\cmd\\git.exe', 'C:\\Program Files\\Git\\cmd\\git.exe', 'C:\\Users\\a\\AppData\\Local\\Programs\\Git\\cmd\\git.exe']);
+    // the one macOS carries only offers to install Git, while there is none
+    expect(gitPlaces('darwin', { PATH: '/usr/bin:/bin' }, () => false)).toEqual(['/bin/git', '/opt/homebrew/bin/git', '/usr/local/bin/git']);
+    expect(gitPlaces('darwin', { PATH: '/usr/bin' }, () => true)[0]).toBe('/usr/bin/git');
   });
 });

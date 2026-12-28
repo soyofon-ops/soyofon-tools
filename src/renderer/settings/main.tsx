@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { LOCK_KEYS, TRAY } from '../../shared/keys';
 import { FF14, gameMinutes, hhmm, setGameTo, setRate } from '../../shared/game-time';
 import type { AppState, ClockSettings, Command, SettingsPage } from '../../shared/types';
 import { Clock } from '../clock/Clock';
@@ -33,7 +34,7 @@ function General({ app }: { app: AppState }) {
       </Group>
       <Group title="所有浮動視窗">
         <Row label="全螢幕時自動隱藏" note={app.fullscreenProblem ?? '看影片或玩無邊框視窗的遊戲時，時鐘和秘書會收起來'} disabled={!!app.fullscreenProblem} on={app.hideInFullscreen} onChange={(hideInFullscreen) => send({ type: 'app.set', patch: { hideInFullscreen } })} />
-        <div className="row"><div className="grow">一次全部穿透或恢復<small className={app.shortcutsTaken.includes('Ctrl+Alt+L') ? 'bad' : ''}>{app.shortcutsTaken.includes('Ctrl+Alt+L') ? '這組鍵被別的程式用掉了，請改用系統匣' : '滑鼠會穿過時鐘、秘書和浮動軸'}</small></div><span className="keycap">Ctrl+Alt+L</span></div>
+        <div className="row"><div className="grow">一次全部穿透或恢復<small className={app.shortcutsTaken.includes(LOCK_KEYS) ? 'bad' : ''}>{app.shortcutsTaken.includes(LOCK_KEYS) ? `這組鍵被別的程式用掉了，請改用${TRAY}` : '滑鼠會穿過時鐘、秘書和浮動軸'}</small></div><span className="keycap">{LOCK_KEYS}</span></div>
       </Group>
     </>
   );
@@ -108,7 +109,7 @@ function ClockWindowPage({ app }: { app: AppState }) {
   return (
     <section>
       <Row label="永遠置頂" on={c.pinned} onChange={(pinned) => set({ pinned })} />
-      <Row label="鎖定" note="滑鼠會穿透時鐘，從系統匣解鎖" on={c.locked} onChange={(locked) => set({ locked })} />
+      <Row label="鎖定" note={`滑鼠會穿透時鐘，從${TRAY}解鎖`} on={c.locked} onChange={(locked) => set({ locked })} />
       <div className="row"><div className="grow">重設位置與大小<small>找不到時鐘時，把它移回主螢幕中央</small></div><button className="line" onClick={() => send({ type: 'clock.reset' })}>重設</button></div>
     </section>
   );

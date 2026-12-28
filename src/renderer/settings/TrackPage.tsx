@@ -1,3 +1,4 @@
+import { LOCK_KEYS } from '../../shared/keys';
 import type { AppState, TrackSettings } from '../../shared/types';
 import { Row, Segments } from '../ui/controls';
 import { Shortcut, TRACK_KEYS } from './Shortcut';
@@ -23,7 +24,7 @@ export function TrackPage({ app }: { app: AppState }) {
       </section>
       <section>
         <h2>快捷鍵</h2>
-        <p className="hint">浮動軸打開時，遊戲在前景也按得到。鎖定所有浮動視窗是 Ctrl+Alt+L。</p>
+        <p className="hint">浮動軸打開時，遊戲在前景也按得到。鎖定所有浮動視窗是 {LOCK_KEYS}。</p>
         {TRACK_KEYS.map((k) => <Shortcut key={k.id} name={k.name} note={k.note} keys={t.keys[k.id]} app={app} onChange={(keys) => set({ keys: { ...t.keys, [k.id]: keys } })} />)}
       </section>
       <section>

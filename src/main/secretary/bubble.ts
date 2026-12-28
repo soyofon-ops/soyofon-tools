@@ -139,7 +139,11 @@ export class BubbleWindow {
       this.win.setFocusable(on);
       this.win.setSkipTaskbar(true);
     }
-    if (on) this.take(); else if (this.win.isFocused()) this.win.blur();
+    if (on) this.take(); else if (this.win.isFocused()) {
+      this.win.blur();
+      // on a Mac that puts it behind everything else
+      if (process.platform === 'darwin' && this.open) { this.win.showInactive(); this.win.moveTop(); }
+    }
   }
 
   private taking: NodeJS.Timeout | null = null;

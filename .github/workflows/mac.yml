@@ -1,0 +1,42 @@
+# Makes the program for the Mac: push to the branch `mac`. Only the whole program needs this; updates are the same for both systems.
+# A Mac on GitHub counts ten times the minutes, so this does not run with every version.
+name: mac
+on:
+  push:
+    branches: [mac]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: mac
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci --legacy-peer-deps
+      - run: npm run check && npm test
+      - run: npm run dist:mac
+      - name: open it and look
+        id: look
+        continue-on-error: true
+        run: |
+          npm i --no-save --legacy-peer-deps playwright-core
+          bash scripts/mac-check.sh 2>&1 | tee seen.txt
+      - name: keep what was seen
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          mkdir -p seen && mv seen.txt seen/ 2>/dev/null || true
+          ls -la dist >> seen/seen.txt
+          cd seen && git init -q -b mac-check && git add -A && git -c user.name=mac -c user.email=mac@localhost commit -qm "$GITHUB_SHA"
+          git push -qf "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" mac-check
+      - if: steps.look.outcome == 'success'
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          v=$(node -p "require('./package.json').version")
+          gh release view "mac-$v" >/dev/null 2>&1 && gh release delete "mac-$v" --yes --cleanup-tag
+          gh release create "mac-$v" dist/DesktopTools-*-mac.dmg --target "$GITHUB_SHA" --title "Mac 版 $v" --notes-file scripts/mac-notes.md
+      - if: steps.look.outcome != 'success'
+        run: exit 1

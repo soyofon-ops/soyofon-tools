@@ -9,13 +9,15 @@ import { BRANCH, PACK_NAME, REPO, type Online } from '../shared/update';
  */
 interface Said { code: number; out: Buffer; err: string }
 
-export function gitPlaces(platform: NodeJS.Platform, env: NodeJS.ProcessEnv): string[] {
+export function gitPlaces(platform: NodeJS.Platform, env: NodeJS.ProcessEnv, has: (p: string) => boolean = existsSync): string[] {
   const exe = platform === 'win32' ? 'git.exe' : 'git';
   const sep = platform === 'win32' ? ';' : delimiter;
   const slash = platform === 'win32' ? '\\' : '/';
   const path = (env['Path'] ?? env['PATH'] ?? '').split(sep).map((p) => p.replace(/^"|"$/g, '')).filter(Boolean);
   const usual = platform === 'win32' ? [env['ProgramFiles'], env['LOCALAPPDATA'] && `${env['LOCALAPPDATA']}\\Programs`].filter(Boolean).map((p) => `${p}\\Git\\cmd`) : ['/usr/bin', '/opt/homebrew/bin', '/usr/local/bin'];
-  return [...path, ...usual].map((p) => `${p.replace(/[\\/]+$/, '')}${slash}${exe}`);
+  // /usr/bin/git on a Mac only asks to install the real one while that is missing
+  const real = platform !== 'darwin' || ['/Library/Developer/CommandLineTools/usr/bin/git', '/Applications/Xcode.app/Contents/Developer/usr/bin/git'].some(has);
+  return [...path, ...usual].filter((p) => real || p.replace(/\/+$/, '') !== '/usr/bin').map((p) => `${p.replace(/[\\/]+$/, '')}${slash}${exe}`);
 }
 
 function git(exe: string, args: string[], ask: boolean, minutes: number): Promise<Said> {
