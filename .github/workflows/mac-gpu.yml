@@ -1,0 +1,17 @@
+name: mac-gpu
+on: { push: { branches: [mac-gpu] } }
+permissions: { contents: write }
+concurrency: { group: mac-gpu, cancel-in-progress: true }
+jobs:
+  gpu:
+    strategy: { fail-fast: false, matrix: { os: [macos-15-intel, macos-15] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          gh release download mac-0.14.0 --dir dist
+          hdiutil attach -nobrowse -mountpoint /tmp/dmg dist/*.dmg >/dev/null && cp -R "/tmp/dmg/桌面小工具.app" /Applications/
+          npm i --no-save --no-package-lock --prefix /tmp/pw playwright-core >/dev/null
+          PLAYWRIGHT=/tmp/pw/node_modules/playwright-core/index.mjs node probe/gpu.mjs 2>&1
