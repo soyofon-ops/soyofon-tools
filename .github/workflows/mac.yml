@@ -20,8 +20,13 @@ jobs:
       - run: npm run check && npm test
         env: { UNEVEN: '1' }
       - run: npm run dist:mac
-      - uses: actions/upload-artifact@v4
-        with: { name: mac, path: dist/*-mac.dmg, compression-level: 0, retention-days: 3 }
+      # a release nobody sees yet hands it to the other Mac
+      - name: keep it as a draft
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          v=$(node -p "require('./package.json').version")
+          for r in $(gh api "repos/$GITHUB_REPOSITORY/releases" --jq ".[]|select(.tag_name==\"mac-$v\")|.id"); do gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$r"; done
+          gh release create "mac-$v" dist/DesktopTools-*-mac.dmg --draft --target "$GITHUB_SHA" --title "Mac 版 $v" --notes-file scripts/mac-notes.md
       - &look
         name: open it and look
         run: |
@@ -44,8 +49,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 24 }
-      - uses: actions/download-artifact@v4
-        with: { name: mac, path: dist }
+      - env: { GH_TOKEN: '${{ github.token }}' }
+        run: gh release download "mac-$(node -p "require('./package.json').version")" --dir dist
       - *look
       - *keep
   release:
@@ -55,10 +60,5 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with: { name: mac, path: dist }
       - env: { GH_TOKEN: '${{ github.token }}' }
-        run: |
-          v=$(node -p "require('./package.json').version")
-          gh release view "mac-$v" >/dev/null 2>&1 && gh release delete "mac-$v" --yes --cleanup-tag
-          gh release create "mac-$v" dist/DesktopTools-*-mac.dmg --target "$GITHUB_SHA" --title "Mac 版 $v" --notes-file scripts/mac-notes.md
+        run: gh release edit "mac-$(node -p "require('./package.json').version")" --draft=false --latest
