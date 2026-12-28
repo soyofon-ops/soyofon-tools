@@ -7,10 +7,10 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
-concurrency: mac
+concurrency: { group: mac, cancel-in-progress: true }
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -19,24 +19,45 @@ jobs:
       - run: npm ci --legacy-peer-deps
       - run: npm run check && npm test
       - run: npm run dist:mac
-      - name: open it and look
-        id: look
-        continue-on-error: true
+      - uses: actions/upload-artifact@v4
+        with: { name: mac, path: dist/*-mac.dmg, compression-level: 0, retention-days: 3 }
+      - &look
+        name: open it and look
         run: |
-          npm i --no-save --legacy-peer-deps playwright-core
-          bash scripts/mac-check.sh 2>&1 | tee seen.txt
-      - name: keep what was seen
-        env: { GH_TOKEN: '${{ github.token }}' }
+          [ -d node_modules/playwright-core ] || npm i --no-save --no-package-lock --legacy-peer-deps --ignore-scripts --prefix /tmp/pw playwright-core
+          export PLAYWRIGHT=/tmp/pw/node_modules/playwright-core/index.mjs
+          mkdir -p seen; set -o pipefail; bash scripts/mac-check.sh 2>&1 | tee seen/seen.txt
+      - &keep
+        name: keep what was seen
+        if: always()
+        env: { GH_TOKEN: '${{ github.token }}', AS: 'mac-check-${{ runner.arch }}' }
         run: |
-          mkdir -p seen && mv seen.txt seen/ 2>/dev/null || true
-          ls -la dist >> seen/seen.txt
-          cd seen && git init -q -b mac-check && git add -A && git -c user.name=mac -c user.email=mac@localhost commit -qm "$GITHUB_SHA"
-          git push -qf "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" mac-check
-      - if: steps.look.outcome == 'success'
-        env: { GH_TOKEN: '${{ github.token }}' }
+          mkdir -p seen; ls -la dist >> seen/seen.txt; cd seen
+          git init -q -b "$AS" && git add -A && git -c user.name=mac -c user.email=mac@localhost commit -qm "$GITHUB_SHA"
+          git push -qf "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" "$AS"
+  apple:
+    needs: build
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - uses: actions/download-artifact@v4
+        with: { name: mac, path: dist }
+      - *look
+      - *keep
+  release:
+    needs: [build, apple]
+    # without a free Mac with an Apple chip that part stays unseen, which is no failure
+    if: always() && needs.build.result == 'success' && needs.apple.result != 'failure'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: mac, path: dist }
+      - env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           v=$(node -p "require('./package.json').version")
           gh release view "mac-$v" >/dev/null 2>&1 && gh release delete "mac-$v" --yes --cleanup-tag
           gh release create "mac-$v" dist/DesktopTools-*-mac.dmg --target "$GITHUB_SHA" --title "Mac 版 $v" --notes-file scripts/mac-notes.md
-      - if: steps.look.outcome != 'success'
-        run: exit 1

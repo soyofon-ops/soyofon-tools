@@ -1,9 +1,9 @@
 // Looks at the installed program from inside: every window, the keyboard and the clipboard.
 import { execFileSync } from 'node:child_process';
-import { _electron } from 'playwright-core';
+const { _electron } = await import(process.env.PLAYWRIGHT ?? 'playwright-core');
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const app = await _electron.launch({ executablePath: '/Applications/桌面小工具.app/Contents/MacOS/DesktopTools', timeout: 60_000 });
+const app = await _electron.launch({ executablePath: '/Applications/桌面小工具.app/Contents/MacOS/桌面小工具', timeout: 60_000 });
 app.process().stderr?.on('data', (d) => { if (!/DevTools|ws:\/\//.test(d)) process.stdout.write(`ERR ${d}`); });
 const page = (n) => app.windows().find((w) => w.url().includes(`/${n}/index.html`));
 const need = async (n) => { for (let i = 0; i < 60; i++) { if (page(n)) return page(n); await sleep(250); } throw new Error(`no window: ${n}`); };
