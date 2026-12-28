@@ -3,13 +3,16 @@ import { createRoot } from 'react-dom/client';
 import type { Chat, Desk, Message, Work } from '../../shared/secretary';
 import { ready, wordsOf } from '../../shared/secretary';
 import { fullTime, type Card, type RunLine } from '../../shared/schedule';
+import type { Picture } from '../../shared/pictures';
 import type { AppState, SettingsPage } from '../../shared/types';
 import '../fonts';
 import { Icon } from '../ui/Icon';
 import '../ui/ui.css';
 import { canDo, Choose, Chosen } from '../ui/Mention';
+import { DropHere, PickPictures, Shots } from '../ui/Pictures';
 import { useAsk } from '../ui/useAsk';
 import { useMention } from '../ui/useMention';
+import { letGo, sentOf, usePictures } from '../ui/usePictures';
 import './chat.css';
 import { History } from './History';
 import { Text } from './Text';
@@ -69,8 +72,32 @@ function Choices({ a, plan }: { a: Asking; plan: Card | undefined }) {
   );
 }
 
-function Said({ m, name, live }: { m: Message; name: string; live: Asking | null }) {
-  if (m.who === 'me') return <article className="me" aria-label="你說">{m.about && <small>關於 {m.about}</small>}{m.to && <small className="to"><Icon name="bots" size={15} />交給 {m.to.join('、')}</small>}<p>{wordsOf(m)}</p></article>;
+/** A single picture in its own shape, several as a row of squares. */
+function Seen({ all, zoom }: { all: Picture[]; zoom: (p: Picture) => void }) {
+  const one = all.length === 1;
+  return (
+    <div className="seen">
+      {all.map((p, i) => {
+        const k = Math.min(1, 280 / p.width, 220 / p.height);
+        return <button key={p.file} title="放大" aria-label={`放大第 ${i + 1} 張圖`} onClick={() => zoom(p)} style={one ? { width: Math.max(48, Math.round(p.width * k)), height: Math.max(48, Math.round(p.height * k)) } : undefined}><img src={`figure://said/${p.file}`} alt="" draggable={false} /></button>;
+      })}
+    </div>
+  );
+}
+
+/** One picture over everything else. */
+function Zoom({ p, close }: { p: Picture; close: () => void }) {
+  useEffect(() => {
+    const back = document.activeElement as HTMLElement | null;
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); close(); } };
+    window.addEventListener('keydown', key);
+    return () => { window.removeEventListener('keydown', key); back?.focus(); };
+  }, []);
+  return <div className="zoom" role="dialog" aria-modal="true" aria-label="放大的圖" onClick={close}><img src={`figure://said/${p.file}`} alt="" width={p.width} height={p.height} draggable={false} onClick={(e) => e.stopPropagation()} /><button autoFocus aria-label="關閉" title="關閉" onClick={close} onKeyDown={(e) => { if (e.key === 'Tab') e.preventDefault(); }}><Icon name="close" /></button></div>;
+}
+
+function Said({ m, name, live, zoom }: { zoom: (p: Picture) => void;  m: Message; name: string; live: Asking | null }) {
+  if (m.who === 'me') return <article className="me" aria-label="你說">{m.about && <small>關於 {m.about}</small>}{m.to && <small className="to"><Icon name="bots" size={15} />交給 {m.to.join('、')}</small>}{m.pictures && <Seen all={m.pictures} zoom={zoom} />}{wordsOf(m) && <p>{wordsOf(m)}</p>}</article>;
   const busy = m.state === 'writing';
   const last = m.parts.at(-1);
   // while helpers are out or a question waits, that says enough
@@ -146,6 +173,8 @@ function Talk() {
   const field = useRef<HTMLTextAreaElement>(null);
   const to = useMention(ready(desk?.settings.bots ?? []), draft, setDraft, field);
   const low = useRef(true);
+  const [zoomed, setZoomed] = useState<Picture | null>(null);
+  const pics = usePictures(!!chat && !history && !a.q && !zoomed, () => field.current?.focus());
   useEffect(() => {
     void window.api.desk.load().then(setDesk);
     void window.api.desk.loadChat().then(setChat);
@@ -154,7 +183,7 @@ function Talk() {
     const off = [window.api.desk.onRuns(setRuns), window.api.desk.on(setDesk), window.api.desk.onChat(setChat), window.api.onState(setApp)];
     return () => off.forEach((f) => f());
   }, []);
-  useLayoutEffect(() => { const l = list.current; if (l && low.current) l.scrollTop = l.scrollHeight; }, [chat, a.at, history]);
+  useLayoutEffect(() => { const l = list.current; if (l && low.current) l.scrollTop = l.scrollHeight; }, [chat, a.at, history, pics.any, pics.note]);
   useEffect(() => { if (desk && desk.reading !== null) setHistory(true); }, [desk?.reading]);
   useLayoutEffect(() => { const f = field.current; if (f) { f.style.height = 'auto'; f.style.height = `${Math.min(158, f.scrollHeight)}px`; } }, [draft, history]);
   useEffect(() => { if (!sure) return; const t = setTimeout(() => setSure(false), 4000); return () => clearTimeout(t); }, [sure]);
@@ -162,7 +191,8 @@ function Talk() {
   const name = desk.settings.persona.name.trim() || '秘書';
   const link = desk.link;
   const asked = !!a.q;
-  const say = () => { if (!draft.trim() || (chat.busy && !asked)) return; low.current = true; if (asked) a.answer(draft); else { act({ type: 'say', text: draft, ...(about ? { about: about.id } : {}), ...(to.chosen.length ? { to: to.chosen.map((b) => b.id) } : {}) }); setAbout(null); to.clear(); } setDraft(''); };
+  const empty = !draft.trim() && (asked || !pics.list.length);
+  const say = () => { if (empty || (!asked && (chat.busy || pics.pending))) return; low.current = true; if (asked) a.answer(draft); else { const along = pics.take(); letGo(along); act({ type: 'say', text: draft, ...(along.length ? { pictures: sentOf(along) } : {}), ...(about ? { about: about.id } : {}), ...(to.chosen.length ? { to: to.chosen.map((b) => b.id) } : {}) }); setAbout(null); to.clear(); } setDraft(''); };
   const status = asked ? '等你回答' : chat.busy ? '正在處理' : link.state === 'ready' ? '可以開始說話' : link.state === 'checking' ? '正在確認連線' : link.state === 'missing' ? '還沒裝 Claude Code' : link.state === 'signedout' ? '還沒登入 Claude' : link.state === 'problem' ? '連線有問題' : '';
   const ideas = ready(desk.settings.bots).length ? ['幫我比較三款降噪耳機，分頭查價格和評價', '把這週要做的事排成一張表', '先寫一封請假信，再請人挑錯'] : ['把這週要做的事排成一張表', '幫我寫一封請假信', '解釋一下什麼是複利'];
   return (
@@ -183,17 +213,19 @@ function Talk() {
               {(link.state === 'missing' || link.state === 'signedout' || link.state === 'problem') && <p className="problem">{link.state === 'missing' ? '要先在這台電腦安裝 Claude Code，才能說話。' : link.state === 'signedout' ? '要先登入 Claude Code，才能說話。' : link.state === 'problem' ? link.note : ''}<button className="line" onClick={() => settings('link')}>開啟設定</button></p>}
             </div>
           )}
-          {chat.messages.map((m, i) => <Said key={m.id} m={m} name={name} live={asked && i === chat.messages.length - 1 ? a : null} />)}
+          {chat.messages.map((m, i) => <Said key={m.id} zoom={setZoomed} m={m} name={name} live={asked && i === chat.messages.length - 1 ? a : null} />)}
         </div>
         {about && !asked && <p className="about"><Icon name="clock" size={16} /><span>接著問 {about.name} {fullTime(about.at)} 的報告</span><button aria-label="不問這份了" title="不問這份了" onClick={() => setAbout(null)}><Icon name="close" size={16} /></button></p>}
         <form onSubmit={(e) => { e.preventDefault(); say(); }}>
           {!asked && <Choose m={to} wide />}
-          <div className="entry" onMouseDown={(e) => { if (e.target === e.currentTarget) { e.preventDefault(); field.current?.focus(); } }}>{!asked && <Chosen m={to} />}<textarea ref={field} autoFocus rows={1} aria-label={`對${name}說`} placeholder={asked ? '或自己說…' : to.chosen.length ? `要${to.chosen.length > 1 ? '它們' : '它'}做什麼？` : ready(desk.settings.bots).length ? `對${name}說，輸入 @ 選子機器人` : `對${name}說…`} value={draft} {...(asked ? { onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => setDraft(e.target.value) } : to.field)}
+          <div className="entry" onMouseDown={(e) => { if (e.target === e.currentTarget) { e.preventDefault(); field.current?.focus(); } }}>{!asked && <Shots p={pics} />}{!asked && <Chosen m={to} />}<div className="write"><textarea ref={field} autoFocus rows={1} aria-label={`對${name}說`} placeholder={asked ? '或自己說…' : to.chosen.length ? `要${to.chosen.length > 1 ? '它們' : '它'}做什麼？` : ready(desk.settings.bots).length ? `對${name}說，輸入 @ 選子機器人` : `對${name}說…`} value={draft} {...(asked ? { onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => setDraft(e.target.value) } : to.field)}
             // while a character is still being composed, Enter belongs to the input method
-            onKeyDown={(e) => { if (e.nativeEvent.isComposing || e.keyCode === 229 || (!asked && to.key(e))) return; if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); say(); } }} /></div>
-          {asked && draft.trim() ? <button className="go"><Icon name="send" />回答</button> : chat.busy ? <button type="button" className="go halt" onClick={() => act({ type: 'stop' })}><Icon name="stop" />停止</button> : <button className="go" disabled={!draft.trim()}><Icon name="send" />送出</button>}
+            onKeyDown={(e) => { if (e.nativeEvent.isComposing || e.keyCode === 229 || (!asked && to.key(e))) return; if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); say(); } }} />{!asked && <PickPictures p={pics} size={21} className="pic" />}</div></div>
+          {asked && draft.trim() ? <button className="go"><Icon name="send" />回答</button> : chat.busy ? <button type="button" className="go halt" onClick={() => act({ type: 'stop' })}><Icon name="stop" />停止</button> : <button className="go" disabled={empty || pics.pending > 0}><Icon name="send" />送出</button>}
         </form>
+        {pics.over && <DropHere />}
       </main>}
+      {zoomed && <Zoom p={zoomed} close={() => setZoomed(null)} />}
     </div>
   );
 }

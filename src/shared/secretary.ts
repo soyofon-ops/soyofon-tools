@@ -1,5 +1,6 @@
 import { cleanPlans, fullTime, outcome, sayFully, type Card, type Plan, type Run, type When } from './schedule';
 import type { WorkLine } from './speaker';
+import { cleanPictures, type Picture, type Sent } from './pictures';
 import { MOODS, type Figure, type FigureSettings, type Mood } from './figure';
 
 export type Model = 'auto' | 'haiku' | 'sonnet' | 'opus';
@@ -37,7 +38,7 @@ export interface Ask { id: string; questions: Question[]; /** A plan she wants t
 export interface Answered { question: string; answer: string | null; plan?: Card }
 /** An answer in the order it came: words, work that was handed out, and questions. */
 export type Part = { type: 'text'; text: string } | { type: 'works'; works: Work[] } | { type: 'ask'; asks: Answered[] };
-export interface Message { id: string; who: 'me' | 'her'; parts: Part[]; at: number; state: 'writing' | 'done' | 'stopped' | 'failed'; problem: string | null; /** The report it is about, in a few words. */ about?: string; /** The names of the helpers the user chose for it. */ to?: string[] }
+export interface Message { id: string; who: 'me' | 'her'; parts: Part[]; at: number; state: 'writing' | 'done' | 'stopped' | 'failed'; problem: string | null; /** The report it is about, in a few words. */ about?: string; /** The names of the helpers the user chose for it. */ to?: string[]; pictures?: Picture[] }
 
 export type Link =
   | { state: 'unknown' | 'checking' | 'missing' | 'signedout' }
@@ -86,7 +87,7 @@ export type DeskCommand =
   | { type: 'run.again'; id: string } | { type: 'run.stop'; id: string }
   /** Opens the report, or only takes note that it was heard. */
   | { type: 'run.open'; id: string } | { type: 'run.seen'; id: string } | { type: 'run.opened' }
-  | { type: 'say'; text: string; /** The report it is about. */ about?: string; /** Only these helpers get the work. */ to?: string[] } | { type: 'stop' } | { type: 'stop.work'; id: string } | { type: 'fresh' }
+  | { type: 'say'; text: string; /** The report it is about. */ about?: string; /** Only these helpers get the work. */ to?: string[]; pictures?: Sent[] } | { type: 'stop' } | { type: 'stop.work'; id: string } | { type: 'fresh' }
   | { type: 'chat.open' }
   | { type: 'web'; url: string };
 
@@ -189,7 +190,7 @@ export function cleanMessages(v: unknown): Message[] {
     }
     return {
       id: m['id'] as string, who: m['who'] === 'me' ? 'me' : 'her', parts: parts.filter((p) => p.type !== 'text' || p.text.trim()), at: typeof m['at'] === 'number' ? m['at'] : 0,
-      state: m['state'] === 'writing' ? 'stopped' : one(m['state'], ['done', 'stopped', 'failed'] as const, 'done'), problem: typeof m['problem'] === 'string' ? m['problem'] : null, ...(typeof m['about'] === 'string' ? { about: m['about'] } : {}), ...(cleanNames(m['to']).length ? { to: cleanNames(m['to']) } : {}),
+      state: m['state'] === 'writing' ? 'stopped' : one(m['state'], ['done', 'stopped', 'failed'] as const, 'done'), problem: typeof m['problem'] === 'string' ? m['problem'] : null, ...(typeof m['about'] === 'string' ? { about: m['about'] } : {}), ...(cleanNames(m['to']).length ? { to: cleanNames(m['to']) } : {}), ...(cleanPictures(m['pictures']).length ? { pictures: cleanPictures(m['pictures']) } : {}),
     };
   });
 }
@@ -250,7 +251,7 @@ export function secretaryPrompt(s: Settings, now = new Date(), runs: Run[] = [])
     '- 不管什麼語氣，內容都要正確。不知道就說不知道。',
     '',
     '# 你能做什麼',
-    `- 回答、寫作、整理、出主意${s.web ? '，也可以自己上網查' : ''}。`,
+    `- 回答、寫作、整理、出主意${s.web ? '，也可以自己上網查' : ''}。使用者可以附圖給你看；你不能畫圖或傳圖回去。`,
     `- 你自己不能開程式、改檔案、寄信${bots.length ? '，也不能自己記著時間；定時的事用 schedule 工具交給子機器人' : '、設鬧鐘或提醒'}${bots.some((b) => b.folder && b.write) ? '；改檔案只能交給有工作目錄、而且可以改的子機器人' : ''}。做不到就直接說，不要假裝做了。`,
     ...(bots.length ? [
       '',
@@ -313,7 +314,7 @@ export function waiting(only: Bot[], had: ReadonlySet<string>): string {
 
 /** When Claude no longer has the talk, the recent part of it goes along with the new question. */
 export function withHistory(messages: Message[], text: string): string {
-  const past = messages.map((m) => ({ ...m, text: wordsOf(m) })).filter((m) => m.text && m.state !== 'writing').slice(-12).map((m) => `${m.who === 'me' ? `使用者${m.to ? `（指定交給 ${m.to.join('、')}）` : ''}` : '你'}：${m.text.slice(0, 1500)}`);
+  const past = messages.map((m) => ({ ...m, text: `${m.pictures ? `（附了 ${m.pictures.length} 張圖，現在看不到了）` : ''}${wordsOf(m)}` })).filter((m) => m.text && m.state !== 'writing').slice(-12).map((m) => `${m.who === 'me' ? `使用者${m.to ? `（指定交給 ${m.to.join('、')}）` : ''}` : '你'}：${m.text.slice(0, 1500)}`);
   return past.length ? `（以下是你們先前的對話，供你接續。）\n${past.join('\n\n')}\n\n（先前的對話到這裡。）\n\n使用者現在說：${text}` : text;
 }
 
