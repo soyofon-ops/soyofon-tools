@@ -60,7 +60,9 @@ export class BubbleWindow {
   update(): void {
     const frame = this.needs.frame();
     if (!frame) this.input = false;
-    const wanted = !!frame && (this.input || (this.bubble.kind === 'none' && !!this.needs.news()) || (this.bubble.kind === 'ask' ? !!this.needs.ask() : this.bubble.kind !== 'none' && this.needs.words()));
+    // between what was just sent and her first thought there is nothing to show for a moment: going away for that would flicker
+    const between = this.bubble.kind === 'none' && this.needs.words() && this.needs.looks().busy;
+    const wanted = !!frame && (this.input || between || (this.bubble.kind === 'none' && !!this.needs.news()) || (this.bubble.kind === 'ask' ? !!this.needs.ask() : this.bubble.kind !== 'none' && this.needs.words()));
     if (!wanted) { this.hide(); return; }
     this.follow();
     const at = this.place!;

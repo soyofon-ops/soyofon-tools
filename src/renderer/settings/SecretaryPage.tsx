@@ -73,7 +73,7 @@ export function RolePage({ app }: { app: AppState }) {
       </section>
       <section>
         <h2>直接說話</h2>
-        <Row label="點角色就能說話" note="氣泡下面會出現輸入框，打完按 Enter。點兩下是打開對話視窗" on={w.tap} onChange={(tap) => set({ tap })} />
+        <Row label="點角色就能說話" note="氣泡下面會出現輸入框，按 Enter 送出後會收起來。點兩下是打開對話視窗" on={w.tap} onChange={(tap) => set({ tap })} />
         <Shortcut name="快捷鍵" note="在哪個視窗都能按，再按一次就收起來" keys={w.key} app={app} onChange={(key) => set({ key })} />
       </section>
       <section>

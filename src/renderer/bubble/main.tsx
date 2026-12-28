@@ -99,7 +99,8 @@ function Talk() {
     const t = setTimeout(() => { if (!document.hasFocus()) link.close(); }, 350);
     return () => clearTimeout(t);
   }, [idle]);
-  const say = () => { const t = draft.trim(); if ((!t && !pics.list.length) || pics.pending || v?.busy) return; const along = pics.take(); setMine(t); setMineSeen(along); setGiven(to.chosen.map((x) => x.name).join('、')); setDraft(''); window.api.desk.do({ type: 'say', text: t, ...(along.length ? { pictures: sentOf(along) } : {}), ...(to.chosen.length ? { to: to.chosen.map((x) => x.id) } : {}) }); to.clear(); };
+  // once it is sent the field goes away. What she answers still stands in the bubble
+  const say = () => { const t = draft.trim(); if ((!t && !pics.list.length) || pics.pending || v?.busy) return; const along = pics.take(); setMine(t); setMineSeen(along); setGiven(to.chosen.map((x) => x.name).join('、')); setDraft(''); window.api.desk.do({ type: 'say', text: t, ...(along.length ? { pictures: sentOf(along) } : {}), ...(to.chosen.length ? { to: to.chosen.map((x) => x.id) } : {}) }); to.clear(); link.close(); };
   // measured after every change, and the see-through rest is told to let the mouse pass
   useLayoutEffect(() => {
     const [h, f] = [head.current, foot.current];
@@ -144,7 +145,7 @@ function Talk() {
         </div>
       )}
       <div ref={foot} className="foot" style={{ top: body ? top + size.h + 12 : v.tip }}>
-        {asking && (own ? <Own back={() => setOwn(false)} send={(t) => { if (last) pickMine(t.trim()); a.answer(t); }} /> : (
+        {asking && (own ? <Own back={() => setOwn(false)} send={(t) => { if (last) pickMine(t.trim()); a.answer(t); link.close(); }} /> : (
           <div className="choices" role="group" aria-label={a.q!.question}>
             {a.q!.options.map((o, i) => (
               <button key={i} className="choice" data-area aria-pressed={a.q!.multi ? a.picked.includes(i) : undefined} onClick={() => choose(i)}>

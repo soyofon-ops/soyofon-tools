@@ -1,5 +1,6 @@
 /** What this version brings, in a few words each. It travels with the update and is shown before and after it. */
 export const NOTES: string[] = [
+  '在桌面氣泡說完話，送出後輸入框會自動收起，秘書的回答照常顯示。要再說或要她停下來，點她或按快捷鍵',
   '子機器人可以執行指令了，例如 git。有工作目錄的，在「設定 → 秘書 → 子機器人」選權限模式：每次先問、直接改檔、只做計畫、自動判斷',
   '要你同意時，秘書會列出完整的指令或修改內容，可以只答應一次，或讓這件工作都可以做',
   '原本打開「可以修改檔案」的變成「直接改檔」，沒打開的是「只做計畫」；每種模式都能看 Git 紀錄、差異和分支',
