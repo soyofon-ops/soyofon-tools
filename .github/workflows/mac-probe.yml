@@ -1,0 +1,24 @@
+name: mac-probe
+on: { push: { branches: [mac-probe] } }
+permissions: { contents: write }
+concurrency: { group: mac-probe, cancel-in-progress: true }
+jobs:
+  probe:
+    strategy: { fail-fast: false, matrix: { os: [macos-15] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          mkdir -p seen
+          gh release download mac-0.14.0 --dir dist
+          hdiutil attach -nobrowse -mountpoint /tmp/dmg dist/*.dmg >/dev/null && cp -R "/tmp/dmg/桌面小工具.app" /Applications/
+          cp probe/*.zip probe/live2dcubismcore.min.js ~/Downloads/
+          npm i --no-save --no-package-lock --prefix /tmp/pw playwright-core >/dev/null
+          PLAYWRIGHT=/tmp/pw/node_modules/playwright-core/index.mjs node probe/probe.mjs 2>&1 | tee seen/seen.txt
+      - if: always()
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          cd seen && git init -q -b mac-probe-seen && git add -A && git -c user.name=mac -c user.email=mac@localhost commit -qm "$GITHUB_SHA"
+          git push -qf "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" mac-probe-seen
