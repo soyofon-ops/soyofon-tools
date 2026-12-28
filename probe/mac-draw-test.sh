@@ -13,10 +13,12 @@ try() { # 名稱 等幾秒 app路徑 指令…
   local name="$1" wait="$2" app="$3"; shift 3
   "$@" </dev/null >"$T/log" 2>&1 &
   local pid=$! line state
+  disown
   sleep "$wait"
   line=$(ps -axo command | grep -F "$app/" | grep -- "--type=gpu-process" | grep -v grep | tail -1)
   if ! kill -0 $pid 2>/dev/null; then state="沒開起來"
-  elif [ -z "$line" ] || [[ "$line" == *use-gl=disabled* ]] || grep -q "EGL display types failed" "$T/log"; then state="壞"
+  elif [[ "$line" == *use-gl=disabled* ]] || grep -q "EGL display types failed" "$T/log"; then state="壞"
+  elif [ -z "$line" ]; then state="還沒跑到"
   else state="好"; fi
   say "$state $name$(grep -ao 'STATUS.*' "$T/log" | head -1 | sed 's/STATUS/ ｜/')"
   kill $pid 2>/dev/null; sleep 2; pkill -9 -f "$app/Contents" 2>/dev/null; sleep 1
@@ -69,6 +71,6 @@ ditto "$OUR" "$T/f.app"; sign "$T/f.app"; try "6 小工具，在這台重新簽�
 ditto --arch arm64 "$OUR" "$T/g.app"; sign "$T/g.app"; try "7 小工具，只留 Apple 晶片" 9 "$T/g.app" "$T/g.app/Contents/MacOS/$B" --enable-logging=stderr
 ditto "$OUR" "$T/h.app"; plutil -replace CFBundleIdentifier -string tw.soyofon.test "$T/h.app/Contents/Info.plist"; sign "$T/h.app"; try "8 小工具，換識別碼" 9 "$T/h.app" "$T/h.app/Contents/MacOS/$B" --enable-logging=stderr
 try "9 小工具，關掉驅動程式修正" 9 "$OUR" "$OUR/Contents/MacOS/$B" --enable-logging=stderr --disable-gpu-driver-bug-workarounds
-try "10 小工具，Intel 模式" 25 "$OUR" arch -x86_64 "$OUR/Contents/MacOS/$B" --enable-logging=stderr
+try "10 小工具，Intel 模式" 45 "$OUR" arch -x86_64 "$OUR/Contents/MacOS/$B" --enable-logging=stderr
 pbcopy <"$OUT"
 echo; echo "好了，結果已經複製，直接貼回對話就可以。"

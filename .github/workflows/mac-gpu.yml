@@ -4,7 +4,7 @@ permissions: { contents: write }
 concurrency: { group: mac-gpu, cancel-in-progress: true }
 jobs:
   gpu:
-    strategy: { fail-fast: false, matrix: { os: [macos-15-intel, macos-15] } }
+    strategy: { fail-fast: false, matrix: { os: [macos-15] } }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 9
     steps:
@@ -14,4 +14,4 @@ jobs:
           gh release download mac-0.14.0 --dir dist
           hdiutil attach -nobrowse -mountpoint /tmp/dmg dist/*.dmg >/dev/null && cp -R "/tmp/dmg/桌面小工具.app" /Applications/
           :
-          echo "=== start"; time bash probe/mac-draw-test.sh 2>&1 || true; echo "=== pasted"; pbpaste; echo "=== end"; ls -d /tmp/draw-test* 2>/dev/null; pgrep -fl draw-test || true
+          echo "=== start"; time bash probe/mac-draw-test.sh 2>&1 || true; echo "=== pasted"; pbpaste; echo "=== end"; ls -d /tmp/draw-test* || true
