@@ -81,7 +81,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid #e2ff8c; outline-
 .tips button:hover { background: rgba(61, 240, 203, 0.18); }
 .foot { display: flex; flex-direction: column; gap: 10px; }
 .mine { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
-.mine { width: fit-content; max-width: 100%; box-sizing: border-box; margin-left: auto; padding: 9px 18px; background: #3df0cb; color: #03141d; font-weight: 600; overflow-wrap: anywhere; }
+.mine { width: fit-content; max-width: 100%; box-sizing: border-box; margin-left: auto; padding: 9px 18px; background: rgba(26, 96, 105, 0.95); color: #f1fffb; font-weight: 500; overflow-wrap: anywhere; }
 
 .glass .choice, .glass .own, .glass .talk, .glass .mine { border-radius: 18px 18px 5px 18px; }
 .glass.right .choice, .glass.right .own, .glass.right .talk, .glass.right .mine { border-radius: 18px 18px 18px 5px; }
@@ -112,7 +112,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid #e2ff8c; outline-
 .game .own, .game .talk { clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px)); border-color: transparent; box-shadow: inset 0 3px #e2ff8c; }
 .game .own input, .game .talk textarea, .game .talk .go, .game .tips button { border-radius: 0; }
 .game .talk { padding: 13px 14px 8px; }
-.game .mine { background: #e2ff8c; padding: 9px 30px; }
+.game .mine { background: linear-gradient(#e2ff8c, #e2ff8c) 0 100% / 100% 2px no-repeat rgba(26, 96, 105, 0.95); padding: 9px 30px; }
 .game .bars i, .game .works li i { border-radius: 0; }
 @keyframes wink { 0%, 60%, 100% { opacity: 0.35; } 30% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .dots i, .works li i { animation: none !important; } }

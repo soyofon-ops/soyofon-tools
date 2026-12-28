@@ -23,8 +23,8 @@ main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .talk { flex: 1; min-height: 0; overflow-y: auto; padding: 22px 26px 26px; display: flex; flex-direction: column; gap: 22px; user-select: text; }
 .talk > * { flex: none; box-sizing: border-box; width: 100%; max-width: 700px; margin: 0 auto; }
 .me { display: flex; justify-content: flex-end; }
-.me p, .reply { margin: 0; max-width: 82%; box-sizing: border-box; padding: 10px 17px; background: #3df0cb; color: #03141d; font-weight: 500; white-space: pre-wrap; overflow-wrap: anywhere; }
-.me p::selection, .reply::selection { background: #03141d; color: #3df0cb; }
+.me p, .reply { margin: 0; max-width: 82%; box-sizing: border-box; padding: 10px 17px; background: #1a6069; color: #f1fffb; white-space: pre-wrap; overflow-wrap: anywhere; }
+.me p::selection, .reply::selection { background: #e2ff8c; color: #03141d; }
 .her { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
 .her .works { width: 100%; }
 .says { box-sizing: border-box; max-width: 92%; padding: 10px 17px; background: #0b3a47; }
@@ -42,7 +42,7 @@ main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .sendall { min-height: 44px; border: 0; border-radius: 22px; background: #3df0cb; color: #03141d; font-weight: 600; }
 .choices .aside { display: flex; justify-content: flex-end; gap: 14px; margin: 0; }
 .step { display: block; font-size: 13px; color: #a8ffe6; }
-.game .me p, .game .reply { padding: 10px 26px; background: #e2ff8c; clip-path: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%); }
+.game .me p, .game .reply { padding: 10px 26px; background: linear-gradient(#e2ff8c, #e2ff8c) 0 100% / 100% 2px no-repeat #1a6069; clip-path: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%); }
 .game .says { clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px)); }
 .game .who { color: #e2ff8c; }
 .game .choice, .game .sendall { border: 0; border-radius: 0; clip-path: polygon(14px 0, 100% 0, calc(100% - 14px) 100%, 0 100%); }
