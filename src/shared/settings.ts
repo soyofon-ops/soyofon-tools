@@ -3,9 +3,10 @@ import { MAX_WIDTH, MIN_WIDTH } from './clock-layout';
 import { FIGURE_HIGH, FIGURE_USUAL } from './figure-layout';
 import { cleanKey, cleanKeys } from './keys';
 import { TRACK_MAX, TRACK_MIN } from './track';
-import type { CheckId, ClockSettings, FigureWindow, MonitorSettings, Region, ResizeMode, TrackSettings, Verdict } from './types';
+import type { CheckId, ClockSettings, FigureWindow, MonitorSettings, Region, ResizeMode, ToolId, Tools, TrackSettings, Verdict } from './types';
 
 export interface Saved {
+  tools: Tools;
   clock: ClockSettings;
   /** Top-left corner of the clock's window and the width of the clock itself. */
   place: { x: number; y: number; width: number } | null;
@@ -24,6 +25,7 @@ export interface Saved {
 }
 
 export const DEFAULTS: Saved = {
+  tools: { clock: true, secretary: true, ff14: true },
   clock: { visible: true, pinned: true, locked: false, theme: 'light', seconds: true, date: true, gameTime: true, darkText: false, opacity: 100, game: FF14 },
   place: null,
   track: {
@@ -52,6 +54,19 @@ function cleanRegion(r: Raw): Region {
   const m = obj(r['middle']);
   const { middle: _, ...rest } = r as unknown as Region;
   return typeof m['x'] === 'number' && typeof m['y'] === 'number' ? { ...rest, middle: { x: num(m['x'], 24, 0, 48), y: num(m['y'], 24, 0, 48) } } : rest;
+}
+
+/** Files from before 0.14.7 say nothing about it: everything was there. */
+export function cleanTools(v: unknown, d: Tools = DEFAULTS.tools): Tools {
+  const t = obj(v);
+  return { clock: flag(t['clock'], d.clock), secretary: flag(t['secretary'], d.secretary), ff14: flag(t['ff14'], d.ff14) };
+}
+
+/** The tool a command belongs to, or null for those of the program itself. */
+export function toolOf(command: string): ToolId | null {
+  const [kind] = command.split('.');
+  if (kind === 'clock' || kind === 'secretary') return kind;
+  return ['track', 'rotation', 'monitor', 'region', 'watch', 'record'].includes(kind!) ? 'ff14' : null;
 }
 
 export function cleanClock(v: unknown, d: ClockSettings = DEFAULTS.clock): ClockSettings {
@@ -119,6 +134,7 @@ export function clean(v: unknown): Saved {
   const corner = (q: Raw, usual: number, min: number, max: number) => (whole(q, ['x', 'y', 'width']) ? { x: Math.round(q['x'] as number), y: Math.round(q['y'] as number), width: num(q['width'], usual, min, max) } : null);
   const verdict = (id: CheckId): Verdict => (checks[id] === 'pass' || checks[id] === 'fail' ? checks[id] : null);
   return {
+    tools: cleanTools(s['tools']),
     clock: cleanClock(s['clock']),
     place: corner(p, 480, MIN_WIDTH, MAX_WIDTH),
     // it never opens by itself: floating over a game is always the player's own choice

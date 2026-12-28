@@ -92,8 +92,23 @@ export class Desk {
 
   /** From here on the clock counts. */
   begin(): void {
-    setInterval(() => this.agenda.tick(), 5000);
+    setInterval(() => { if (!this.resting) this.agenda.tick(); }, 5000);
     powerMonitor.on('resume', () => this.agenda.woke(Date.now() + 20_000));
+  }
+
+  /** True while the secretary is not used: nothing is done by the clock then. */
+  resting = false;
+  /** Everything under way is stopped, and nothing new begins. */
+  rest(): void {
+    this.resting = true;
+    this.busy?.abort();
+    this.agenda.stopAll();
+  }
+  wake(): void {
+    if (!this.resting) return;
+    this.agenda.skip();
+    this.resting = false;
+    void this.check();
   }
 
   /** An unreadable file is set aside instead of written over. */

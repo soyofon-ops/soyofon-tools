@@ -1,11 +1,12 @@
 html { overflow: hidden; }
 main { box-sizing: border-box; padding: 18px; display: flex; flex-direction: column; gap: 14px; }
-header, .tool { display: flex; align-items: center; gap: 12px; }
+.tool { display: flex; align-items: center; gap: 12px; }
 .badge { display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 10px; background: #0a3f49; color: #3df0cb; }
 h1 { margin: 0; font-size: 17px; line-height: 1.4; color: #f1fffb; }
 p { margin: 0; font-size: 13px; color: #9fd0c9; }
 .row { min-height: 44px; }
 .tool { padding-top: 14px; border-top: 1px solid #154550; }
+main > .tool:first-child, .new + .tool { padding-top: 0; border-top: 0; }
 .tool .grow { min-width: 0; }
 .tool p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .line { height: 40px; padding: 0 14px; border: 1px solid #2c6f7a; border-radius: 8px; background: transparent; color: #a8ffe6; }

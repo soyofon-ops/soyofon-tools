@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { LOCK_KEYS, TRAY } from '../../shared/keys';
 import { FF14, gameMinutes, hhmm, setGameTo, setRate } from '../../shared/game-time';
-import type { AppState, ClockSettings, Command, SettingsPage } from '../../shared/types';
+import type { AppState, ClockSettings, Command, SettingsPage, ToolId } from '../../shared/types';
 import { Clock } from '../clock/Clock';
 import { useNow } from '../clock/useNow';
 import '../fonts';
@@ -16,6 +16,7 @@ import { PlansPage } from './PlansPage';
 import { FigurePage } from './FigurePage';
 import { MonitorPage } from './MonitorPage';
 import { FigureWindowPage, LinkPage, RolePage } from './SecretaryPage';
+import { ToolsPage } from './ToolsPage';
 import { TrackPage } from './TrackPage';
 import { UpdatePage } from './UpdatePage';
 import { Sky } from './Sky';
@@ -115,10 +116,11 @@ function ClockWindowPage({ app }: { app: AppState }) {
   );
 }
 
-type Tool = 'general' | 'clock' | 'secretary' | 'ff14';
+type Tool = 'general' | 'tools' | ToolId;
 /** Everything belongs to one tool, and each tool has its own pages. */
-const TOOLS: { id: Tool; name: string; icon: 'home' | 'clock' | 'person' | 'plan'; pages: { id: SettingsPage; name: string }[] }[] = [
+const TOOLS: { id: Tool; name: string; icon: 'home' | 'tools' | 'clock' | 'person' | 'plan'; pages: { id: SettingsPage; name: string }[] }[] = [
   { id: 'general', name: '一般', icon: 'home', pages: [{ id: 'general', name: '啟動與視窗' }, { id: 'update', name: '更新' }] },
+  { id: 'tools', name: '小工具', icon: 'tools', pages: [{ id: 'tools', name: '小工具' }] },
   { id: 'clock', name: '時鐘', icon: 'clock', pages: [{ id: 'clock', name: '外觀' }, { id: 'clockGame', name: '遊戲時間' }, { id: 'clockWindow', name: '視窗' }] },
   { id: 'secretary', name: '秘書', icon: 'person', pages: [{ id: 'secretary', name: '角色與對話' }, { id: 'bots', name: '子機器人' }, { id: 'plans', name: '排程' }, { id: 'figure', name: 'Live2D 模型' }, { id: 'figureWindow', name: '視窗' }, { id: 'link', name: '連線' }] },
   { id: 'ff14', name: 'FF14 排軸', icon: 'plan', pages: [{ id: 'track', name: '浮動軸' }, { id: 'monitor', name: 'GCD 監控' }, { id: 'record', name: '監控測試' }] },
@@ -127,6 +129,7 @@ const TOOLS: { id: Tool; name: string; icon: 'home' | 'clock' | 'person' | 'plan
 function Body({ page, app }: { page: SettingsPage; app: AppState }) {
   switch (page) {
     case 'general': return <General app={app} />;
+    case 'tools': return <ToolsPage app={app} />;
     case 'update': return <UpdatePage app={app} />;
     case 'clock': return <ClockPage app={app} />;
     case 'clockGame': return <ClockGamePage app={app} />;
@@ -146,6 +149,7 @@ function Body({ page, app }: { page: SettingsPage; app: AppState }) {
 /** The name of the tool, whether it is on, and what one does with it most. */
 function Head({ tool, app }: { tool: Tool; app: AppState }) {
   if (tool === 'general') return <header className="head"><h1>一般</h1><span className="onoff">版本 {app.version}</span></header>;
+  if (tool === 'tools') { const n = Object.values(app.tools).filter(Boolean).length; return <header className="head alone"><h1>小工具</h1><span className="onoff">{n ? `開啟 ${n} 個` : '全部關閉'}</span></header>; }
   if (tool === 'clock') return <header className="head"><h1>時鐘</h1><span className="onoff">{app.clock.visible ? '顯示中' : '已隱藏'}<Switch label="顯示時鐘" on={app.clock.visible} onChange={(visible) => set({ visible })} /></span></header>;
   if (tool === 'secretary') return (
     <header className="head"><h1>{app.helper.name}</h1><button className="line" onClick={() => send({ type: 'secretary.talk' })}>說話</button>
@@ -157,11 +161,12 @@ function Head({ tool, app }: { tool: Tool; app: AppState }) {
   );
 }
 
+const used = (app: AppState, t: Tool) => t === 'general' || t === 'tools' || app.tools[t];
 const toolOf = (page: SettingsPage) => TOOLS.find((t) => t.pages.some((p) => p.id === page))!;
 
 function Settings() {
   const [app, setApp] = useState<AppState | null>(null);
-  const [page, setPage] = useState<SettingsPage>('clock');
+  const [asked, setPage] = useState<SettingsPage>('clock');
   // each tool opens where it was left
   const [left, setLeft] = useState<Partial<Record<Tool, SettingsPage>>>({});
   const desk = useDesk();
@@ -171,6 +176,9 @@ function Settings() {
     const off = [window.api.onState(setApp), window.api.onPage(go)];
     return () => off.forEach((f) => f());
   }, []);
+  // the page of a tool that is not used cannot be opened, and does not come up by itself once the tool is ticked
+  const page = app && !used(app, toolOf(asked).id) ? 'tools' : asked;
+  useEffect(() => { if (page !== asked) setPage(page); }, [page, asked]);
   if (!app) return null;
   const tool = toolOf(page);
   const unlinked = !!desk && ['missing', 'signedout', 'problem'].includes(desk.link.state);
@@ -178,10 +186,10 @@ function Settings() {
   const pages = tool.id === 'ff14' && !app.trackOffered ? [] : tool.pages;
   return (
     <div className="layout">
-      <nav aria-label="小工具">{TOOLS.map((t) => <button key={t.id} aria-current={t.id === tool.id ? 'page' : undefined} onClick={() => go(left[t.id] ?? t.pages[0]!.id)}><Icon name={t.icon} />{t.id === 'secretary' ? app.helper.name : t.name}</button>)}</nav>
+      <nav aria-label="小工具">{TOOLS.filter((t) => used(app, t.id)).map((t) => <button key={t.id} aria-current={t.id === tool.id ? 'page' : undefined} data-last={t.id === 'tools' || undefined} onClick={() => go(left[t.id] ?? t.pages[0]!.id)}><Icon name={t.icon} />{t.id === 'secretary' ? app.helper.name : t.name}</button>)}</nav>
       <div className="tool">
         <Head tool={tool.id} app={app} />
-        {pages.length > 0 && <div className="tabs" role="tablist" aria-label={tool.name}>{pages.map((p) => <button key={p.id} role="tab" aria-selected={p.id === page} onClick={() => go(p.id)}>{p.name}{p.id === 'link' && unlinked && <i title="還沒連上" />}{p.id === 'update' && app.update.found && <i title="有新版" />}</button>)}</div>}
+        {pages.length > 1 && <div className="tabs" role="tablist" aria-label={tool.name}>{pages.map((p) => <button key={p.id} role="tab" aria-selected={p.id === page} onClick={() => go(p.id)}>{p.name}{p.id === 'link' && unlinked && <i title="還沒連上" />}{p.id === 'update' && app.update.found && <i title="有新版" />}</button>)}</div>}
         <main key={page}>{pages.length ? <Body page={page} app={app} /> : <p className="hint">浮動軸和 GCD 監控目前只有 Windows 版。</p>}</main>
       </div>
     </div>

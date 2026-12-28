@@ -44,6 +44,14 @@ export class Agenda {
     }
   }
 
+  /** She was put away for a while: what came up in that time is let go, not made up for. */
+  skip(now = Date.now()): void {
+    for (const p of this.needs.plans()) {
+      if (!p.on || p.draft || dueSince(p.when, p.since, now) === null) continue;
+      this.needs.mark(p.id, { since: now, ...(p.when.repeat === 'once' ? { on: false } : {}) });
+    }
+  }
+
   private blank(p: Origin, due: number | null, now: number): Run {
     const bot = this.needs.bot(p.bot);
     return { id: randomUUID(), plan: p.id, bot: p.bot, name: bot?.name.trim() || '子機器人', task: p.task, state: 'waiting', doing: '', report: '', folder: bot?.folder ?? null, changed: [], due, at: now, end: null, say: '', why: '', seen: false };

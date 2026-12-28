@@ -26,16 +26,19 @@ function Panel() {
   return (
     <main ref={box}>
       {app.update.found && <button className="new" onClick={() => window.api.send({ type: 'settings.open', page: 'update' })}>有新版 {app.update.found.version}<span>看改了什麼</span></button>}
-      <header>
+      {app.tools.clock && <>
+      <div className="tool">
         <div className="badge"><Icon name="clock" size={24} /></div>
         <div className="grow"><h1>時鐘</h1><p>{!c.visible ? '已隱藏' : c.locked ? '顯示中，已鎖定' : '顯示中'}</p></div>
         <Switch label="顯示時鐘" on={c.visible} onChange={(visible) => set({ visible })} />
-      </header>
+      </div>
       <Segments label="時鐘主題" value={c.theme} options={THEMES} onChange={(theme) => set({ theme })} />
       <div>
         <Row icon={<Icon name="pin" />} label="永遠置頂" on={c.pinned} onChange={(pinned) => set({ pinned })} />
         <Row icon={<Icon name="locked" />} label="鎖定" note={app.shortcutsTaken.includes(LOCK_KEYS) ? '滑鼠會穿透時鐘' : `滑鼠會穿透時鐘（${LOCK_KEYS}）`} on={c.locked} onChange={(locked) => set({ locked })} />
       </div>
+      </>}
+      {app.tools.secretary && <>
       <div className="tool">
         <div className="badge"><Icon name="person" size={24} /></div>
         <div className="grow"><h1>{app.helper.name}</h1><p>{app.helper.busy ? '正在做事' : app.secretary.visible ? app.secretary.through ? '顯示中，滑鼠穿透' : '顯示中' : '已隱藏'}</p></div>
@@ -46,6 +49,8 @@ function Panel() {
         <Row icon={<Icon name="locked" />} label="固定位置" note="拖不動，但還是點得到" on={app.secretary.locked} onChange={(locked) => window.api.send({ type: 'secretary.set', patch: { locked } })} />
         <Row icon={<Icon name="through" />} label="滑鼠穿透" note="點得到後面的東西" on={app.secretary.through} onChange={(through) => window.api.send({ type: 'secretary.set', patch: { through } })} />
       </div>}
+      </>}
+      {app.tools.ff14 && <>
       <div className="tool">
         <div className="badge"><Icon name="plan" size={24} /></div>
         <div className="grow"><h1>FF14 排軸</h1><p>{app.plan.job}，{app.plan.name}</p></div>
@@ -57,6 +62,8 @@ function Panel() {
         <Row icon={<Icon name="locked" />} label="鎖定浮動軸" note="滑鼠會穿透，用快捷鍵操作" on={t.locked} onChange={(locked) => setTrack({ locked })} />
       </>}
       <button className="line" onClick={() => window.api.send({ type: 'rotation.open' })}>開始排軸</button>
+      </>}
+      {!app.tools.clock && !app.tools.secretary && !app.tools.ff14 && <button className="line" onClick={() => window.api.send({ type: 'settings.open', page: 'tools' })}>選要用的小工具</button>}
       <footer>
         <button onClick={() => window.api.send({ type: 'settings.open' })}><Icon name="sliders" />設定</button>
         <button className="quiet" onClick={() => window.api.send({ type: 'quit' })}><Icon name="power" />結束</button>

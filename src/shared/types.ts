@@ -12,7 +12,10 @@ export interface Region extends Rect {
 export type Theme = 'light' | 'wing' | 'sword';
 export type ResizeMode = 'live' | 'stretch';
 export type Verdict = 'pass' | 'fail' | null;
-export type SettingsPage = 'general' | 'update' | 'clock' | 'clockGame' | 'clockWindow' | 'secretary' | 'bots' | 'plans' | 'figure' | 'figureWindow' | 'link' | 'track' | 'monitor' | 'record';
+export type ToolId = 'clock' | 'secretary' | 'ff14';
+/** Which tools are used at all. One that is not has no window, no shortcut and no place in the menus, but keeps its settings. */
+export type Tools = Record<ToolId, boolean>;
+export type SettingsPage = 'general' | 'tools' | 'update' | 'clock' | 'clockGame' | 'clockWindow' | 'secretary' | 'bots' | 'plans' | 'figure' | 'figureWindow' | 'link' | 'track' | 'monitor' | 'record';
 export type CheckId = 'resize' | 'lock' | 'top' | 'watch';
 
 export interface GameClock {
@@ -83,6 +86,7 @@ export interface FigureWindow {
 export type TrackKey = 'toggle' | 'restart' | 'align' | 'back';
 
 export interface AppState {
+  tools: Tools;
   clock: ClockSettings;
   track: TrackSettings;
   monitor: MonitorSettings;
@@ -114,6 +118,7 @@ export interface AppState {
 }
 
 export type Command =
+  | { type: 'tool.set'; id: ToolId; on: boolean }
   | { type: 'clock.set'; patch: Partial<ClockSettings> }
   | { type: 'clock.reset' }
   | { type: 'track.set'; patch: Partial<TrackSettings> }

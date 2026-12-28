@@ -47,6 +47,13 @@ describe('what is done by the clock', () => {
     plans = [plan({ tell: false })]; tick(at(28, 8, 30)); end!(); await flush(); expect(told).toEqual([]);
     result = { state: 'failed', why: '連不上網路' }; tick(at(29, 8, 30)); end!(); await flush(); expect(told.length).toBe(1);
   });
+  it('lets go of what came up while she was put away', () => {
+    plans = [plan(), plan({ id: 'p2', when: { ...plan().when, repeat: 'once', date: '2026-12-28' } }), plan({ id: 'p3', when: { ...plan().when, repeat: 'once', date: '2026-12-31' } })];
+    vi.setSystemTime(at(30, 12)); agenda.skip(at(30, 12)); tick(at(30, 12, 1));
+    expect(prompts).toEqual([]); expect(agenda.runs).toEqual([]);
+    expect(plans.map((p) => p.on)).toEqual([true, false, true]);
+    tick(at(31, 8, 30)); expect(prompts.length).toBe(2);
+  });
   it('stopping is not told of', async () => { tick(at(28, 8, 30)); agenda.stop(agenda.runs[0]!.id); await flush(); expect(agenda.runs[0]!.state).toBe('stopped'); expect(told).toEqual([]); expect(agenda.unseen).toBe(0); });
   it('a helper that is gone or resting', async () => {
     bots[0]!.on = false; tick(at(28, 8, 30)); await flush(); bots = []; tick(at(29, 8, 30)); await flush();

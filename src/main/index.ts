@@ -10,10 +10,10 @@ import { panelPlace } from '../shared/geometry';
 import { keyName } from '../shared/keys';
 import { JOBS } from '../shared/rotation/jobs';
 import { Judge, type Beat, type MonitorView } from '../shared/monitor';
-import { cleanClock, cleanFigureWindow, cleanMonitor, cleanTrack, type Saved } from '../shared/settings';
+import { cleanClock, cleanFigureWindow, cleanMonitor, cleanTools, cleanTrack, toolOf, type Saved } from '../shared/settings';
 import { ready, type Cue, type DeskCommand } from '../shared/secretary';
 import { pulledTrack, trackLayout, Transport, tuneOf } from '../shared/track';
-import type { AppState, CheckId, ClockSettings, Command, FigureWindow, MonitorSettings, Rect, Region, SettingsPage, TrackKey, TrackSettings } from '../shared/types';
+import type { AppState, CheckId, ClockSettings, Command, FigureWindow, MonitorSettings, Rect, Region, SettingsPage, ToolId, TrackKey, TrackSettings } from '../shared/types';
 import type { Moment, Shown } from '../preload';
 import trayIcon from '../../resources/tray.png?asset';
 import menuIcon from '../../resources/trayTemplate.png?asset';
@@ -88,6 +88,7 @@ function openSettings(page?: SettingsPage): void {
 }
 
 function openRotation(page?: 'plan' | 'skills'): void {
+  if (!state.tools.ff14) return;
   hidePanel();
   if (rotation) {
     if (rotation.isMinimized()) rotation.restore();
@@ -104,6 +105,7 @@ function openRotation(page?: 'plan' | 'skills'): void {
 }
 
 function openChat(): void {
+  if (!state.tools.secretary) return;
   hidePanel();
   if (chat) { if (chat.isMinimized()) chat.restore(); chat.show(); chat.focus(); return; }
   const a = screen.getPrimaryDisplay().workAreaSize;
@@ -148,6 +150,41 @@ function togglePanel(): void {
   panel.focus();
 }
 
+// ---- the tools
+
+/** Whether each is out on the screen. One that is not used never is, whatever its own switch says. */
+const clockOut = () => state.tools.clock && state.clock.visible;
+const secretaryOut = () => state.tools.secretary && state.secretary.visible;
+const trackOut = () => state.tools.ff14 && state.track.visible;
+
+function setTool(id: ToolId, on: boolean): void {
+  const tools = cleanTools({ ...state.tools, [id]: on }, state.tools);
+  if (tools[id] === state.tools[id]) return;
+  if (!on) {
+    if (id === 'secretary') {
+      if (calling) { clearInterval(calling); calling = null; }
+      bubble.close();
+      desk.rest();
+      chat?.close();
+    } else if (id === 'ff14') {
+      closeSelectors();
+      setTrack({ visible: false });
+      if (state.recording) stopRecording();
+      set({ watching: false });
+      rotation?.close();
+    }
+    set({ tools });
+  } else {
+    if (id === 'secretary') desk.wake();
+    // ticked to be used, so it shows at once. The track is different: floating over a game is always a choice of its own
+    set({ tools, ...(id === 'clock' ? { clock: { ...state.clock, visible: true } } : id === 'secretary' ? { secretary: { ...state.secretary, visible: true } } : {}) });
+    if (id === 'clock') clock.settle();
+    if (id === 'secretary') figure.settle();
+  }
+  syncWatch();
+  listen();
+}
+
 // ---- the clock
 
 function centred(width: number, size: { width: number; height: number }, down = 0.5): Place {
@@ -177,7 +214,8 @@ function makeClock(at: Place | null): Floating {
     create: seeThrough('clock', '桌面時鐘'),
     layout: (w) => layout(state.clock.theme, w),
     pulled: (w, dx, dy) => pulledWidth(state.clock.theme, w, dx, dy),
-    shown: () => state.clock.visible && !(state.hideInFullscreen && coveredByFullscreen),
+    used: () => state.tools.clock,
+    shown: () => clockOut() && !(state.hideInFullscreen && coveredByFullscreen),
     locked: () => state.clock.locked,
     pinned: () => state.clock.pinned,
     stretch: () => state.resizeMode === 'stretch',
@@ -243,7 +281,7 @@ function makeFigure(at: Place | null): Floating {
     create: seeThrough('figure', '秘書'),
     layout: (w) => figureLayout(w, ratio()),
     pulled: (w, dx, dy) => pulledFigure(w, dx, dy, ratio()),
-    shown: () => state.secretary.visible && !(state.hideInFullscreen && coveredByFullscreen),
+    shown: () => secretaryOut() && !(state.hideInFullscreen && coveredByFullscreen),
     locked: () => state.secretary.through,
     fixed: () => state.secretary.locked,
     small: () => figureNow().frame.height < FIGURE_SMALL,
@@ -282,7 +320,7 @@ function makeBubble(): BubbleWindow {
 /** The bubble to type in. If she was put away she comes back for it; where she cannot stand, the talk window has to do. */
 let calling: NodeJS.Timeout | null = null;
 function speak(): void {
-  if (calling) return;
+  if (calling || !state.tools.secretary) return;
   hidePanel();
   if (!state.secretary.visible) setSecretary({ visible: true });
   if (state.hideInFullscreen && coveredByFullscreen) { openChat(); return; }
@@ -312,7 +350,7 @@ let notice: Notification | null = null;
 let noticed = '';
 let announced = '';
 function tellNews(): void {
-  if (!state || !bubble) return;
+  if (!state || !bubble || !state.tools.secretary) return;
   const n = desk.news;
   const key = n ? `${n.id} ${n.more}` : '';
   if (n && state.hideInFullscreen && coveredByFullscreen) return;
@@ -394,7 +432,7 @@ function makeTrack(at: Place | null): Floating {
     create: seeThrough('track', '浮動軸', { webPreferences: { backgroundThrottling: false, autoplayPolicy: 'no-user-gesture-required' } }),
     layout: (w) => trackLayout(w, bossRow()),
     pulled: (w, dx) => pulledTrack(w, dx),
-    shown: () => state.track.visible,
+    shown: trackOut,
     locked: () => state.track.locked,
     pinned: () => true,
     stretch: () => state.resizeMode === 'stretch',
@@ -523,9 +561,9 @@ function displaysChanged(): void {
 
 /** Ctrl+Alt+L: everything that floats at once. If anything can still be grabbed it locks, else it unlocks. */
 function toggleLock(): void {
-  const locked = (state.clock.visible && !state.clock.locked) || (state.track.visible && !state.track.locked) || (state.secretary.visible && !state.secretary.through);
+  const locked = (clockOut() && !state.clock.locked) || (trackOut() && !state.track.locked) || (secretaryOut() && !state.secretary.through);
   // what is not on the screen keeps its setting
-  set({ clock: state.clock.visible ? { ...state.clock, locked } : state.clock, track: state.track.visible ? { ...state.track, locked } : state.track, secretary: state.secretary.visible ? { ...state.secretary, through: locked } : state.secretary });
+  set({ clock: clockOut() ? { ...state.clock, locked } : state.clock, track: state.track.visible ? { ...state.track, locked } : state.track, secretary: secretaryOut() ? { ...state.secretary, through: locked } : state.secretary });
 }
 
 // ---- shortcuts, which work while the game has the keyboard
@@ -538,8 +576,8 @@ function listen(): void {
   if (keysPaused) return;
   const want: [string, () => void][] = [
     [LOCK_KEY, toggleLock],
-    [state.secretary.key, speakKey],
-    [RECORD_KEY, () => (state.recording ? stopRecording() : startRecording())],
+    ...(state.tools.secretary ? [[state.secretary.key, speakKey] as [string, () => void]] : []),
+    ...(state.tools.ff14 ? [[RECORD_KEY, () => (state.recording ? stopRecording() : startRecording())] as [string, () => void]] : []),
     ...(state.track.visible ? (Object.keys(state.track.keys) as TrackKey[]).map((k): [string, () => void] => [state.track.keys[k], () => doTrack(k)]) : []),
   ];
   const taken = want.filter(([k, fn]) => { try { return !globalShortcut.register(k, fn); } catch { return true; } }).map(([k]) => keyName(k));
@@ -619,7 +657,7 @@ function broadcast(channel: string, value: unknown): void {
 }
 
 function remember(): void {
-  saved = { clock: state.clock, place: clock.place, track: state.track, trackPlace: track.place, trackSeen, monitor: state.monitor, secretary: state.secretary, secretaryPlace: figure.place, openAtLogin: state.openAtLogin, hideInFullscreen: state.hideInFullscreen, resizeMode: state.resizeMode, region: state.region, checks: state.checks };
+  saved = { tools: state.tools, clock: state.clock, place: clock.place, track: state.track, trackPlace: track.place, trackSeen, monitor: state.monitor, secretary: state.secretary, secretaryPlace: figure.place, openAtLogin: state.openAtLogin, hideInFullscreen: state.hideInFullscreen, resizeMode: state.resizeMode, region: state.region, checks: state.checks };
   save(saved);
 }
 
@@ -666,6 +704,9 @@ function resultFolder(): string {
 }
 
 function run(c: Command): void {
+  // a last word from a window that is just closing must not bring its tool back
+  const tool = toolOf(c.type);
+  if (tool && !state.tools[tool]) return;
   switch (c.type) {
     case 'clock.set': setClock(c.patch); break;
     case 'clock.reset': clock.place = clockHome(); clock.put(); setClock({ visible: true }); break;
@@ -678,6 +719,7 @@ function run(c: Command): void {
     case 'secretary.talk': bubble.close(); openChat(); break;
     case 'secretary.speak': speak(); break;
     case 'keys.pause': keysPaused = c.value; listen(); break;
+    case 'tool.set': if (['clock', 'secretary', 'ff14'].includes(c.id) && typeof c.on === 'boolean') setTool(c.id, c.on); break;
     case 'app.set': setApp(c.patch); break;
     case 'settings.open': openSettings(c.page); break;
     case 'rotation.open': openRotation(c.page); break;
@@ -701,26 +743,27 @@ function buildMenu(): void {
   const f = state.secretary;
   const name = state.helper.name;
   const tick = (label: string, checked: boolean, on: (v: boolean) => void, enabled = true): Electron.MenuItemConstructorOptions => ({ label, type: 'checkbox', checked, enabled, click: (m) => on(m.checked) });
-  // one entry for each tool, in the order of the settings
+  const { tools } = state;
+  // one entry for each tool that is used, in the order of the settings
   const menu = Menu.buildFromTemplate([
-    { label: '時鐘', submenu: [
+    ...(tools.clock ? [{ label: '時鐘', submenu: [
       tick('顯示', c.visible, (visible) => setClock({ visible })), tick('鎖定（滑鼠穿透）', c.locked, (locked) => setClock({ locked })), tick('永遠置頂', c.pinned, (pinned) => setClock({ pinned })),
-      { type: 'separator' }, { label: '時鐘設定', click: () => openSettings('clock') },
-    ] },
-    { label: name.replaceAll('&', '&&'), submenu: [
-      { label: '說話', click: () => openChat() }, { type: 'separator' },
+      { type: 'separator' as const }, { label: '時鐘設定', click: () => openSettings('clock') },
+    ] }] : []),
+    ...(tools.secretary ? [{ label: name.replaceAll('&', '&&'), submenu: [
+      { label: '說話', click: () => openChat() }, { type: 'separator' as const },
       tick('顯示', f.visible, (visible) => setSecretary({ visible })), tick('固定位置', f.locked, (locked) => setSecretary({ locked })), tick('滑鼠穿透', f.through, (through) => setSecretary({ through })), tick('永遠置頂', f.pinned, (pinned) => setSecretary({ pinned })),
-      { type: 'separator' }, { label: '秘書設定', click: () => openSettings('secretary') },
-    ] },
-    { label: 'FF14 排軸', submenu: [
+      { type: 'separator' as const }, { label: '秘書設定', click: () => openSettings('secretary') },
+    ] }] : []),
+    ...(tools.ff14 ? [{ label: 'FF14 排軸', submenu: [
       { label: '打開排軸器', click: () => openRotation() },
       ...(state.trackOffered ? [
         { type: 'separator' as const },
         tick('顯示浮動軸', t.visible, (visible) => setTrack({ visible })), tick('鎖定浮動軸', t.locked, (locked) => setTrack({ locked }), t.visible), tick('GCD 監控', state.monitor.on, (on) => setMonitor({ on })),
         { type: 'separator' as const }, { label: '排軸設定', click: () => openSettings('track') },
       ] : []),
-    ] },
-    { type: 'separator' },
+    ] }] : []),
+    ...(tools.clock || tools.secretary || tools.ff14 ? [{ type: 'separator' as const }] : []),
     { label: '設定', click: () => openSettings() },
     { label: '結束', click: () => app.quit() },
   ]);
@@ -807,7 +850,7 @@ else {
     updates = new Updates({ version, own: join(app.getPath('userData'), 'updates'), // a Mac asks the user before a program may look into these
       folders: () => (process.platform === 'darwin' ? [] : [app.getPath('downloads'), state.resultFolder]), changed: () => { if (state) set({ update: updates.view }); }, open: () => openSettings('update') });
     state = {
-      secretary: saved.secretary, helper: helper(), figureHeight: FIGURE_USUAL, clock: saved.clock, track: saved.track, monitor: saved.monitor, regionProblem: regionProblem(saved.region), trackOffered: process.platform !== 'darwin', oddPath: process.platform === 'darwin' && /[^\x20-\x7e]/.test(app.getPath('exe')), plan: planName(), openAtLogin: saved.openAtLogin, hideInFullscreen: saved.hideInFullscreen && !fullscreenProblem, fullscreenProblem,
+      tools: saved.tools, secretary: saved.secretary, helper: helper(), figureHeight: FIGURE_USUAL, clock: saved.clock, track: saved.track, monitor: saved.monitor, regionProblem: regionProblem(saved.region), trackOffered: process.platform !== 'darwin', oddPath: process.platform === 'darwin' && /[^\x20-\x7e]/.test(app.getPath('exe')), plan: planName(), openAtLogin: saved.openAtLogin, hideInFullscreen: saved.hideInFullscreen && !fullscreenProblem, fullscreenProblem,
       resizeMode: saved.resizeMode, region: saved.region, watching: false, recording: null, checks: saved.checks, shortcutsTaken: [],
       resultFolder: join(app.getPath('documents'), '桌面小工具測試'), version, update: updates.view,
     };
@@ -832,7 +875,7 @@ else {
     clock.apply();
     clock.settle();
     applyFigure();
-    if (state.secretary.visible) void desk.check();
+    if (!state.tools.secretary) desk.rest(); else if (state.secretary.visible) void desk.check();
     desk.begin();
     // a first start shows where things are; later ones, and starting with Windows, stay quiet
     if (start.first && !process.argv.includes('--quiet')) openSettings('clock');

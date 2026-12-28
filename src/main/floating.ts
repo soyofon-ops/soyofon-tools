@@ -25,6 +25,8 @@ interface Kind {
   settled: () => void;
   /** Close the window while it is not shown, instead of hiding it. */
   brief?: boolean;
+  /** False while its tool is not used at all: then there is no window, not even a hidden one. */
+  used?: () => boolean;
   /** It stands somewhere else or has another size. */
   moved?: () => void;
 }
@@ -76,10 +78,11 @@ export class Floating {
   /** Bring the window in line with the settings. */
   apply(): void {
     const shown = this.kind.shown();
-    if (!this.win) { if (shown || !this.kind.brief) this.open(); return; }
+    const brief = this.kind.brief || this.kind.used?.() === false;
+    if (!this.win) { if (shown || !brief) this.open(); return; }
     this.win.setAlwaysOnTop(this.kind.pinned(), 'screen-saver');
     if (shown && !this.win.isVisible()) this.win.showInactive();
-    if (!shown && this.kind.brief) { this.endDrag(); const w = this.win; this.win = null; w.destroy(); }
+    if (!shown && brief) { this.endDrag(); const w = this.win; this.win = null; w.destroy(); }
     else if (!shown && this.win.isVisible()) this.win.hide();
     this.watchPointer();
   }

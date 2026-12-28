@@ -3,9 +3,12 @@ nav { flex: none; width: 176px; box-sizing: border-box; padding: 22px 12px; back
 nav button { display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 14px; border: 0; border-radius: 8px; background: transparent; font-weight: 500; text-align: left; }
 nav button:hover { background: #08303c; }
 nav button[aria-current] { background: #0f4a57; }
+nav button[data-last]:not(:last-child) { position: relative; margin-bottom: 13px; }
+nav button[data-last]:not(:last-child)::after { content: ''; position: absolute; left: 14px; right: 14px; bottom: -10px; height: 1px; background: #1d5560; cursor: default; }
 .tool { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .head { flex: none; display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 20px 30px 10px; }
 .head h1 { flex: 1; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 20px; line-height: 1.4; color: #f1fffb; }
+.head.alone { padding-bottom: 14px; border-bottom: 1px solid #1d5560; }
 .onoff { display: flex; align-items: center; gap: 10px; margin-left: 10px; font-size: 14px; color: #b9ddd7; }
 .tabs { flex: none; display: flex; gap: 4px; padding: 0 22px; border-bottom: 1px solid #1d5560; }
 .tabs button { display: flex; align-items: center; gap: 7px; height: 42px; padding: 0 12px; border: 0; border-bottom: 3px solid transparent; margin-bottom: -1px; background: transparent; color: #b9ddd7; font-weight: 500; white-space: nowrap; }
@@ -213,3 +216,17 @@ small.path { overflow-wrap: anywhere; }
 .failed p { margin: 0 0 10px; }
 .failed .buttons { flex-wrap: wrap; margin: 0 0 8px; }
 .failed small { display: block; font-size: 12px; line-height: 1.5; color: #9fd0c9; overflow-wrap: anywhere; user-select: text; }
+.pickers { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.pickers li { border: 1px solid #1d5560; border-radius: 10px; background: #04202b; }
+.pickers label { position: relative; display: flex; align-items: center; gap: 16px; padding: 16px 18px; border-radius: 10px; cursor: pointer; }
+.pickers label:hover { background: #062a37; }
+.pickers input { position: absolute; width: 24px; height: 24px; margin: 0; opacity: 0; cursor: pointer; }
+.pickers .box { flex: none; display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: 24px; height: 24px; border: 2px solid #6fb9b0; border-radius: 6px; background: #03161f; color: #03141d; }
+.pickers input:checked + .box { border-color: #3df0cb; background: #3df0cb; }
+.pickers input:focus-visible + .box { outline: 2px solid #e2ff8c; outline-offset: 2px; }
+.pickers .badge { flex: none; display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 10px; background: #0a3f49; color: #3df0cb; }
+.pickers b { display: block; overflow-wrap: anywhere; font-size: 16px; font-weight: 600; color: #f1fffb; }
+.pickers small { display: block; font-size: 13px; line-height: 1.5; color: #9fd0c9; }
+.pickers .now { flex: none; font-size: 14px; color: #a8ffe6; }
+.pickers li[data-off] .now { color: #9fd0c9; }
+.asksure { display: flex; align-items: center; gap: 10px; margin: 0 18px 16px; padding: 12px 14px; border-radius: 8px; background: #0a3a47; font-size: 14px; color: #f1fffb; }
