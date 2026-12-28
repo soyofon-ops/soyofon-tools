@@ -6,6 +6,7 @@ aside ul { list-style: none; margin: 0; padding: 0; display: flex; flex-directio
 .bot { position: relative; display: block; width: 100%; padding: 9px 10px 10px; border: 0; border-radius: 8px; background: transparent; text-align: left; }
 .bot:hover:enabled { background: #08303c; }
 .bot[data-live], .bot[aria-pressed='true'] { background: #0a3f49; opacity: 1; }
+.bot[aria-pressed='true']:hover:enabled { background: #0f4a57; }
 .bot b svg { color: #3df0cb; }
 .bot b { display: flex; align-items: center; justify-content: space-between; font-weight: 600; color: #f1fffb; }
 .bot small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 13px; line-height: 1.45; color: #b9ddd7; overflow-wrap: anywhere; }

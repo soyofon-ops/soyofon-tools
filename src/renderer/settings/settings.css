@@ -89,6 +89,7 @@ h3 { margin: 18px 0 8px; font-size: 14px; font-weight: 500; color: #cfeee7; }
 .chips button { min-height: 36px; padding: 5px 14px; border: 1px solid #2c6f7a; border-radius: 18px; background: transparent; font-size: 14px; color: #cfeee7; }
 .chips button:hover:enabled { background: #0a3a47; }
 .chips button[aria-pressed='true'] { background: #3df0cb; border-color: #3df0cb; color: #03141d; }
+.chips button[aria-pressed='true']:hover:enabled { background: #a8ffe6; border-color: #a8ffe6; }
 .pick.wide { width: 370px; }
 .linked { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 10px; background: #0a3a47; }
 .linked b { display: block; font-weight: 600; color: #f1fffb; }
