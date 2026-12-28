@@ -23,6 +23,5 @@ jobs:
             echo "$A $(shasum "$A/Contents/Resources/app.asar" | cut -c1-10)"; codesign --verify --deep --strict "$A" && echo signed || true
             ps -axo command | grep "$A" | grep -v grep | cut -c1-140 | head -4 || true; done
           ls "$HOME/Library/Application Support/desktop-tools" | head -20 || true
-          echo "=== again"; bash probe/kit/make.sh || echo "exit $?"
           ls -d /Applications/桌面* /Applications/DesktopTools* 2>/dev/null || true
           echo "=== end"; pkill -f DesktopTools || true; pkill -f 桌面小工具 || true

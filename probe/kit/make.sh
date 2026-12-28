@@ -8,7 +8,7 @@ ID=tw.soyofon.desktop-tools
 OLD=/Applications/桌面小工具.app
 VERSION=0.14.2
 OUR="/Applications/$NAME.app"
-ARCH=$([ "$(uname -m)" = arm64 ] && echo arm64 || echo x64)
+ARCH=$([ "$(sysctl -n hw.optional.arm64 2>/dev/null)" = 1 ] && echo arm64 || echo x64)
 T=$(mktemp -d /tmp/desktop-tools-make.XXXXXX) || exit 1
 trap 'rm -rf "$T"' EXIT
 OUT="$T/out.txt"
@@ -72,8 +72,12 @@ look() { # app 秒數 [參數…] → STATE：看繪圖行程在不在、有沒�
   kill $pid 2>/dev/null; sleep 2; pkill -9 -f "$a/Contents" 2>/dev/null; sleep 1
 }
 report() { say "$STATE $1${WHY:+ ｜ $WHY}"; }
-mini() { # 說明 app：只用原版內容，看外殼本身
-  export DATA="$T/data-$RANDOM"; look "$2" 8 "$HERE/mini"; unset DATA; report "$1"
+mini() { # 說明 app [參數…]：只用原版內容，看外殼本身。以網頁裡真的拿到 WebGL 為準
+  local n="$1" a="$2" r; shift 2
+  export DATA="$T/data-$RANDOM"; look "$a" 8 "$@" "$HERE/mini"; unset DATA
+  r="$(grep -ao 'STATUS.*' "$T/log" | head -1 | cut -c8-)"
+  if [ "$r" = none ]; then STATE=壞; elif [ -n "$r" ]; then STATE=好; WHY="$r"; fi
+  report "$n"
 }
 
 install() { # app
@@ -91,7 +95,7 @@ install() { # app
 }
 
 [ -f "$HERE/app.asar" ] || { echo "套件不完整，請重新下載。"; exit 1; }
-say "macOS $(sw_vers -productVersion) $(sysctl -n machdep.cpu.brand_string)，小工具 $VERSION，第二版套件"
+say "macOS $(sw_vers -productVersion) $(sysctl -n machdep.cpu.brand_string)，小工具 ${VERSION}，第二版套件$([ "$(sysctl -n sysctl.proc_translated 2>/dev/null)" = 1 ] && echo '，終端機在 Intel 模式')"
 echo "會有視窗自己開關十次左右，不用理會。"
 pkill -f "桌面小工具.app/Contents/MacOS" 2>/dev/null; pkill -f "$NAME.app/Contents/MacOS" 2>/dev/null; sleep 2
 
@@ -102,8 +106,17 @@ if get 44.13.3; then
   mini "原版 44.13.3" "$E"; stock="$STATE"
   shell "$E" "$T/zh/桌面小工具.app" Electron com.github.Electron; sign "$T/zh/桌面小工具.app"; mini "原版，放在中文路徑" "$T/zh/桌面小工具.app"
   shell "$E" "$T/id/$NAME.app" "$NAME" "$ID"; sign "$T/id/$NAME.app"; mini "原版，用小工具的名稱和識別碼" "$T/id/$NAME.app"
-  # 參考專案用的版本
-  if [ "$stock" != 好 ] && get 44.4.5; then mini "原版 44.4.5" "$T/44.4.5/Electron.app"; [ "$STATE" = 好 ] && FIRST="44.4.5"; fi
+  if [ "$stock" != 好 ]; then
+    # 留下原版自己說的原因，再換幾種啟動方式
+    mini "原版，詳細紀錄" "$E" --v=1
+    grep -aiE "ERROR|FATAL|angle|metal|exit_code" "$T/log" | sed 's/^\[[^]]*\] *//' | sort | uniq -c | sort -rn | cut -c1-230 | head -12 >"$T/why"
+    while IFS= read -r l; do say "  $l"; done <"$T/why"
+    mini "原版，繪圖放在主程式裡" "$E" --in-process-gpu
+    mini "原版，指定 Metal" "$E" --use-gl=angle --use-angle=metal
+    mini "原版，不用沙箱" "$E" --no-sandbox --disable-gpu-sandbox
+    # desktop-tools 專案用的版本
+    if get 44.4.5; then mini "原版 44.4.5" "$T/44.4.5/Electron.app"; [ "$STATE" = 好 ] && FIRST="44.4.5"; fi
+  fi
 fi
 
 say "== 小工具（全英文路徑）"
