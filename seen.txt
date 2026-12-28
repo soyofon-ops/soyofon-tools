@@ -1,0 +1,79 @@
+total 480
+drwxr-xr-x@ 7 runner  staff     306 Dec 28 06:49 .
+drwxrwxrwt  6 root    wheel     192 Dec 28 06:51 ..
+-rw-r--r--  1 runner  staff   37298 Dec 28 06:49 .background.tiff
+-rw-r--r--  1 runner  staff   16388 Dec 28 06:49 .DS_Store
+-rw-r--r--  1 runner  staff  178949 Dec 28 06:49 .VolumeIcon.icns
+lrwxr-xr-x  1 runner  staff      13 Dec 28 06:49 Applications -> /Applications
+drwxr-xr-x  3 runner  staff     102 Dec 28 06:48 DesktopTools.app
+/Applications/DesktopTools.app: valid on disk
+/Applications/DesktopTools.app: satisfies its Designated Requirement
+Identifier=tw.soyofon.desktop-tools
+CodeDirectory v=20400 size=465 flags=0x2(adhoc) hashes=4+7 location=embedded
+Signature=adhoc
+TeamIdentifier=not set
+x86_64 arm64
+true
+0.14.3
+13.0
+/Applications/DesktopTools.app: rejected
+ERR [9748:1228/065149.143338:ERROR:ui/gl/gl_display.cc:648] Initialization of all (1) EGL display types failed.
+[9748:1228/065149.144338:ERROR:ui/gl/init/gl_initializer_mac.cc:127] GLDisplayEGL::Initialize failed.
+[9748:1228/065149.144379:ERROR:ui/gl/gl_display.cc:648] Initialization of all (1) EGL display types failed.
+[9748:1228/065149.144402:ERROR:ui/gl/init/gl_initializer_mac.cc:127] GLDisplayEGL::Initialize failed.
+ERR [9748:1228/065149.238806:ERROR:components/viz/service/main/viz_main_impl.cc:192] Exiting GPU process due to errors during initialization
+{
+  version: '0.14.3',
+  packaged: true,
+  arch: 'x64',
+  dock: false,
+  os: '15.8.3',
+  work: { x: 0, y: 25, width: 1920, height: 970 },
+  menu: 3
+}
+[{"page":"settings","visible":true,"focused":true,"top":false,"all":false,"x":510,"y":107,"width":900,"height":888},{"page":"clock","visible":true,"focused":false,"top":true,"all":true,"x":669,"y":354,"width":582,"height":313}]
+ok  clock is shown on top, on every desktop 
+ok  nothing in the Dock 
+ok  shortcuts are named as on a Mac 
+ERR 2026-12-28 06:51:59.481 DesktopTools[9711:23207] NSWindow does not support nonactivating panel styleMask 0x80
+ERR 2026-12-28 06:51:59.491 DesktopTools[9711:23207] NSWindow does not support nonactivating panel styleMask 0x80
+ERR 2026-12-28 06:52:10.178 DesktopTools[9711:23207] NSWindow does not support nonactivating panel styleMask 0x80
+ERR 2026-12-28 06:52:10.205 DesktopTools[9711:23207] NSWindow does not support nonactivating panel styleMask 0x80
+ok  the bubble opens and has the keyboard {"page":"bubble","visible":true,"focused":true,"top":true,"all":true,"x":1207,"y":302,"width":384,"height":680}
+in front before and now: TextEdit | TextEdit
+ok  typing, copying and pasting ["abc","abc","abcabc"]
+ok  Esc closes it 
+in front afterwards: TextEdit
+[{"page":"chat","visible":true,"focused":true,"top":false,"all":false,"x":520,"y":190,"width":880,"height":728},{"page":"rotation","visible":true,"focused":false,"top":false,"all":false,"x":320,"y":75,"width":1280,"height":920},{"page":"bubble","visible":false,"focused":false,"top":true,"all":true,"x":1207,"y":302,"width":384,"height":680},{"page":"figure","visible":true,"focused":false,"top":true,"all":true,"x":1497,"y":452,"width":399,"height":543},{"page":"settings","visible":true,"focused":false,"top":false,"all":false,"x":510,"y":107,"width":900,"height":888},{"page":"clock","visible":true,"focused":false,"top":true,"all":true,"x":669,"y":354,"width":582,"height":313}]
+all good
+10764 /Applications/DesktopTools.app/Contents/MacOS/DesktopTools
+10774 /Applications/DesktopTools.app/Contents/Frameworks/DesktopTools Helper.app/Contents/MacOS/DesktopTools Helper --type=utility --utility-sub-type=network.mojom.NetworkService --lang=en-US --service-sandbox-type=network --user-data-dir=/Users/runner/Library/Application Support/desktop-tools --standard-schemes=figure --secure-schemes=figure --cors-schemes=figure --fetch-schemes=figure --shared-files --field-trial-handle=1718379636,r,5363220900440006948,13401983781613159714,262144 --enable-features=PdfUseShowSaveFilePicker,ScreenCaptureKitPickerScreen,ScreenCaptureKitStreamPickerSonoma,ThrottleResizeIpc --disable-features=DropInputEventsWhilePaintHolding,LocalNetworkAccessChecks,ScreenAIOCREnabled,SpareRendererForSitePerProcess,TimeoutHangingVideoCaptureStarts,TraceSiteInstanceGetProcessCreation --variations-seed-version --pseudonymization-salt-handle=1935764596,r,17586862416844811830,7818560549707273130,4 --trace-process-track-uuid=3190708989122997041 --seatbelt-client=31
+10775 /Applications/DesktopTools.app/Contents/Frameworks/DesktopTools Helper (Renderer).app/Contents/MacOS/DesktopTools Helper (Renderer) --type=renderer --user-data-dir=/Users/runner/Library/Application Support/desktop-tools --standard-schemes=figure --secure-schemes=figure --cors-schemes=figure --fetch-schemes=figure --app-path=/Applications/DesktopTools.app/Contents/Resources/app.asar --enable-sandbox --allow-file-access-from-files --lang=en-US --num-raster-threads=2 --enable-zero-copy --enable-gpu-memory-buffer-compositor-resources --enable-main-frame-before-activation --renderer-client-id=4 --launch-time-ticks=427509470 --shared-files --field-trial-handle=1718379636,r,5363220900440006948,13401983781613159714,262144 --enable-features=PdfUseShowSaveFilePicker,ScreenCaptureKitPickerScreen,ScreenCaptureKitStreamPickerSonoma,ThrottleResizeIpc --disable-features=DropInputEventsWhilePaintHolding,LocalNetworkAccessChecks,ScreenAIOCREnabled,SpareRendererForSitePerProcess,TimeoutHangingVideoCaptureStarts,TraceSiteInstanceGetProcessCreation --variations-seed-version --pseudonymization-salt-handle=1935764596,r,17586862416844811830,7818560549707273130,4 --trace-process-track-uuid=3190708990060038890 --seatbelt-client=53
+Finder, TextEdit
+menu bar item 1 of menu bar 2 of application process DesktopTools
+[11071:1228/065240.283172:ERROR:ui/gl/gl_display.cc:648] Initialization of all (1) EGL display types failed.
+[11071:1228/065240.283717:ERROR:ui/gl/init/gl_initializer_mac.cc:127] GLDisplayEGL::Initialize failed.
+[11071:1228/065240.283750:ERROR:ui/gl/gl_display.cc:648] Initialization of all (1) EGL display types failed.
+[11071:1228/065240.283764:ERROR:ui/gl/init/gl_initializer_mac.cc:127] GLDisplayEGL::Initialize failed.
+[11071:1228/065240.432191:ERROR:components/viz/service/main/viz_main_impl.cc:192] Exiting GPU process due to errors during initialization
+2026-12-28 06:52:40.457 DesktopTools[11062:27633] NSWindow does not support nonactivating panel styleMask 0x80
+2026-12-28 06:52:40.501 DesktopTools[11062:27633] NSWindow does not support nonactivating panel styleMask 0x80
+2026-12-28 06:52:40.576 DesktopTools[11062:27633] NSWindow does not support nonactivating panel styleMask 0x80
+2026-12-28 06:52:40.587 DesktopTools[11062:27633] NSWindow does not support nonactivating panel styleMask 0x80
+[11082:1228/065240.917539:ERROR:ui/gl/gl_display.cc:648] Initialization of all (1) EGL display types failed.
+[11082:1228/065240.918444:ERROR:ui/gl/init/gl_initializer_mac.cc:127] GLDisplayEGL::Initialize failed.
+[11082:1228/065240.918496:ERROR:ui/gl/gl_display.cc:648] Initialization of all (1) EGL display types failed.
+[11082:1228/065240.918544:ERROR:ui/gl/init/gl_initializer_mac.cc:127] GLDisplayEGL::Initialize failed.
+[11082:1228/065240.992389:ERROR:components/viz/service/main/viz_main_impl.cc:192] Exiting GPU process due to errors during initialization
+intel part runs
+[11062:1228/065255.192792:ERROR:content/browser/gpu/gpu_process_host.cc:1044] GPU process exited unexpectedly: exit_code=15
+[11062:1228/065255.208638:ERROR:content/browser/network_service_instance_impl.cc:652] Network service crashed or was terminated, restarting service.
+total 459256
+drwxr-xr-x   8 runner  staff        256 Dec 28 06:50 .
+drwxr-xr-x  22 runner  staff        704 Dec 28 06:51 ..
+drwxr-xr-x   3 runner  staff         96 Dec 28 06:48 .icon-icns
+-rw-r--r--   1 runner  staff       2410 Dec 28 06:50 builder-debug.yml
+-rw-r--r--@  1 runner  staff  230827266 Dec 28 06:50 DesktopTools-0.14.3-mac.dmg
+-rw-r--r--   1 runner  staff     242252 Dec 28 06:50 DesktopTools-0.14.3-mac.dmg.blockmap
+-rw-r--r--   1 runner  staff        352 Dec 28 06:50 latest-mac.yml
+drwxr-xr-x   3 runner  staff         96 Dec 28 06:48 mac-universal
