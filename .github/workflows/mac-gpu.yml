@@ -14,5 +14,5 @@ jobs:
           gh release download mac-0.14.0 --dir dist
           hdiutil attach -nobrowse -mountpoint /tmp/dmg dist/*.dmg >/dev/null && cp -R "/tmp/dmg/桌面小工具.app" /Applications/
           :
-          sed 's# | tee /dev/tty##' probe/ask.sh > /tmp/ask.sh; time zsh /tmp/ask.sh; echo "=== pasted"; pbpaste
-          sleep 2; pgrep -fl "Contents/MacOS/" | grep -c 桌面 || true
+          ls -d /Applications/*.app | head -40; open -a "Google Chrome" about:blank; open -a "Visual Studio Code" 2>/dev/null || true; sleep 8
+          sed 's# | tee /dev/tty##' probe/ask2.sh > /tmp/ask.sh; time zsh /tmp/ask.sh || true; echo "=== pasted"; pbpaste; echo "=== end"; cat /tmp/dt.log | head -5
