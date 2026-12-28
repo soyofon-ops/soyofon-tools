@@ -1,12 +1,15 @@
-import { createSdkMcpServer, query, tool, type McpServerConfig, type Options, type SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
+import { createSdkMcpServer, deleteSession, query, tool, type McpServerConfig, type Options, type SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
 import { lstatSync, realpathSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join as joinPath, relative, resolve } from 'node:path';
 import { z } from 'zod';
 import { MAX_BOTS, type Ability, type Model } from '../../shared/secretary';
 
+export interface Seen { type: 'image/png' | 'image/jpeg'; data: string }
 export interface Job {
   claude: string;
   prompt: string;
+  /** Looked at together with the prompt. */
+  pictures?: Seen[];
   system: string;
   model: Model;
   ability: Ability;
@@ -74,13 +77,25 @@ export function fence(folder: string, write: boolean, name: string, input: Recor
   return null;
 }
 
+/** The pictures first, each with its number, and then the words about them. */
+export function contentOf(prompt: string, pictures: Seen[] = []): SDKUserMessage['message']['content'] {
+  if (!pictures.length) return prompt;
+  return [
+    ...pictures.flatMap((p, i) => [
+      ...(pictures.length > 1 ? [{ type: 'text' as const, text: `圖 ${i + 1}：` }] : []),
+      { type: 'image' as const, source: { type: 'base64' as const, media_type: p.type, data: p.data } },
+    ]),
+    { type: 'text' as const, text: prompt },
+  ];
+}
+
 /** One question to Claude Code on this computer, from start to finish. */
 export async function run(job: Job): Promise<Outcome> {
   let finish!: () => void;
   const finished = new Promise<void>((r) => { finish = r; });
   // kept open until the answer is there: closing it earlier would cut off the tools that run in this program
   async function* say(): AsyncGenerator<SDKUserMessage> {
-    yield { type: 'user', message: { role: 'user', content: job.prompt }, parent_tool_use_id: null };
+    yield { type: 'user', message: { role: 'user', content: contentOf(job.prompt, job.pictures) }, parent_tool_use_id: null };
     await finished;
   }
   const abortController = new AbortController();
@@ -171,6 +186,11 @@ export async function run(job: Job): Promise<Outcome> {
     job.signal.removeEventListener('abort', stop);
   }
   return { text: join(settled, live).trim(), session, problem: job.signal.aborted ? null : problem };
+}
+
+/** Takes away what Claude Code kept of one talk. */
+export async function forget(session: string, cwd: string): Promise<void> {
+  try { await deleteSession(session, { dir: cwd }); } catch (e) { console.error(e); }
 }
 
 export interface Handed { bot: string; task: string }

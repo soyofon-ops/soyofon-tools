@@ -14,6 +14,7 @@ const SHAPES = {
   trash: <path d="M4 6h12M8 6V4h4v2M6 6l1 11h6l1-11" />,
   undo: <path d="M4 8h8a4 4 0 0 1 0 8H7M7 5L4 8l3 3" />,
   redo: <path d="M16 8H8a4 4 0 0 0 0 8h5M13 5l3 3-3 3" />,
+  picture: <><rect x="3" y="4" width="14" height="12" rx="2" /><circle cx="7.300" cy="8.200" r="1.300" /><path d="M3.500 14.500l4-3.500 2.500 2 3.500-4 3.500 3.500" /></>,
   plan: <path d="M3 4.500h5v5H3zM12 4.500h5v5h-5zM3 15h14M7 13v4" />,
   play: <path d="M6.500 4l9 6-9 6z" fill="currentColor" />,
   pause: <path d="M7 4.500v11M13 4.500v11" strokeWidth="2.400" />,

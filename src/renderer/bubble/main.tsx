@@ -5,8 +5,10 @@ import { outline, stack } from '../../shared/bubble-layout';
 import '../fonts';
 import { Icon } from '../ui/Icon';
 import { Choose, Chosen } from '../ui/Mention';
+import { PickPictures, Shots } from '../ui/Pictures';
 import { useAsk } from '../ui/useAsk';
 import { useMention, type Mentions } from '../ui/useMention';
+import { letGo, sentOf, usePictures, type Draft, type Pictures } from '../ui/usePictures';
 import './bubble.css';
 
 const { bubble: link } = window.api;
@@ -28,21 +30,21 @@ function Own({ back, send }: { back: () => void; send: (t: string) => void }) {
 }
 
 /** What the user wants to say. Enter sends it, but not the Enter that picks a word while writing Chinese. */
-function Say({ v, field, text, to, send }: { v: BubbleView; field: React.RefObject<HTMLTextAreaElement | null>; text: string; to: Mentions; send: () => void }) {
+function Say({ v, field, text, to, pics, picking, send }: { pics: Pictures; picking: (on: boolean) => void; v: BubbleView; field: React.RefObject<HTMLTextAreaElement | null>; text: string; to: Mentions; send: () => void }) {
   useLayoutEffect(() => { const f = field.current; if (f) { f.style.height = 'auto'; f.style.height = `${Math.min(99, f.scrollHeight)}px`; } }, [text]);
   return (
-    <form className="talk" data-area onPointerDown={() => link.type(true)} onSubmit={(e) => { e.preventDefault(); send(); }}>
+    <form className={`talk ${pics.over ? 'over' : ''}`} data-area onPointerDown={() => link.type(true)} onSubmit={(e) => { e.preventDefault(); send(); }}>
       <div className="line">
-        <div className="entry" onMouseDown={(e) => { if (e.target === e.currentTarget) { e.preventDefault(); field.current?.focus(); } }}><Chosen m={to} /><textarea ref={field} rows={1} value={text} maxLength={20000} aria-label={`對${v.name}說`} placeholder={to.chosen.length ? `要${to.chosen.length > 1 ? '它們' : '它'}做什麼？` : v.busy ? '可以先打，說完再送' : `對${v.name}說`} {...to.field}
+        <div className="entry" onMouseDown={(e) => { if (e.target === e.currentTarget) { e.preventDefault(); field.current?.focus(); } }}><Shots p={pics} /><Chosen m={to} /><textarea ref={field} rows={1} value={text} maxLength={20000} aria-label={`對${v.name}說`} placeholder={to.chosen.length ? `要${to.chosen.length > 1 ? '它們' : '它'}做什麼？` : v.busy ? '可以先打，說完再送' : `對${v.name}說`} {...to.field}
           onKeyDown={(e) => {
             if (e.nativeEvent.isComposing || e.keyCode === 229) return;
             if (to.key(e)) return;
             if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } else if (e.key === 'Escape') { e.preventDefault(); link.close(); }
           }} /></div>
         {v.busy ? <button type="button" className="go halt" aria-label="停止" title="停止" onClick={() => window.api.desk.do({ type: 'stop' })}><Icon name="stop" size={18} /></button>
-          : <button className="go" aria-label="送出" title="送出" disabled={!text.trim()}><Icon name="send" size={18} /></button>}
+          : <button className="go" aria-label="送出" title="送出" disabled={pics.pending > 0 || (!text.trim() && !pics.list.length)}><Icon name="send" size={18} /></button>}
       </div>
-      <div className="tips"><span>{to.open ? '選好後直接打字' : v.bots.length ? '@ 選子機器人，Enter 送出' : 'Enter 送出，Esc 收起'}</span><button type="button" aria-label="打開對話視窗" title="打開對話視窗" onClick={() => window.api.send({ type: 'secretary.talk' })}><Icon name="chat" size={16} /></button><button type="button" aria-label="收起" title="收起" onClick={link.close}><Icon name="close" size={16} /></button></div>
+      <div className="tips"><span>{pics.over ? '放開就加進來' : to.open ? '選好後直接打字' : v.bots.length ? '@ 選子機器人，Enter 送出' : 'Enter 送出，Esc 收起'}</span><PickPictures p={pics} size={17} picking={picking} /><button type="button" aria-label="打開對話視窗" title="打開對話視窗" onClick={() => window.api.send({ type: 'secretary.talk' })}><Icon name="chat" size={16} /></button><button type="button" aria-label="收起" title="收起" onClick={link.close}><Icon name="close" size={16} /></button></div>
     </form>
   );
 }
@@ -51,6 +53,7 @@ function Talk() {
   const [v, setV] = useState<BubbleView | null>(null);
   const [own, setOwn] = useState(false);
   const [mine, setMine] = useState('');
+  const [mineSeen, setMineSeen] = useState<Draft[]>([]);
   /** Who that was given to. */
   const [given, setGiven] = useState('');
   const [size, setSize] = useState({ w: 0, h: 0, below: 0 });
@@ -68,9 +71,13 @@ function Talk() {
   useEffect(() => { void link.load().then(setV); return link.on(setV); }, []);
   useEffect(() => { setOwn(false); }, [v?.ask?.id, a.at]);
   // the answer just given stays a moment, so that one sees it was heard
-  useEffect(() => { if (!mine) return; const t = setTimeout(() => setMine(''), 2600); return () => clearTimeout(t); }, [mine]);
+  useEffect(() => { if (!mine && !mineSeen.length) return; const t = setTimeout(() => { setMine(''); setMineSeen([]); }, 2600); return () => clearTimeout(t); }, [mine, mineSeen]);
+  useEffect(() => () => letGo(mineSeen), [mineSeen]);
   const b = v?.bubble;
   const asking = b?.kind === 'ask' && !!a.q;
+  /** The system's window to choose files is open. */
+  const [picking, setPicking] = useState(false);
+  const pics = usePictures(!!v?.input && !asking, () => { link.type(true); field.current?.focus(); });
   // the keyboard is only taken when it was asked for, not when the field comes back after a question
   useEffect(() => {
     if (!v?.input || v.focus === seen.current) return;
@@ -84,14 +91,14 @@ function Talk() {
     return () => { window.removeEventListener('blur', out); window.removeEventListener('focus', back); };
   }, []);
   // left alone with nothing in it and nothing to read, it goes by itself
-  const idle = !!v?.input && left === v.focus && !draft.trim() && !to.chosen.length && b?.kind === 'none' && !v.busy;
+  const idle = !!v?.input && left === v.focus && !draft.trim() && !to.chosen.length && !pics.any && !pics.note && !pics.over && !picking && b?.kind === 'none' && !v.busy;
   // not at once: while a window opens, the keyboard can go back and forth for a moment
   useEffect(() => {
     if (!idle) return;
     const t = setTimeout(() => { if (!document.hasFocus()) link.close(); }, 350);
     return () => clearTimeout(t);
   }, [idle]);
-  const say = () => { const t = draft.trim(); if (!t || v?.busy) return; setMine(t); setGiven(to.chosen.map((x) => x.name).join('、')); setDraft(''); window.api.desk.do({ type: 'say', text: t, ...(to.chosen.length ? { to: to.chosen.map((x) => x.id) } : {}) }); to.clear(); };
+  const say = () => { const t = draft.trim(); if ((!t && !pics.list.length) || pics.pending || v?.busy) return; const along = pics.take(); setMine(t); setMineSeen(along); setGiven(to.chosen.map((x) => x.name).join('、')); setDraft(''); window.api.desk.do({ type: 'say', text: t, ...(along.length ? { pictures: sentOf(along) } : {}), ...(to.chosen.length ? { to: to.chosen.map((x) => x.id) } : {}) }); to.clear(); };
   // measured after every change, and the see-through rest is told to let the mouse pass
   useLayoutEffect(() => {
     const [h, f] = [head.current, foot.current];
@@ -99,10 +106,10 @@ function Talk() {
     setSize((s) => (s.w === next.w && s.h === next.h && s.below === next.below ? s : next));
     link.areas([...(root.current?.querySelectorAll('[data-area]') ?? [])].map((e) => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; }));
   });
-  if (!v || !b || (b.kind === 'none' && !mine && !v.input && !v.news)) return null;
+  if (!v || !b || (b.kind === 'none' && !mine && !mineSeen.length && !v.input && !v.news)) return null;
 
   const { top, at } = stack(v.tip, size.h, size.below, v.height);
-  const pickMine = (t: string) => { setMine(t); setGiven(''); };
+  const pickMine = (t: string) => { setMine(t); setMineSeen([]); setGiven(''); };
   const last = a.at + 1 === a.count;
   const choose = (i: number) => { if (!a.q!.multi && last) pickMine(a.q!.options[i]!.label); a.choose(i); };
   let body: ReactNode = null;
@@ -151,8 +158,9 @@ function Talk() {
             </div>
           </div>
         ))}
+        {!asking && mineSeen.length > 0 && <div className="seen">{mineSeen.map((p) => <img key={p.id} src={p.url} alt="" />)}</div>}
         {!asking && mine && <div className="mine">{given && <small><Icon name="bots" size={14} />交給 {given}</small>}<span>{mine}</span></div>}
-        {!asking && v.input && <Say v={v} field={field} text={draft} to={to} send={say} />}
+        {!asking && v.input && <Say v={v} field={field} text={draft} to={to} pics={pics} picking={setPicking} send={say} />}
         {!asking && v.input && <Choose m={to} />}
       </div>
     </div>

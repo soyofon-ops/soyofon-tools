@@ -82,6 +82,14 @@ button:focus-visible, input:focus-visible { outline: 2px solid #e2ff8c; outline-
 .tips button { display: flex; align-items: center; justify-content: center; width: 30px; height: 28px; padding: 0; border: 0; border-radius: 7px; background: transparent; color: #a8ffe6; }
 .tips button:hover { background: rgba(61, 240, 203, 0.18); }
 .foot { display: flex; flex-direction: column; gap: 10px; }
+.talk .shots { margin: 2px -4px 9px; }
+.talk .shot { width: 50px; height: 50px; }
+.talk .shot button { width: 22px; height: 22px; }
+.talk.over .entry { border-style: dashed; border-color: #3df0cb; background: #0a3a47; }
+.talk.over .tips span { color: #3df0cb; font-weight: 600; }
+.seen { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.seen img { display: block; box-sizing: border-box; width: 64px; height: 64px; object-fit: cover; border: 2px solid rgba(26, 96, 105, 0.95); border-radius: 12px; background: #0b3a47; }
+.game .seen img { border-radius: 0; }
 .mine span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
 .mine small { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 400; color: #a8ffe6; }
 /* four rows: the window ends not far below */

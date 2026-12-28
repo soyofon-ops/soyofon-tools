@@ -1,5 +1,8 @@
 /** What this version brings, in a few words each. It travels with the update and is shown before and after it. */
 export const NOTES: string[] = [
+  '和秘書說話可以附圖了：對話視窗和桌面氣泡都能選檔、直接貼上截圖，或把圖拖進來，一次最多 5 張',
+  '交給子機器人的工作，圖會一起附上；看圖會算進 Claude 用量',
+  '對話視窗裡的圖點一下會放大；按「新對話」時，存在電腦上的圖會一起刪掉',
   '滑鼠移到已選取的語氣上，字不會再看不見；排程裡選子機器人的按鈕也一起修好',
   '對話視窗裡，滑鼠移到選好的子機器人上，底色不會再變得像沒選',
   '設定多了「小工具」頁籤，可以勾選要用時鐘、秘書、FF14 排軸哪幾個；沒勾的會完全關閉，設定和資料都留著',
