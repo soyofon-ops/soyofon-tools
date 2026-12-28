@@ -4,9 +4,9 @@ permissions: { contents: write }
 concurrency: { group: mac-gpu, cancel-in-progress: true }
 jobs:
   gpu:
-    strategy: { fail-fast: false, matrix: { os: [macos-15] } }
+    strategy: { fail-fast: false, matrix: { os: [macos-15, macos-15-intel] } }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 9
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
       - env: { GH_TOKEN: '${{ github.token }}' }
@@ -14,4 +14,12 @@ jobs:
           gh release download mac-0.14.0 --dir dist
           hdiutil attach -nobrowse -mountpoint /tmp/dmg dist/*.dmg >/dev/null && cp -R "/tmp/dmg/桌面小工具.app" /Applications/
           :
-          echo "=== start"; time bash probe/mac-draw-test.sh 2>&1 || true; echo "=== pasted"; pbpaste; echo "=== end"; ls -d /tmp/draw-test* || true
+          echo "=== start"
+          before=$(shasum "/Applications/桌面小工具.app/Contents/Resources/app.asar" | cut -c1-10)
+          TRY="44.13.3 桌面小工具" bash probe/kit/make.sh || echo "exit $?"
+          echo "=== pasted"; pbpaste; sleep 8
+          A="/Applications/桌面小工具.app"; echo "before $before now $(shasum "$A/Contents/Resources/app.asar" | cut -c1-10)"; ls -d /Applications/桌面* /tmp/desktop-tools-make* 2>/dev/null
+          defaults read "$A/Contents/Info" CFBundleShortVersionString; defaults read "$A/Contents/Frameworks/Electron Framework.framework/Resources/Info" CFBundleVersion; codesign --verify --deep --strict "$A" && echo signed
+          ps -axo command | grep "$A" | grep -v grep | cut -c1-120 | head -3; screencapture -x /tmp/s.png
+          echo "=== again, both"; bash probe/kit/make.sh || echo "exit $?"
+          echo "=== end"; pkill -f 桌面小工具 || true
