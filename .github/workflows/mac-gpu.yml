@@ -4,7 +4,7 @@ permissions: { contents: write }
 concurrency: { group: mac-gpu, cancel-in-progress: true }
 jobs:
   gpu:
-    strategy: { fail-fast: false, matrix: { os: [macos-15-intel, macos-15] } }
+    strategy: { fail-fast: false, matrix: { os: [macos-15-intel] } }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 12
     steps:
@@ -14,4 +14,5 @@ jobs:
           gh release download mac-0.14.0 --dir dist
           hdiutil attach -nobrowse -mountpoint /tmp/dmg dist/*.dmg >/dev/null && cp -R "/tmp/dmg/桌面小工具.app" /Applications/
           npm i --no-save --no-package-lock --prefix /tmp/pw playwright-core >/dev/null
+          npm i --no-save --no-package-lock --prefix /tmp/el electron@45.8.2 >/dev/null; (cd /tmp/el/node_modules/electron && node install.js); ls /tmp/el/node_modules/electron/dist
           PLAYWRIGHT=/tmp/pw/node_modules/playwright-core/index.mjs node probe/gpu.mjs 2>&1
