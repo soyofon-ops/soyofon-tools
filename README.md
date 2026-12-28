@@ -7,6 +7,7 @@
 - 發新版：改 `package.json` 的版本和 `src/shared/notes.ts`，推到 `main`。GitHub Actions（`.github/workflows/update.yml`）會測試、做更新檔、放到 `updates` 分支，程式一小時內會自己下載好
 - `npm run dist:update -- <私鑰>`：手動做更新檔 `dist/DesktopTools-update.zip`。沒有私鑰也能做；從「下載」資料夾自動找到的檔案要有簽章，從這個 repo 拿的不用
 - `npm run dist:win`：打包 Windows 版到 `dist/`。在 Linux 或 macOS 上打包前，先執行 `npm i --no-save --force @koromix/koffi-win32-x64@3.5.1`
+- Mac 版：把 `main` 推到 `mac` 分支。`.github/workflows/mac.yml` 會打包 `.dmg`、在 Intel 和 Apple 晶片的 Mac 上實際打開檢查（`scripts/mac-check.*`），都沒問題才放到 Releases，截圖在 `mac-check-*` 分支。只有要給完整程式時才需要；平常的更新檔兩邊通用。沒有 Apple 開發者帳號，所以第一次打開要手動允許
 - `node --experimental-strip-types scripts/replay.ts <錄製資料夾>`：把錄下來的圖示重新判斷一次
 
 - `src/shared`：不碰畫面的計算（時鐘尺寸、遊戲時間、設定檔、看轉圈）
