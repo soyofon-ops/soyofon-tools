@@ -4,7 +4,7 @@ import { FIGURE_HIGH, FIGURE_LOW } from '../../shared/figure-layout';
 import type { AppState } from '../../shared/types';
 import type { Desk } from '../../shared/secretary';
 import type { Stage } from '../figure/stage';
-import { useStage } from '../figure/useStage';
+import { useStage, type Failure } from '../figure/useStage';
 import { Icon } from '../ui/Icon';
 import { Row, Segments } from '../ui/controls';
 import { useDesk } from './useDesk';
@@ -160,9 +160,15 @@ function Numbers({ f, s, stage }: { f: Figure; s: FigureSettings; stage: Stage |
   );
 }
 
+const FAILED: Record<Failure['kind'], string> = {
+  core: 'Live2D 的顯示元件沒有啟動，模型本身沒有問題。再試一次，還是不行就重新下載元件。',
+  webgl: '這台電腦的繪圖加速（WebGL）打不開，所以畫不出模型。重新開機或更新系統後再試。',
+  model: '這個模型打不開，可能是檔案不完整，或版本比顯示元件新。',
+};
+
 export function FigurePage({ app }: { app: AppState }) {
   const desk = useDesk();
-  const { box, stage, state } = useStage(desk, undefined, (_, w, h) => setRatio(h / w));
+  const { box, stage, state, why, again } = useStage(desk, undefined, (_, w, h) => setRatio(h / w));
   const [ratio, setRatio] = useState(1.4);
   const [tab, setTab] = useState<'look' | 'faces' | 'params'>('look');
   const [sure, setSure] = useState(false);
@@ -177,7 +183,12 @@ export function FigurePage({ app }: { app: AppState }) {
         <div className="fitting">
           <div className="mirror">
             <div className="glass"><div ref={box} style={{ width: Math.min(232, 331 / ratio), height: Math.min(331, 232 * ratio) }} onPointerMove={(e) => { const r = e.currentTarget.getBoundingClientRect(); stage?.look(((e.clientX - r.left) / r.width) * 2 - 1, ((e.clientY - r.top) / r.height) * 2 - 1); }} onPointerLeave={() => stage?.look(0, 0)} onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); stage?.click(e.clientX - r.left, e.clientY - r.top); }} /></div>
-            {state !== 'ready' && <p className="hint" role="status">{state === 'failed' ? '這個模型打不開，可能是檔案不完整，或版本比顯示元件新。' : '正在載入…'}</p>}
+            {state === 'loading' && <p className="hint" role="status">正在載入…</p>}
+            {state === 'failed' && why && <div className="failed" role="alert">
+              <p>{FAILED[why.kind]}</p>
+              <div className="buttons"><button onClick={again}>再試一次</button>{why.kind === 'core' && <button disabled={!!desk.loading} onClick={() => act({ type: 'core.fetch' })}>重新下載元件</button>}</div>
+              <small>{why.detail}</small>
+            </div>}
             <button className={`line ${sure ? 'danger' : 'soft'}`} onBlur={() => setSure(false)} onClick={() => { if (sure) act({ type: 'look.reset' }); setSure(!sure); }}>{sure ? '確定全部還原' : '全部還原'}</button>
           </div>
           <div className="knobs">

@@ -8,17 +8,42 @@ type Engine = typeof import('untitled-pixi-live2d-engine/cubism');
 type Model = InstanceType<Engine['Live2DModel']>;
 type Inner = InstanceType<Engine['CubismInternalModel']>;
 
+/** Why nothing can be drawn, where that is known. */
+export class Trouble extends Error {
+  readonly kind: 'core' | 'webgl';
+  constructor(kind: 'core' | 'webgl', message: string) { super(message); this.kind = kind; }
+}
+
+const PATIENCE = 20_000;
+/**
+ * Live2D's part starts on its own time after it is loaded. The drawing part waits for it a fifth of a second only, and
+ * once that was too short it never tries again.
+ */
+async function coreReady(): Promise<void> {
+  let last: unknown = 'no answer';
+  for (const from = performance.now(); performance.now() - from < PATIENCE;) {
+    try {
+      const v = (globalThis as unknown as { Live2DCubismCore?: { Version: { csmGetVersion: () => number } } }).Live2DCubismCore?.Version.csmGetVersion();
+      if (typeof v === 'number' && v > 0) return;
+    } catch (e) { last = e; }
+    await new Promise((ok) => setTimeout(ok, 15));
+  }
+  throw new Trouble('core', `Cubism Core does not start: ${last instanceof Error ? last.message : String(last)}`);
+}
+
 let engine: Promise<Engine> | null = null;
 /** Live2D's own part has to be there before the drawing part is read. */
 function begin(): Promise<Engine> {
   engine ??= (async () => {
     await new Promise<void>((ok, no) => {
       const s = document.createElement('script');
-      s.src = 'figure://core/core.js';
+      // after a failure it may be another file by now
+      s.src = `figure://core/core.js?${Date.now()}`;
       s.onload = () => ok();
-      s.onerror = () => no(new Error('core'));
+      s.onerror = () => no(new Trouble('core', 'Cubism Core cannot be read'));
       document.head.append(s);
     });
+    await coreReady();
     loadTextures.config!.preferWorkers = false;
     const e = await import('untitled-pixi-live2d-engine/cubism');
     extensions.add(e.Live2DPlugin);
@@ -80,7 +105,7 @@ export class Stage {
     this.started ??= (async () => {
       await this.app.init({ backgroundAlpha: 0, antialias: true, preference: 'webgl', autoDensity: true, resolution: window.devicePixelRatio, width: this.box.clientWidth || 1, height: this.box.clientHeight || 1 });
       if (this.gone) { this.app.destroy(true); return; }
-      if (this.app.renderer.type !== RendererType.WEBGL) throw new Error('no webgl');
+      if (this.app.renderer.type !== RendererType.WEBGL) throw new Trouble('webgl', 'no WebGL');
       this.app.canvas.style.display = 'block';
       this.box.append(this.app.canvas);
       this.watcher.observe(this.box);

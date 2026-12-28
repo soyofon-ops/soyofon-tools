@@ -209,3 +209,7 @@ small.path { overflow-wrap: anywhere; }
 .editend { position: sticky; bottom: -24px; display: flex; align-items: center; gap: 14px; margin: -8px 0 -24px; padding: 14px 0 20px; background: #052430; box-shadow: 0 -1px #154550; }
 .editend span { flex: 1; text-align: right; font-size: 14px; color: #b9ddd7; }
 .editend .full { padding: 0 26px; }
+.failed { margin-top: 10px; font-size: 14px; line-height: 1.6; color: #ffb8a7; }
+.failed p { margin: 0 0 10px; }
+.failed .buttons { flex-wrap: wrap; margin: 0 0 8px; }
+.failed small { display: block; font-size: 12px; line-height: 1.5; color: #9fd0c9; overflow-wrap: anywhere; user-select: text; }

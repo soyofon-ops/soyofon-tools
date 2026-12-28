@@ -60,7 +60,7 @@ function Secretary() {
   const [inner, setInner] = useState(window.innerHeight);
   const [hover, setHover] = useState<{ on: boolean; low: boolean }>({ on: false, low: false });
   const [pointing, setPointing] = useState(false);
-  const { box, stage, state } = useStage(desk, ROOM, measured);
+  const { box, stage, state, why } = useStage(desk, ROOM, measured);
   useWords(stage);
   const press = useRef<{ x: number; y: number; at: number } | null>(null);
   useEffect(() => {
@@ -107,7 +107,7 @@ function Secretary() {
       {state !== 'ready' && (
         <div className="blank" style={{ left: 10, width: wide - 20, bottom: 20 }}>
           <b>{name}</b>
-          <p>{state === 'loading' ? '正在換上模型…' : state === 'failed' ? '這個模型打不開，換一個試試。' : desk.figures.length ? '還差 Live2D 的顯示元件。' : '還沒有 Live2D 模型。'}</p>
+          <p>{state === 'loading' ? '正在換上模型…' : state === 'failed' ? (why?.kind === 'core' ? 'Live2D 的顯示元件沒有啟動。' : why?.kind === 'webgl' ? '這台電腦的繪圖加速打不開。' : '這個模型打不開。') : desk.figures.length ? '還差 Live2D 的顯示元件。' : '還沒有 Live2D 模型。'}</p>
           {state !== 'loading' && <p className="soft">滑鼠移過來，按人物圖示去設定。</p>}
         </div>
       )}
