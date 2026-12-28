@@ -42,6 +42,7 @@ build() { # 版本 程式名稱 → $APP
     plutil -replace CFBundleName -string "$new" "$APP/Contents/Frameworks/$old.app/Contents/Info.plist"
     mv "$APP/Contents/Frameworks/$old.app" "$APP/Contents/Frameworks/$new.app"
   done
+  plutil -remove ElectronAsarIntegrity "$p" 2>/dev/null
   rm -f "$APP/Contents/Resources/default_app.asar" "$APP/Contents/Resources/electron.icns"
   cp "$HERE/app.asar" "$HERE/icon.icns" "$APP/Contents/Resources/"
   xattr -cr "$APP"
@@ -49,7 +50,8 @@ build() { # 版本 程式名稱 → $APP
 }
 
 look() { # app → STATE：打開 12 秒，看繪圖行程在不在、有沒有被關掉
-  local x="$1/Contents/MacOS/$(defaults read "$1/Contents/Info" CFBundleExecutable)" pid line
+  local x pid line
+  x="$1/Contents/MacOS/$(ls "$1/Contents/MacOS" | head -1)"
   "$x" --enable-logging=stderr </dev/null >"$T/log" 2>&1 &
   pid=$!; disown
   sleep 12
