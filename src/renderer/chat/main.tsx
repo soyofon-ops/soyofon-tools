@@ -15,7 +15,9 @@ import { useMention } from '../ui/useMention';
 import { letGo, sentOf, usePictures } from '../ui/usePictures';
 import './chat.css';
 import { History } from './History';
+import { Talks } from './Talks';
 import { Text } from './Text';
+import type { TalkLine } from '../../shared/talks';
 
 const act = window.api.desk.do;
 const settings = (page: SettingsPage) => window.api.send({ type: 'settings.open', page });
@@ -132,7 +134,7 @@ function Works({ works }: { works: Work[] }) {
   );
 }
 
-function Team({ desk, chat, chosen, pick, unread, history, show }: { desk: Desk; chat: Chat; chosen: (id: string) => boolean; pick: (id: string) => void; unread: number; history: boolean; show: (history: boolean) => void }) {
+function Team({ desk, chat, chosen, pick, unread, history, show, talks, showTalks }: { talks: boolean; showTalks: (on: boolean) => void; desk: Desk; chat: Chat; chosen: (id: string) => boolean; pick: (id: string) => void; unread: number; history: boolean; show: (history: boolean) => void }) {
   const works = chat.busy ? chat.messages.at(-1)?.parts.flatMap((p) => (p.type === 'works' ? p.works : [])) ?? [] : [];
   const usable = ready(desk.settings.bots);
   return (
@@ -156,6 +158,7 @@ function Team({ desk, chat, chosen, pick, unread, history, show }: { desk: Desk;
       </ul>
       {!desk.settings.bots.length && <p className="none">還沒有子機器人。新增後，秘書就能把工作分出去。</p>}
       <button className="plain records" aria-pressed={history} onClick={() => show(!history)}><Icon name={history ? 'chat' : 'clock'} /><span>{history ? '回到對話' : '排程紀錄'}</span>{!history && unread > 0 && <em aria-label={`${unread} 份還沒看`}>{unread}</em>}</button>
+      <button className="plain" aria-pressed={talks} onClick={() => showTalks(!talks)}><Icon name={talks ? 'chat' : 'folder'} />{talks ? '回到對話' : '其他對話'}</button>
       <button className="plain" onClick={() => settings('bots')}><Icon name={desk.settings.bots.length ? 'sliders' : 'plus'} />{desk.settings.bots.length ? '新增或修改' : '新增子機器人'}</button>
     </aside>
   );
@@ -170,6 +173,8 @@ function Talk() {
   const [sure, setSure] = useState(false);
   const [runs, setRuns] = useState<RunLine[]>([]);
   const [history, setHistory] = useState(false);
+  const [talks, setTalks] = useState(false);
+  const [from, setFrom] = useState<TalkLine | null>(null);
   /** The report the next words are about. */
   const [about, setAbout] = useState<RunLine | null>(null);
   const list = useRef<HTMLDivElement>(null);
@@ -200,8 +205,8 @@ function Talk() {
   const ideas = ready(desk.settings.bots).length ? ['幫我比較三款降噪耳機，分頭查價格和評價', '把這週要做的事排成一張表', '先寫一封請假信，再請人挑錯'] : ['把這週要做的事排成一張表', '幫我寫一封請假信', '解釋一下什麼是複利'];
   return (
     <div className={`room ${app.secretary.bubble}`}>
-      <Team desk={desk} chat={chat} unread={runs.filter((r) => !r.seen && r.end !== null).length} history={history} show={setHistory} chosen={to.has} pick={(id) => { if (!history || !to.has(id)) to.flip(id); setHistory(false); setTimeout(() => field.current?.focus()); }} />
-      {history ? <History desk={desk} runs={runs} ask={(r) => { setAbout(r); setHistory(false); low.current = true; }} /> : <main>
+      <Team desk={desk} chat={chat} unread={runs.filter((r) => !r.seen && r.end !== null).length} history={history} show={(on) => { setTalks(false); setHistory(on); }} talks={talks} showTalks={(on) => { setHistory(false); setTalks(on); }} chosen={to.has} pick={(id) => { if (!history || !to.has(id)) to.flip(id); setHistory(false); setTimeout(() => field.current?.focus()); }} />
+      {talks ? <Talks name={name} ask={(t) => { setFrom(t); setAbout(null); setTalks(false); low.current = true; }} /> : history ? <History desk={desk} runs={runs} ask={(r) => { setAbout(r); setHistory(false); low.current = true; }} /> : <main>
         <header className="top">
           <div className="grow"><h1>{name}</h1><p>{status}</p></div>
           {chat.messages.length > 0 && <button className={`plain ${sure ? 'sure' : ''}`} disabled={chat.busy} onClick={() => { if (!sure) setSure(true); else { setSure(false); act({ type: 'fresh' }); } }}><Icon name={sure ? 'trash' : 'plus'} />{sure ? '清掉這段對話？再按一次' : '新對話'}</button>}
@@ -219,6 +224,7 @@ function Talk() {
           {chat.messages.map((m, i) => <Said key={m.id} zoom={setZoomed} m={m} name={name} live={asked && i === chat.messages.length - 1 ? a : null} />)}
         </div>
         {about && !asked && <p className="about"><Icon name="clock" size={16} /><span>接著問 {about.name} {fullTime(about.at)} 的報告</span><button aria-label="不問這份了" title="不問這份了" onClick={() => setAbout(null)}><Icon name="close" size={16} /></button></p>}
+        {from && !asked && <p className="about"><Icon name="chat" size={16} /><span>接著問「{from.title}」這段對話</span><button aria-label="不問這段了" title="不問這段了" onClick={() => setFrom(null)}><Icon name="close" size={16} /></button></p>}
         <form onSubmit={(e) => { e.preventDefault(); say(); }}>
           {!asked && <Choose m={to} wide />}
           <div className="entry" onMouseDown={(e) => { if (e.target === e.currentTarget) { e.preventDefault(); field.current?.focus(); } }}>{!asked && <Shots p={pics} />}{!asked && <Chosen m={to} />}<div className="write"><textarea ref={field} autoFocus rows={1} aria-label={`對${name}說`} placeholder={asked ? '或自己說…' : to.chosen.length ? `要${to.chosen.length > 1 ? '它們' : '它'}做什麼？` : ready(desk.settings.bots).length ? `對${name}說，輸入 @ 選子機器人` : `對${name}說…`} value={draft} {...(asked ? { onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => setDraft(e.target.value) } : to.field)}

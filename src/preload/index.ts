@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import { CH } from '../shared/channels';
+import type { TalkLine, TalkView } from '../shared/talks';
 import type { GcdEvent } from '../shared/gcd';
 import type { Beat, MonitorView } from '../shared/monitor';
 import type { Chat, Cue, Desk, DeskCommand } from '../shared/secretary';
@@ -54,6 +55,11 @@ const api = {
     savePicture: (job: string, skill: string, data: string): Promise<boolean> => ipcRenderer.invoke(CH.pictureSave, job, skill, data),
     clearPictures: (job: string): Promise<void> => ipcRenderer.invoke(CH.pictureClear, job),
     onPage: (fn: (page: 'plan' | 'skills') => void) => on(CH.rotationPage, fn),
+  },
+  talks: {
+    list: (): Promise<TalkLine[]> => ipcRenderer.invoke('talks.list'),
+    read: (id: string): Promise<TalkView | null> => ipcRenderer.invoke('talks.read', id),
+    open: (id: string) => ipcRenderer.send('talks.open', id),
   },
   desk: {
     load: (): Promise<Desk> => ipcRenderer.invoke(CH.deskGet),
