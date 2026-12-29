@@ -158,7 +158,7 @@ function Team({ desk, chat, chosen, pick, unread, history, show, talks, showTalk
       </ul>
       {!desk.settings.bots.length && <p className="none">還沒有子機器人。新增後，秘書就能把工作分出去。</p>}
       <button className="plain records" aria-pressed={history} onClick={() => show(!history)}><Icon name={history ? 'chat' : 'clock'} /><span>{history ? '回到對話' : '排程紀錄'}</span>{!history && unread > 0 && <em aria-label={`${unread} 份還沒看`}>{unread}</em>}</button>
-      <button className="plain" aria-pressed={talks} onClick={() => showTalks(!talks)}><Icon name={talks ? 'chat' : 'folder'} />{talks ? '回到對話' : '其他對話'}</button>
+      <button className="plain" aria-pressed={talks} onClick={() => showTalks(!talks)}><Icon name={talks ? 'chat' : 'folder'} />{talks ? '回到對話' : '最近項目'}</button>
       <button className="plain" onClick={() => settings('bots')}><Icon name={desk.settings.bots.length ? 'sliders' : 'plus'} />{desk.settings.bots.length ? '新增或修改' : '新增子機器人'}</button>
     </aside>
   );
