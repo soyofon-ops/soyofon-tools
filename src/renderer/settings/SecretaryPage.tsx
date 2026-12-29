@@ -118,6 +118,7 @@ export function FigureWindowPage({ app }: { app: AppState }) {
         <Row label="滑鼠穿透" note="點得到後面的東西。發問時的選項還是可以點" on={w.through} onChange={(through) => set({ through })} />
         <Row label="永遠置頂" on={w.pinned} onChange={(pinned) => set({ pinned })} />
         <Row label="把說的話顯示在角色旁邊" note="關掉後只有發問時才會出現" on={w.words} onChange={(words) => set({ words })} />
+        <Row label="提醒時響一聲" note="關掉後，時間到只會跳出氣泡或系統通知" on={w.chime} onChange={(chime) => set({ chime })} />
         <Row label="子機器人做事時顯示飛碟" note="幾個在做事就飛幾台，做完就離開" on={w.ufos} onChange={(ufos) => set({ ufos })} />
         <div className="slider"><label htmlFor="sec-op"><span>不透明度</span><span>{w.opacity}%</span></label><input id="sec-op" type="range" min="30" max="100" step="5" value={w.opacity} onChange={(e) => set({ opacity: Number(e.target.value) })} /></div>
         <div className="row"><div className="grow">重設位置與大小<small>找不到時，移回主螢幕右下角</small></div><button className="line" onClick={() => window.api.send({ type: 'secretary.reset' })}>重設</button></div>

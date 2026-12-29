@@ -1,8 +1,9 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import type { Chat, Desk, Message, Reminder, Work } from '../../shared/secretary';
+import type { Chat, Desk, Message, Work } from '../../shared/secretary';
 import { overflows, ready, wordsOf } from '../../shared/secretary';
-import { fullTime, left, nearDay, timeOf, type Card, type RunLine } from '../../shared/schedule';
+import { fullTime, nearDay, timeOf, type Card, type RunLine } from '../../shared/schedule';
+import { left, type Reminder } from '../../shared/remind';
 import type { Picture } from '../../shared/pictures';
 import type { AppState, SettingsPage } from '../../shared/types';
 import '../fonts';
@@ -106,7 +107,7 @@ function Said({ m, name, live, zoom }: { zoom: (p: Picture) => void;  m: Message
   const busy = m.state === 'writing';
   const last = m.parts.at(-1);
   // while helpers are out or a question waits, that says enough
-  const still = busy && !live && (!last || last.type === 'ask' || (last.type === 'works' && !last.works.some((w) => w.state === 'working' || w.state === 'waiting')));
+  const still = busy && !live && (!last || last.type === 'ask' || (last.type === 'remind' && !m.parts.some((p) => p.type === 'text')) || (last.type === 'works' && !last.works.some((w) => w.state === 'working' || w.state === 'waiting')));
   return (
     <article className="her" aria-label={`${name}說`}>
       <h3 className="who">{name}</h3>
@@ -126,14 +127,15 @@ function Said({ m, name, live, zoom }: { zoom: (p: Picture) => void;  m: Message
 
 /** A reminder she set, with the time that is left. */
 function Remind({ r }: { r: Reminder }) {
-  const [now, setNow] = useState(Date.now());
-  useEffect(() => { if (r.state !== 'set') return; const t = setInterval(() => setNow(Date.now()), 5000); return () => clearInterval(t); }, [r.state]);
+  const [, again] = useState(0);
+  const now = Date.now();
+  useEffect(() => { if (r.state !== 'set') return; const t = setInterval(() => again((n) => n + 1), 5000); return () => clearInterval(t); }, [r.state]);
   return (
     <section className="remind" data-state={r.state} aria-label="提醒">
       <Icon name="bell" />
       <time>{timeOf(r.at)}</time>
-      <span><b>{r.what}</b><small>{r.state === 'told' ? '提醒過了' : r.state === 'off' ? '已取消' : `${nearDay(r.at, now)}，${left(r.at - now)}`}</small></span>
-      {r.state === 'set' && <button className="line">取消</button>}
+      <span><b>{r.what}</b><small>{r.state === 'due' ? '時間到了' : r.state === 'told' ? '提醒過了' : r.state === 'off' ? '已取消' : `${nearDay(r.at, now)}，${left(r.at - now)}`}</small></span>
+      {r.state === 'set' && <button className="line" aria-label={`取消提醒：${r.what}`} onClick={() => act({ type: 'remind.off', id: r.id })}>取消</button>}
     </section>
   );
 }

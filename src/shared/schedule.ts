@@ -224,12 +224,3 @@ export const plannedRules = (her: { name: string; style: string; callMe: string 
   `- 最後交出的內容，最前面先寫一段給使用者聽的話，放在 <說> 和 </說> 中間，60 個字以內、純文字：直接說結果裡最要緊的一兩件事，沒有新東西就說沒有。這段由秘書「${her.name}」說出來${her.callMe ? `，她稱呼使用者「${her.callMe}」` : ''}，她的語氣是：${her.style.slice(0, 300) || '自然'}`,
   '- </說> 後面接完整的報告。',
 ].join('\n');
-
-/** How long until then, in words. */
-export function left(ms: number): string {
-  const min = Math.ceil(ms / 60_000);
-  if (min <= 1) return '不到 1 分鐘';
-  if (min < 60) return `還有 ${min} 分鐘`;
-  const h = Math.floor(min / 60);
-  return h >= 24 ? `還有 ${Math.floor(h / 24)} 天` : `還有 ${h} 小時${min % 60 ? ` ${min % 60} 分` : ''}`;
-}

@@ -4,13 +4,14 @@ import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync
 import { basename, join, relative, isAbsolute } from 'node:path';
 import { cleanFigureSettings, usualSettings, type Figure, type FigureSettings } from '../../shared/figure';
 import {
-  ALWAYS, askStep, NEVER, ONCE, botPrompt, cleanBot, cleanMessages, cleanPersona, cleanQuestions, cleanSettings, compose, doing, explain, MAX_BOTS, EFFORTS, MODELS, newBot, onlyFor, readMood, ready, secretaryPrompt, strayed, waiting, withHistory,
+  ALWAYS, askStep, NEVER, ONCE, botPrompt, cleanBot, cleanMessages, cleanPersona, cleanQuestions, cleanSettings, compose, doing, explain, MAX_BOTS, EFFORTS, MODELS, newBot, onlyFor, readMood, ready, renewed, secretaryPrompt, strayed, waiting, withHistory,
   type Answered, type Ask, type Bot, type Chat, type Cue, type Desk as DeskView, type DeskCommand, type Link, type Message, type Settings, type Work,
 } from '../../shared/secretary';
 import {
   cleanPlan, cleanRuns, cleanWhen, fullTime, lacks, lineOf, MAX_PLANS, newPlan, nextTimes, plannedRules, readTime, sayWhen, splitSpoken, timeOf, timeText,
   type Card, type News, type Plan, type Run, type RunLine,
 } from '../../shared/schedule';
+import { cleanReminders, comingOf, cut, dueOf, LATER, MAX_REMINDERS, momentOf, ring, spoken, tidy, whenOf, type Reminder, type RemindWish } from '../../shared/remind';
 import { LEAVE, pickHue, type Ufo } from '../../shared/fleet';
 import { aboutPictures, cleanSent, mediaOf, NO_WORDS, withPictures, type Picture } from '../../shared/pictures';
 import { NO_USAGE, readUsage, type Usage } from '../../shared/usage';
@@ -82,13 +83,15 @@ export class Desk {
   private reading: string | null = null;
   /** Reports she has not told of yet. */
   private untold: string[] = [];
+  private reminders: Reminder[];
   private awake: number | null = null;
 
   constructor(out: Out) {
     this.out = out;
     this.settings = cleanSettings(this.keepBroken('settings.json'));
     const chat = this.keepBroken('chat.json') as { messages?: unknown; session?: unknown } | null;
-    this.messages = cleanMessages(chat?.messages);
+    this.reminders = tidy(cleanReminders(this.keepBroken('reminders.json')), Date.now());
+    this.messages = cleanMessages(chat?.messages).map((m) => renewed(m, this.reminders));
     this.session = typeof chat?.session === 'string' ? chat.session : null;
     this.figures = figures.all(this.figureRoot);
     if (!this.figures.some((f) => f.id === this.settings.figure)) this.settings.figure = this.figures[0]?.id ?? null;
@@ -107,6 +110,7 @@ export class Desk {
 
   /** From here on the clock counts. */
   begin(): void {
+    setInterval(() => { if (!this.resting) this.remind(ring(this.reminders, Date.now())); }, 1000);
     setInterval(() => { if (!this.resting) this.agenda.tick(); }, 5000);
     powerMonitor.on('resume', () => this.agenda.woke(Date.now() + 20_000));
   }
@@ -158,13 +162,45 @@ export class Desk {
   report(id: string): string | null { return this.agenda.runs.find((r) => r.id === id)?.report ?? null; }
   /** What she should say now, the oldest first. */
   get news(): News | null {
+    const [due, ...more] = this.due;
+    // what cannot wait comes before any report
+    if (due) return { id: due.id, from: `${whenOf(due.at, Date.now())} 的提醒`, text: spoken(due, Date.now()), good: true, more: more.length, remind: true };
     const r = this.agenda.runs.find((x) => x.id === this.untold[0]);
     if (!r) return null;
     const good = r.state === 'done';
     return { id: r.id, from: `${r.name}的排程，${timeOf(r.due ?? r.at)}`, text: good ? r.say || `${r.name}做完了，報告在這裡。` : `${r.name}這次沒做完：${r.why || '沒有正常完成'}。`, good, more: this.untold.length - 1 };
   }
+  /** Reminders whose time has come and that wait for an answer. */
+  get due(): Reminder[] { return this.resting ? [] : dueOf(this.reminders); }
+  /** The reminders are now like this: the talk shows it, and she speaks up or goes quiet. */
+  private remind(all: Reminder[]): void {
+    if (all === this.reminders) return;
+    this.reminders = tidy(all, Date.now());
+    this.messages = this.messages.map((m) => renewed(m, this.reminders));
+    // at once: the program may be closed right after
+    this.tellChat(true);
+    this.flush();
+    this.out.news();
+  }
+  private turn(id: string, from: Reminder['state'][], patch: Partial<Reminder>): boolean {
+    if (!this.reminders.some((r) => r.id === id && from.includes(r.state))) return false;
+    this.remind(this.reminders.map((r) => (r.id === id ? { ...r, ...patch } : r)));
+    return true;
+  }
+  private newReminder(w: RemindWish, asked: number): Reminder | string {
+    const now = Date.now();
+    if (comingOf(this.reminders).length >= MAX_REMINDERS) return `最多 ${MAX_REMINDERS} 個提醒，請使用者先取消一些。`;
+    const what = cut.what(w.what);
+    if (!what) return '沒寫要提醒什麼，沒有設。';
+    const at = momentOf(w, asked, now);
+    if (typeof at === 'string') return at;
+    const r: Reminder = { id: randomUUID().slice(0, 8), what, say: cut.say(w.say), at, state: 'set', late: false };
+    this.remind([...this.reminders, r]);
+    return r;
+  }
+
   /** Told in another way, so the bubble need not. It still counts as unread. */
-  passed(id: string): void { this.untold = this.untold.filter((x) => x !== id); }
+  passed(id: string): void { if (this.turn(id, ['due'], { state: 'told' })) return; this.untold = this.untold.filter((x) => x !== id); }
   private heard(id: string): void { this.untold = this.untold.filter((x) => x !== id); this.agenda.see(id); this.out.news(); }
 
   private tell(): void { this.save(); this.out.desk(this.view()); this.out.changed(); }
@@ -187,6 +223,7 @@ export class Desk {
     writeJson(join(this.root, 'settings.json'), this.settings);
     writeJson(join(this.root, 'chat.json'), { session: this.session, messages: this.messages.slice(-200) });
     writeJson(join(this.root, 'runs.json'), this.agenda.runs);
+    writeJson(join(this.root, 'reminders.json'), this.reminders);
     const f = this.figure();
     if (f && this.look) figures.keepLook(this.figureRoot, f, this.look);
   }
@@ -236,6 +273,9 @@ export class Desk {
       case 'run.stop': this.agenda.stop(c.id); break;
       case 'run.open': this.reading = c.id; this.heard(c.id); this.out.openChat(); this.tell(); break;
       case 'run.seen': this.heard(c.id); break;
+      case 'remind.seen': this.turn(c.id, ['due'], { state: 'told' }); break;
+      case 'remind.later': this.turn(c.id, ['due'], { state: 'set', at: Date.now() + LATER, late: false }); break;
+      case 'remind.off': this.turn(c.id, ['set'], { state: 'off' }); break;
       case 'run.opened': this.reading = null; this.tell(); break;
       case 'say': void this.say(c.text, c.about, c.to, c.pictures, c.talk); break;
       case 'stop': this.busy?.abort(); break;
@@ -486,7 +526,7 @@ export class Desk {
     const mine: Message = { id: randomUUID(), who: 'me', parts: text ? [{ type: 'text', text }] : [], at: Date.now(), state: 'done', problem: null, ...(of ? { about: `${of.name} ${fullTime(of.at)} 的報告` } : other ? { about: `對話「${other.title}」` } : {}), ...(only.length ? { to: only.map((b) => b.name) } : {}), ...(pictures.length ? { pictures } : {}) };
     let hers: Message = { id: randomUUID(), who: 'her', parts: [], at: Date.now(), state: 'writing', problem: null };
     this.messages = [...past, mine, hers].slice(-200);
-    const put = (patch: Partial<Message>, now = false) => { hers = { ...hers, ...patch }; this.messages = this.messages.map((m) => (m.id === hers.id ? hers : m)); this.tellChat(now); };
+    const put = (patch: Partial<Message>, now = false) => { hers = renewed({ ...hers, ...patch }, this.reminders); this.messages = this.messages.map((m) => (m.id === hers.id ? hers : m)); this.tellChat(now); };
     this.tellChat(true);
     this.out.cue({ type: 'begin' });
     this.out.changed();
@@ -495,8 +535,9 @@ export class Desk {
     let marks: Parameters<typeof compose>[1] = [];
     const works: Work[][] = [];
     const asks: Answered[][] = [];
+    const reminds: Reminder[] = [];
     const show = (now = false) => {
-      const parts = compose(raw, marks, works, asks);
+      const parts = compose(raw, marks, works, asks, reminds);
       put({ parts }, now);
       this.out.cue({ type: 'said', texts: parts.flatMap((p) => (p.type === 'text' ? [p.text] : [])) });
     };
@@ -538,8 +579,16 @@ export class Desk {
       };
       const had = new Set<string>();
       const ask = (prompt: string, resume: string | null) => run({
-        claude: this.claude!, prompt, pictures: seen, system: secretaryPrompt(this.settings, new Date(), this.agenda.runs), model: this.settings.model, effort: this.settings.effort, ability: this.settings.web ? 'web' : 'think', cwd: this.room, signal: stop.signal, resume, keep: true, onText, onTool, onAsk,
-        ...(names.length ? { servers: { desk: deskServer(names, {
+        claude: this.claude!, prompt, pictures: seen, system: secretaryPrompt(this.settings, new Date(), this.agenda.runs, this.reminders), model: this.settings.model, effort: this.settings.effort, ability: this.settings.web ? 'web' : 'think', cwd: this.room, signal: stop.signal, resume, keep: true, onText, onTool, onAsk,
+        servers: { desk: deskServer(names, {
+          remind: (w) => {
+            const r = this.newReminder(w, mine.at);
+            if (typeof r === 'string') return r;
+            reminds.push(r);
+            show(true);
+            return `設好了，id 是 ${r.id}。${fullTime(r.at)} 會用氣泡提醒使用者。`;
+          },
+          unremind: (id) => (this.turn(id, ['set'], { state: 'off' }) ? '取消了。' : '沒有這個還沒到的提醒。'),
           assign: async (jobs) => {
             const no = only.length ? strayed(only, jobs.map((j) => this.helper(j.bot, only))) : null;
             if (no) return no;
@@ -554,7 +603,7 @@ export class Desk {
           },
           schedule: async (w) => (only.length ? strayed(only, [this.helper(w.bot, only)]) : null) ?? this.propose(w, stop.signal, asks, show, only),
           pause: (id) => this.pause(id),
-        }) } } : {}),
+        }) },
       });
       let r = await ask(this.session ? words : withHistory(past, words), this.session);
       // the talk is kept by Claude Code, which tidies up old ones

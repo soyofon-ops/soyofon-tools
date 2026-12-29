@@ -42,9 +42,15 @@ export class BubbleWindow {
 
   constructor(needs: Needs) { this.needs = needs; }
 
+  /** A reminder does not wait until she is done talking, only until an answer that is being typed is sent. */
+  private get urgent(): News | null { const n = this.needs.news(); return n?.remind && !(this.bubble.kind === 'ask' && this.typing) ? n : null; }
+  /** The reminder that stands there now. */
+  get ringing(): string | null { return this.open ? this.urgent?.id ?? null : null; }
+
   view(): BubbleView | null {
     const p = this.place;
-    return p && { bubble: this.bubble, ask: this.needs.ask(), news: this.bubble.kind === 'none' ? this.needs.news() : null, side: p.side, tip: p.tip, height: p.height, input: this.input, focus: this.focus, ...this.needs.looks() };
+    const urgent = this.urgent;
+    return p && { bubble: urgent ? { kind: 'none' } : this.bubble, ask: this.needs.ask(), news: urgent ?? (this.bubble.kind === 'none' ? this.needs.news() : null), side: p.side, tip: p.tip, height: p.height, input: this.input, focus: this.focus, ...this.needs.looks() };
   }
 
   show(b: Bubble): void { this.bubble = b; this.update(); }
@@ -62,7 +68,7 @@ export class BubbleWindow {
     if (!frame) this.input = false;
     // between what was just sent and her first thought there is nothing to show for a moment: going away for that would flicker
     const between = this.bubble.kind === 'none' && this.needs.words() && this.needs.looks().busy;
-    const wanted = !!frame && (this.input || between || (this.bubble.kind === 'none' && !!this.needs.news()) || (this.bubble.kind === 'ask' ? !!this.needs.ask() : this.bubble.kind !== 'none' && this.needs.words()));
+    const wanted = !!frame && (this.input || !!this.urgent || between || (this.bubble.kind === 'none' && !!this.needs.news()) || (this.bubble.kind === 'ask' ? !!this.needs.ask() : this.bubble.kind !== 'none' && this.needs.words()));
     if (!wanted) { this.hide(); return; }
     this.follow();
     const at = this.place!;

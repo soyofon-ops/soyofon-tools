@@ -1,3 +1,4 @@
+import type { RemindWish } from '../../shared/remind';
 import { createSdkMcpServer, deleteSession, query, tool, type McpServerConfig, type Options, type SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
 import { isAbsolute } from 'node:path';
 import { z } from 'zod';
@@ -253,18 +254,31 @@ const WISH = {
 };
 export type Wish = z.infer<z.ZodObject<typeof WISH>>;
 
+const REMIND = {
+  what: z.string().min(1).describe('要提醒的事，幾個字，例如「關火」'),
+  say: z.string().min(1).describe('時間到時你要對使用者說的一句話，用你的語氣，30 個字以內、純文字、不加心情標記，例如「時間到了，該關火囉！」'),
+  minutes: z.number().positive().optional().describe('幾分鐘後。使用者說多久以後時用，半分鐘是 0.5，兩小時是 120'),
+  time: z.string().optional().describe('幾點，HH:MM，24 小時制。使用者說幾點時用'),
+  date: z.string().optional().describe('哪一天，YYYY-MM-DD，和 time 一起用。沒給就是下一次到那個時間'),
+};
+
 /** What she can do in this program. */
-export const deskServer = (names: string[], does: { assign: (jobs: Handed[]) => Promise<string>; schedule: (w: Wish) => Promise<string>; pause: (id: string) => string }): McpServerConfig => {
+export const deskServer = (names: string[], does: { remind: (w: RemindWish) => string; unremind: (id: string) => string; assign: (jobs: Handed[]) => Promise<string>; schedule: (w: Wish) => Promise<string>; pause: (id: string) => string }): McpServerConfig => {
   const said = (text: string) => ({ content: [{ type: 'text' as const, text }] });
   const who = `子機器人的名字：${names.join('、')}`;
   return createSdkMcpServer({
     name: 'desk', version: '1.0.0', alwaysLoad: true,
     tools: [
+      tool('remind', '到時間提醒使用者一件事，只提醒一次。馬上就設好，不用先問。', REMIND, async (a) => said(does.remind(a))),
+      tool('cancel_reminder', '取消一個還沒到的提醒。', { id: z.string() }, async (a) => said(does.unremind(a.id))),
+      // the rest is done by helpers
+      ...(names.length ? [
       tool('assign', '把工作交給子機器人。可以一次交給好幾個，它們同時進行，全部做完才會回報告。',
         { jobs: z.array(z.object({ bot: z.string().describe(who), task: z.string().describe('完整的工作內容，要能單獨看懂') })).min(1).max(MAX_BOTS) },
         async (a) => said(await does.assign(a.jobs))),
       tool('schedule', '新增排程，或改現有的排程：到時間由子機器人自動做。會先拿給使用者看，他同意才算數。一次一個。', { ...WISH, bot: z.string().describe(who) }, async (a) => said(await does.schedule(a))),
       tool('pause_schedule', '停掉一個現有的排程。', { id: z.string() }, async (a) => said(does.pause(a.id))),
+      ] : []),
     ],
   });
 };

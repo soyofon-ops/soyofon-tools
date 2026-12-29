@@ -14,6 +14,23 @@ import './figure.css';
 import type { Stage } from './stage';
 import { useStage } from './useStage';
 
+/** Two soft notes, like a small bell. */
+function chime(): void {
+  const c = new AudioContext();
+  [880, 1318.5].forEach((hz, i) => {
+    const at = c.currentTime + 0.03 + i * 0.17;
+    const [tone, loud] = [c.createOscillator(), c.createGain()];
+    tone.frequency.value = hz;
+    loud.gain.setValueAtTime(0, at);
+    loud.gain.linearRampToValueAtTime(0.16, at + 0.012);
+    loud.gain.exponentialRampToValueAtTime(0.0005, at + 1.1);
+    tone.connect(loud).connect(c.destination);
+    tone.start(at);
+    tone.stop(at + 1.15);
+  });
+  setTimeout(() => void c.close(), 1800);
+}
+
 /** Keeps time for what she says: the bubble's words and her mouth go by the same clock. */
 function useWords(stage: Stage | null) {
   const now = useRef(stage);
@@ -30,6 +47,7 @@ function useWords(stage: Stage | null) {
         else if (c.type === 'works') s.work(c.works);
         else if (c.type === 'ask') s.question(c.ask ? c.ask.questions[0]!.question : null);
         else if (c.type === 'end') s.end();
+        else if (c.type === 'chime') chime();
         else s.clear();
       }),
       window.api.bubble.onNext(() => { if (!s.next()) window.api.send({ type: 'secretary.talk' }); }),

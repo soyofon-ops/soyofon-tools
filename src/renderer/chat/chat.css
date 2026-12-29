@@ -220,6 +220,6 @@ main { position: relative; }
 .remind b { display: block; font-weight: 600; line-height: 1.45; color: #f1fffb; overflow-wrap: anywhere; }
 .remind small { display: block; font-size: 13px; color: #9fd0c9; }
 .remind .line { flex: none; }
-.remind:not([data-state='set']) > svg, .remind:not([data-state='set']) time, .remind:not([data-state='set']) b { color: #9fd0c9; }
+.remind:is([data-state='told'], [data-state='off']) :is(svg, time, b) { color: #9fd0c9; }
 .remind[data-state='off'] b { text-decoration: line-through; }
-.game .remind { border-radius: 0; }
+.game .remind, .game .remind .line { border-radius: 0; }

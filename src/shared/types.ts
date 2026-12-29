@@ -79,6 +79,8 @@ export interface FigureWindow {
   words: boolean;
   /** Shows the helpers at work as small saucers over her. */
   ufos: boolean;
+  /** A soft sound when it is time for a reminder. */
+  chime: boolean;
   bubble: BubbleStyle;
   /** A click on her opens the bubble to type in. */
   tap: boolean;

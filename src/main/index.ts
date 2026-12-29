@@ -12,6 +12,8 @@ import { JOBS } from '../shared/rotation/jobs';
 import { Judge, type Beat, type MonitorView } from '../shared/monitor';
 import { cleanClock, cleanFigureWindow, cleanMonitor, cleanTools, cleanTrack, toolOf, type Saved } from '../shared/settings';
 import { ready, type Cue, type DeskCommand } from '../shared/secretary';
+import { spoken } from '../shared/remind';
+import { timeOf } from '../shared/schedule';
 import { pulledTrack, trackLayout, Transport, tuneOf } from '../shared/track';
 import type { AppState, CheckId, ClockSettings, Command, FigureWindow, MonitorSettings, Rect, Region, SettingsPage, ToolId, TrackKey, TrackSettings } from '../shared/types';
 import type { Moment, Shown } from '../preload';
@@ -374,21 +376,50 @@ let noticed = '';
 let announced = '';
 function tellNews(): void {
   if (!state || !bubble || !state.tools.secretary) return;
+  tellDue();
   const n = desk.news;
-  const key = n ? `${n.id} ${n.more}` : '';
+  // a reminder that had to wait for an answer being typed comes up after it
+  const key = n ? `${n.id} ${n.more} ${bubble.ringing ?? ''}` : '';
   if (n && state.hideInFullscreen && coveredByFullscreen) return;
   if (!n || (state.secretary.visible && state.secretary.words)) {
     if (key !== announced && (!n || bubble.placed)) { announced = key; bubble.update(); }
     return;
   }
   desk.passed(n.id);
-  noticed = n.id;
-  if (process.platform === 'win32') tray?.displayBalloon({ iconType: 'none', title: n.from, content: n.text });
+  notify(n.from, n.text, n.id);
+}
+/** Said by the system. A click opens the report, if there is one. */
+function notify(title: string, body: string, report: string, silent = false): void {
+  noticed = report;
+  if (process.platform === 'win32') tray?.displayBalloon({ iconType: 'none', title, content: body, noSound: silent });
   else if (Notification.isSupported()) {
-    notice = new Notification({ title: n.from, body: n.text });
-    notice.on('click', () => desk.do({ type: 'run.open', id: n.id }));
+    notice = new Notification({ title, body, silent });
+    notice.on('click', () => { if (report) desk.do({ type: 'run.open', id: report }); });
     notice.show();
   }
+}
+
+/** Reminders that were already called out, with the time they were for: one put off is called out again. */
+const rung = new Set<string>();
+/** A reminder that nobody notices is worth nothing: it makes a sound once, and where the bubble cannot be seen the system says it. */
+function tellDue(): void {
+  const covered = state.hideInFullscreen && coveredByFullscreen;
+  const beside = state.secretary.visible && state.secretary.words;
+  let sound = false;
+  for (const r of desk.due) {
+    const key = `${r.id} ${r.at}`;
+    if (rung.has(key)) continue;
+    // she is only just coming up
+    if (beside && !covered && !figure.win?.isVisible()) continue;
+    rung.add(key);
+    sound = true;
+    // on a Mac nothing tells whether something in full screen hides her
+    if (!beside || covered || (state.hideInFullscreen && process.platform === 'darwin')) notify(`${timeOf(r.at)} 的提醒`, spoken(r, Date.now()), '', true);
+    // hidden by a game she still says it afterwards. Put away, that was all
+    if (!beside) desk.passed(r.id);
+  }
+  if (!sound || !state.secretary.chime) return;
+  if (figure.win?.isVisible()) cue({ type: 'chime' }); else shell.beep();
 }
 
 let eyes: NodeJS.Timeout | null = null;
