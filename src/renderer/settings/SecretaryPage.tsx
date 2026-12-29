@@ -11,7 +11,8 @@ import { useDesk, useDraft } from './useDesk';
 const act = window.api.desk.do;
 const set = (patch: Partial<FigureWindow>) => window.api.send({ type: 'secretary.set', patch });
 const persona = (patch: Partial<Persona>) => act({ type: 'persona', patch });
-export const MODEL_NAMES: { id: Model; name: string }[] = [{ id: 'auto', name: '照帳號預設' }, { id: 'haiku', name: 'Haiku' }, { id: 'sonnet', name: 'Sonnet' }, { id: 'opus', name: 'Opus' }];
+export const MODEL_NAMES: { id: Model; name: string }[] = [{ id: 'auto', name: '照帳號預設' }, { id: 'haiku', name: 'Haiku' }, { id: 'sonnet', name: 'Sonnet' }, { id: 'opus', name: 'Opus' }, { id: 'fable', name: 'Fable' }];
+export const FABLE_NOTE = 'Fable 最聰明，也最耗用量。Max 方案每週額度最多一半能用在它；超過以後，或是 Pro 方案，會改扣要另外付費的用量點數，而且不會先問你。';
 
 const BUBBLES: { id: BubbleStyle; name: string }[] = [{ id: 'glass', name: '透光氣泡' }, { id: 'game', name: '遊戲選項' }];
 const Sample = ({ style }: { style: BubbleStyle }) => (
@@ -97,6 +98,7 @@ export function LinkPage() {
       <section>
         <h2>回答</h2>
         <div className="row"><div className="grow">模型<small>子機器人沒有另外指定時也用這個</small></div><div className="pick wide"><Segments label="模型" value={desk.settings.model} options={MODEL_NAMES} onChange={(model) => act({ type: 'set', patch: { model } })} /></div></div>
+        {desk.settings.model === 'fable' && <p className="hint under model">{FABLE_NOTE}</p>}
         <Row label="秘書也能自己上網查" note="關著時，要查資料的事會交給能上網的子機器人" on={desk.settings.web} onChange={(web) => act({ type: 'set', patch: { web } })} />
       </section>
     </>

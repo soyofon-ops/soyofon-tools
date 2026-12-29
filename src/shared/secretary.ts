@@ -4,7 +4,7 @@ import type { WorkLine } from './speaker';
 import { cleanPictures, type Picture, type Sent } from './pictures';
 import { MOODS, type Figure, type FigureSettings, type Mood } from './figure';
 
-export type Model = 'auto' | 'haiku' | 'sonnet' | 'opus';
+export type Model = 'auto' | 'haiku' | 'sonnet' | 'opus' | 'fable';
 /** What a helper without a folder of its own may do besides thinking. */
 export type Ability = 'think' | 'web';
 
@@ -135,7 +135,7 @@ const words = (v: unknown, d: string, max: number) => (typeof v === 'string' ? [
 const one = <T extends string>(v: unknown, all: readonly T[], d: T): T => (all.includes(v as T) ? (v as T) : d);
 const flag = (v: unknown, d: boolean) => (typeof v === 'boolean' ? v : d);
 const path = (v: unknown) => (typeof v === 'string' && v.length < 2000 ? v : null);
-export const MODELS = ['auto', 'haiku', 'sonnet', 'opus'] as const;
+export const MODELS = ['auto', 'haiku', 'sonnet', 'opus', 'fable'] as const;
 const ABILITIES = ['think', 'web'] as const;
 const MODES = ['manual', 'edits', 'plan', 'auto'] as const;
 
