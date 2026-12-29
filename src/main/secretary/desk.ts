@@ -586,7 +586,7 @@ export class Desk {
             if (typeof r === 'string') return r;
             reminds.push(r);
             show(true);
-            return `設好了，id 是 ${r.id}。${fullTime(r.at)} 會用氣泡提醒使用者。`;
+            return `設好了，時間是 ${fullTime(r.at)}。（id：${r.id}，只在取消時用，不用告訴使用者）`;
           },
           unremind: (id) => (this.turn(id, ['set'], { state: 'off' }) ? '取消了。' : '沒有這個還沒到的提醒。'),
           assign: async (jobs) => {
@@ -767,7 +767,7 @@ export class Desk {
     if (said !== yes && said !== edit) return `還沒有排。使用者說：「${said}」。如果是要調整，照他的意思改好再用一次這個工具。`;
     const kept: Plan = { ...p, since: Date.now(), draft: said === edit, on: said === yes };
     this.plans([...this.settings.plans.filter((x) => x.id !== p.id), kept]);
-    if (said === yes) return `排好了，id 是 ${p.id}。下一次是 ${card.first}。${p.tell ? '做完會用氣泡告訴使用者。' : ''}`;
+    if (said === yes) return `排好了，下一次是 ${card.first}。${p.tell ? '做完你會告訴使用者結果。' : '做完不會主動告訴使用者，除非沒完成。'}（id：${p.id}，不用告訴使用者）`;
     this.editing = p.id;
     this.tell();
     this.out.openPlans();

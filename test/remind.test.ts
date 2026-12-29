@@ -101,7 +101,7 @@ describe('from asking to being reminded', () => {
   afterEach(() => { vi.useRealTimers(); });
   it('is set, called out, put off, and heard', async () => {
     const { d, say, cards, news, kept } = await desk();
-    expect(await say((t) => t.remind({ what: '關火', say: '該關火囉！', minutes: 10 }))).toMatch(/^設好了/);
+    expect(await say((t) => t.remind({ what: '關火', say: '該關火囉！', minutes: 10 }))).toMatch(/^設好了(?!.*氣泡)/);
     expect(cards()).toMatchObject([{ what: '關火', state: 'set' }]);
     expect(kept()).toHaveLength(1);
     const id = cards()[0]!.id;
