@@ -232,3 +232,19 @@ small.path { overflow-wrap: anywhere; }
 .pickers .now { flex: none; font-size: 14px; color: #a8ffe6; }
 .pickers li[data-off] .now { color: #9fd0c9; }
 .asksure { display: flex; align-items: center; gap: 10px; margin: 0 18px 16px; padding: 12px 14px; border-radius: 8px; background: #0a3a47; font-size: 14px; color: #f1fffb; }
+.usagehead { display: flex; align-items: center; gap: 12px; margin-bottom: 4px; }
+.usagehead h2 { margin: 0; }
+.plantag { padding: 1px 9px; border: 1px solid #2c6f7a; border-radius: 10px; font-size: 12px; line-height: 1.6; color: #cfeee7; }
+.usagehead .when { flex: 1; text-align: right; font-size: 13px; color: #9fd0c9; font-variant-numeric: tabular-nums; }
+.meter { padding: 11px 0 13px; font-variant-numeric: tabular-nums; }
+.meter + .meter { border-top: 1px solid #154550; }
+.meter div { display: flex; align-items: baseline; gap: 10px; }
+.meter b { font-weight: 500; color: #f1fffb; }
+.meter small { flex: 1; font-size: 13px; color: #9fd0c9; }
+.meter em { display: inline-flex; align-items: center; align-self: center; gap: 5px; font-style: normal; font-size: 13px; color: #ffd27a; }
+.meter[data-level='full'] em { color: #ffb8a7; }
+.meter div > span { font-weight: 600; color: #f1fffb; }
+.track { display: block; height: 8px; margin-top: 8px; border-radius: 4px; overflow: hidden; background: #174a55; }
+.track i { display: block; height: 100%; border-radius: 4px; background: #3df0cb; }
+.meter[data-level='near'] .track i { background: #ffd27a; }
+.meter[data-level='full'] .track i { background: #ff9f8a; }

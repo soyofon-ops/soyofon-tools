@@ -203,6 +203,28 @@ export async function run(job: Job): Promise<Outcome> {
   return { text: join(settled, live).trim(), session, problem: job.signal.aborted ? null : problem };
 }
 
+/** Asks Claude Code how much of the plan is used. Nothing is said to Claude, so asking uses nothing up. */
+export async function askUsage(claude: string, cwd: string): Promise<unknown> {
+  const abortController = new AbortController();
+  const { signal } = abortController;
+  const over = new Promise<never>((_, no) => signal.addEventListener('abort', () => no(new Error('Claude Code took too long')), { once: true }));
+  over.catch(() => { /* seen below, or no longer of interest */ });
+  const timer = setTimeout(() => abortController.abort(), 30_000);
+  // a talk in which nothing is ever said
+  async function* silence(): AsyncGenerator<SDKUserMessage> { await over.catch(() => {}); }
+  const q = query({ prompt: silence(), options: {
+    pathToClaudeCodeExecutable: claude, cwd, abortController, settingSources: [], strictMcpConfig: true, tools: [], persistSession: false,
+    env: { ...process.env, CLAUDE_AGENT_SDK_CLIENT_APP: 'desktop-tools' },
+  } });
+  try {
+    return await Promise.race([q.usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET({ skipBehaviors: true }), over]);
+  } finally {
+    clearTimeout(timer);
+    q.close();
+    abortController.abort();
+  }
+}
+
 /** Takes away what Claude Code kept of one talk. */
 export async function forget(session: string, cwd: string): Promise<void> {
   try { await deleteSession(session, { dir: cwd }); } catch (e) { console.error(e); }

@@ -5,6 +5,7 @@ import { outline } from '../../shared/bubble-layout';
 import type { AppState, BubbleStyle, FigureWindow } from '../../shared/types';
 import { Row, Segments } from '../ui/controls';
 import { Shortcut } from './Shortcut';
+import { UsageSection } from './Usage';
 import { useDesk, useDraft } from './useDesk';
 
 const act = window.api.desk.do;
@@ -92,6 +93,7 @@ export function LinkPage() {
   return (
     <>
       <Connection desk={desk} />
+      <UsageSection desk={desk} />
       <section>
         <h2>回答</h2>
         <div className="row"><div className="grow">模型<small>子機器人沒有另外指定時也用這個</small></div><div className="pick wide"><Segments label="模型" value={desk.settings.model} options={MODEL_NAMES} onChange={(model) => act({ type: 'set', patch: { model } })} /></div></div>

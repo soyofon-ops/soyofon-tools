@@ -34,6 +34,7 @@ const SHAPES = {
   send: <path d="M3 10l14-6-5 13-2.500-5.500z" />,
   stop: <rect x="5.500" y="5.500" width="9" height="9" rx="1" fill="currentColor" />,
   folder: <path d="M2.500 5h5l1.500 2h8.500v8.500h-15z" />,
+  warn: <path d="M10 3.500l7.500 13h-15zM10 8.500v3.500M10 14.300v.1" />,
   check: <path d="M4 10.500l4 4 8-9" />,
 };
 

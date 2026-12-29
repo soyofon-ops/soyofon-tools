@@ -13,9 +13,10 @@ import {
 } from '../../shared/schedule';
 import { LEAVE, pickHue, type Ufo } from '../../shared/fleet';
 import { aboutPictures, cleanSent, mediaOf, NO_WORDS, withPictures, type Picture } from '../../shared/pictures';
+import { NO_USAGE, readUsage, type Usage } from '../../shared/usage';
 import { writeJson } from '../store';
 import { Agenda } from './agenda';
-import { deskServer, forget, run, type Handed, type Job, type Seen, type Step, type Wish } from './claude';
+import { askUsage, deskServer, forget, run, type Handed, type Job, type Seen, type Step, type Wish } from './claude';
 import { account, findClaude } from './cli';
 import { Crew } from './crew';
 import * as figures from './figures';
@@ -49,6 +50,7 @@ const readJson = (p: string): unknown => { try { return JSON.parse(readFileSync(
 export class Desk {
   settings: Settings;
   private link: Link = { state: 'unknown' };
+  private usage: Usage = NO_USAGE;
   private claude: string | null = null;
   private figures: Figure[];
   private look: FigureSettings | null = null;
@@ -145,7 +147,7 @@ export class Desk {
 
   // ---- what the windows see
 
-  view(): DeskView { return { settings: this.settings, link: this.link, figures: this.figures, look: this.look, core: existsSync(this.core), loading: this.loading, problem: this.problem, editing: this.editing, reading: this.reading }; }
+  view(): DeskView { return { settings: this.settings, link: this.link, usage: this.usage, figures: this.figures, look: this.look, core: existsSync(this.core), loading: this.loading, problem: this.problem, editing: this.editing, reading: this.reading }; }
   chat(): Chat { return { messages: this.messages, busy: !!this.busy, ask: this.asking?.ask ?? null }; }
   get ask(): Ask | null { return this.asking?.ask ?? null; }
   get working(): boolean { return !!this.busy; }
@@ -216,6 +218,7 @@ export class Desk {
       case 'core.fetch': void this.fetchCore(); break;
       case 'core.pick': void this.pickFile('選 live2dcubismcore.min.js', [{ name: 'Cubism Core', extensions: ['js'] }]).then((p) => { if (p) this.takeCore(readFileSync(p, 'utf8')); }); break;
       case 'link.check': void this.check(); break;
+      case 'usage.check': void this.checkUsage(); break;
       case 'link.login': void this.login(); break;
       case 'link.pick': void this.pickFile('選 Claude Code 的執行檔', process.platform === 'win32' ? [{ name: 'claude', extensions: ['exe'] }] : []).then((p) => { if (p) { this.settings = { ...this.settings, claude: p }; void this.check(); } }); break;
       case 'answer': if (this.asking && c.id === this.asking.ask.id && Array.isArray(c.answers) && c.answers.length === this.asking.ask.questions.length && c.answers.every((a) => typeof a === 'string' && a.trim())) this.asking.done(c.answers.map((a) => a.trim().slice(0, 5000))); break;
@@ -381,7 +384,21 @@ export class Desk {
     }
     if (turn !== this.checking) return;
     this.link = link;
+    // the numbers belong to whoever was signed in
+    if (link.state !== 'ready') this.usage = { ...NO_USAGE, busy: this.usage.busy };
     this.tell();
+  }
+
+  private async checkUsage(): Promise<void> {
+    const { claude } = this;
+    if (!claude || this.link.state !== 'ready' || this.usage.busy) return;
+    this.usage = { ...this.usage, busy: true };
+    this.out.desk(this.view());
+    let got: Usage | null = null;
+    try { mkdirSync(this.room, { recursive: true }); got = readUsage(await askUsage(claude, this.room), Date.now()); } catch (e) { console.error(e); }
+    const link = this.link.state;
+    this.usage = link !== 'ready' && link !== 'checking' ? NO_USAGE : got ?? { ...this.usage, busy: false, failed: true };
+    this.out.desk(this.view());
   }
 
   /** Opens Claude Code's own sign-in in a terminal window. Nothing of it passes through this program. */

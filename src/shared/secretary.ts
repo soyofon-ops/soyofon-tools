@@ -1,4 +1,5 @@
 import { cleanPlans, fullTime, outcome, sayFully, type Card, type Plan, type Run, type When } from './schedule';
+import type { Usage } from './usage';
 import type { WorkLine } from './speaker';
 import { cleanPictures, type Picture, type Sent } from './pictures';
 import { MOODS, type Figure, type FigureSettings, type Mood } from './figure';
@@ -56,6 +57,7 @@ export interface Chat { messages: Message[]; busy: boolean; ask: Ask | null }
 export interface Desk {
   settings: Settings;
   link: Link;
+  usage: Usage;
   figures: Figure[];
   /** Of the model she wears. */
   look: FigureSettings | null;
@@ -82,6 +84,7 @@ export type DeskCommand =
   | { type: 'figure.folder' } | { type: 'figure.zip' } | { type: 'figure.link'; url: string } | { type: 'figure.remove'; id: string }
   | { type: 'core.fetch' } | { type: 'core.pick' }
   | { type: 'link.check' } | { type: 'link.login' } | { type: 'link.pick' }
+  | { type: 'usage.check' }
   | { type: 'answer'; id: string; answers: string[] }
   | { type: 'plan.add' }
   | { type: 'plan.set'; id: string; patch: Partial<Omit<Plan, 'id' | 'when' | 'since' | 'draft'>> & { when?: Partial<When> } }
