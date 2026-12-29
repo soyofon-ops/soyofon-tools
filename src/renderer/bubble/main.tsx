@@ -125,7 +125,11 @@ function Talk() {
   }
   else if (v.news) {
     const n = v.news;
-    body = <>
+    body = n.remind ? <>
+      <div className="from"><span className="name">{v.name}</span><span><Icon name="bell" size={14} />{n.from}</span></div>
+      <p className="due">{n.text}</p>
+      <div className="acts"><button className="go" data-area>知道了</button><button data-area>5 分鐘後再說</button>{n.more > 0 && <small>還有 {n.more} 個</small>}</div>
+    </> : <>
       <div className="from"><span className="name">{v.name}</span><span><Icon name="clock" size={14} />{n.from}</span></div>
       <p>{n.text}</p>
       <div className="acts"><button className="go" data-area onClick={() => window.api.desk.do({ type: 'run.open', id: n.id })}>{n.good ? '看完整報告' : '看是怎麼了'}</button><button data-area onClick={() => window.api.desk.do({ type: 'run.seen', id: n.id })}>知道了</button>{n.more > 0 && <small>還有 {n.more} 份</small>}</div>

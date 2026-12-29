@@ -45,8 +45,10 @@ export interface Question { question: string; header: string; options: { label: 
 /** Questions she is waiting for. */
 export interface Ask { id: string; questions: Question[]; /** A plan she wants to make, to be looked at first. */ plan?: Card }
 export interface Answered { question: string; answer: string | null; plan?: Card; code?: string; note?: string }
+/** Something she will say at a set time. */
+export interface Reminder { id: string; what: string; at: number; state: 'set' | 'told' | 'off' }
 /** An answer in the order it came: words, work that was handed out, and questions. */
-export type Part = { type: 'text'; text: string } | { type: 'works'; works: Work[] } | { type: 'ask'; asks: Answered[] };
+export type Part = { type: 'text'; text: string } | { type: 'works'; works: Work[] } | { type: 'ask'; asks: Answered[] } | { type: 'remind'; remind: Reminder };
 export interface Message { id: string; who: 'me' | 'her'; parts: Part[]; at: number; state: 'writing' | 'done' | 'stopped' | 'failed'; problem: string | null; /** The report it is about, in a few words. */ about?: string; /** The names of the helpers the user chose for it. */ to?: string[]; pictures?: Picture[] }
 
 export type Link =

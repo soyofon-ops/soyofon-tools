@@ -1,8 +1,8 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import type { Chat, Desk, Message, Work } from '../../shared/secretary';
+import type { Chat, Desk, Message, Reminder, Work } from '../../shared/secretary';
 import { overflows, ready, wordsOf } from '../../shared/secretary';
-import { fullTime, type Card, type RunLine } from '../../shared/schedule';
+import { fullTime, left, nearDay, timeOf, type Card, type RunLine } from '../../shared/schedule';
 import type { Picture } from '../../shared/pictures';
 import type { AppState, SettingsPage } from '../../shared/types';
 import '../fonts';
@@ -112,6 +112,7 @@ function Said({ m, name, live, zoom }: { zoom: (p: Picture) => void;  m: Message
       <h3 className="who">{name}</h3>
       {m.parts.map((p, i) => (
         p.type === 'text' ? <div key={i} className="says"><Text>{p.text}</Text></div>
+          : p.type === 'remind' ? <Remind key={i} r={p.remind} />
           : p.type === 'works' ? <Works key={i} works={p.works} />
             : live && i === m.parts.length - 1 ? <Fragment key={i}><Choices a={live} plan={p.asks[0]?.plan} /></Fragment>
               : <Fragment key={i}>{p.asks.map((x, k) => <Fragment key={k}>{x.plan && <PlanCard c={x.plan} />}<div className="says"><Text>{x.plan ? lastLine(x.question) : x.question}</Text><Step code={x.code} note={x.note} /></div>{x.answer !== null ? <div className="reply">{x.answer}</div> : <p className="aside">這題沒有回答。</p>}</Fragment>)}</Fragment>
@@ -120,6 +121,20 @@ function Said({ m, name, live, zoom }: { zoom: (p: Picture) => void;  m: Message
       {m.state === 'stopped' && <p className="aside">你停止了這次回覆。</p>}
       {m.problem && <p className="problem">{m.problem}{/設定/.test(m.problem) && <button className="line" onClick={() => settings('link')}>開啟設定</button>}</p>}
     </article>
+  );
+}
+
+/** A reminder she set, with the time that is left. */
+function Remind({ r }: { r: Reminder }) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => { if (r.state !== 'set') return; const t = setInterval(() => setNow(Date.now()), 5000); return () => clearInterval(t); }, [r.state]);
+  return (
+    <section className="remind" data-state={r.state} aria-label="提醒">
+      <Icon name="bell" />
+      <time>{timeOf(r.at)}</time>
+      <span><b>{r.what}</b><small>{r.state === 'told' ? '提醒過了' : r.state === 'off' ? '已取消' : `${nearDay(r.at, now)}，${left(r.at - now)}`}</small></span>
+      {r.state === 'set' && <button className="line">取消</button>}
+    </section>
   );
 }
 

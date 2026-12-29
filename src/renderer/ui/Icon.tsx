@@ -5,6 +5,7 @@ const SHAPES = {
   sliders: <><path d="M3 6h6M13 6h4M3 14h3M10 14h7" /><circle cx="11" cy="6" r="2" /><circle cx="8" cy="14" r="2" /></>,
   close: <path d="M5 5l10 10M15 5L5 15" />,
   clock: <><circle cx="10" cy="10" r="7" /><path d="M10 6v4l3 2" /></>,
+  bell: <path d="M5 13.500V9a5 5 0 0 1 10 0v4.500l1.500 1.500h-13zM8.300 17.200h3.400M10 4V2.800" />,
   power: <path d="M10 3v7M6 5.500a6.500 6.500 0 1 0 8 0" />,
   left: <path d="M12 4l-6 6 6 6" />,
   right: <path d="M8 4l6 6-6 6" />,

@@ -212,3 +212,14 @@ main { position: relative; }
 .onward { flex: none; display: flex; align-items: center; gap: 10px; box-sizing: border-box; width: 100%; max-width: 752px; margin: 0 auto; padding: 14px 26px 20px; }
 .onward p { flex: 1; min-width: 0; margin: 0; font-size: 13px; color: #9fd0c9; }
 .onward .line { height: 46px; padding: 0 16px; border-radius: 10px; }
+
+.remind { display: flex; align-items: center; gap: 12px; box-sizing: border-box; width: min(400px, 92%); min-height: 60px; padding: 9px 12px 9px 16px; border: 1px solid #1d5560; border-radius: 10px; background: #04202b; }
+.remind > svg { flex: none; color: #e2ff8c; }
+.remind time { flex: none; font-size: 20px; font-weight: 600; color: #f1fffb; font-variant-numeric: tabular-nums; }
+.remind span { flex: 1; min-width: 0; }
+.remind b { display: block; font-weight: 600; line-height: 1.45; color: #f1fffb; overflow-wrap: anywhere; }
+.remind small { display: block; font-size: 13px; color: #9fd0c9; }
+.remind .line { flex: none; }
+.remind:not([data-state='set']) > svg, .remind:not([data-state='set']) time, .remind:not([data-state='set']) b { color: #9fd0c9; }
+.remind[data-state='off'] b { text-decoration: line-through; }
+.game .remind { border-radius: 0; }
