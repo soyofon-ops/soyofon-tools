@@ -4,7 +4,7 @@ import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync
 import { basename, join, relative, isAbsolute } from 'node:path';
 import { cleanFigureSettings, usualSettings, type Figure, type FigureSettings } from '../../shared/figure';
 import {
-  ALWAYS, askStep, NEVER, ONCE, botPrompt, cleanBot, cleanMessages, cleanPersona, cleanQuestions, cleanSettings, compose, doing, explain, MAX_BOTS, MODELS, newBot, onlyFor, readMood, ready, secretaryPrompt, strayed, waiting, withHistory,
+  ALWAYS, askStep, NEVER, ONCE, botPrompt, cleanBot, cleanMessages, cleanPersona, cleanQuestions, cleanSettings, compose, doing, explain, MAX_BOTS, EFFORTS, MODELS, newBot, onlyFor, readMood, ready, secretaryPrompt, strayed, waiting, withHistory,
   type Answered, type Ask, type Bot, type Chat, type Cue, type Desk as DeskView, type DeskCommand, type Link, type Message, type Settings, type Work,
 } from '../../shared/secretary';
 import {
@@ -277,9 +277,10 @@ export class Desk {
 
   private bots(bots: Bot[]): void { this.settings = { ...this.settings, bots }; this.tell(); }
 
-  private set(p: Partial<Pick<Settings, 'model' | 'web' | 'figure'>>): void {
+  private set(p: Partial<Pick<Settings, 'model' | 'effort' | 'web' | 'figure'>>): void {
     const s = { ...this.settings };
     if (p.model && MODELS.includes(p.model)) s.model = p.model;
+    if (p.effort && EFFORTS.includes(p.effort)) s.effort = p.effort;
     if (typeof p.web === 'boolean') s.web = p.web;
     const other = p.figure !== undefined && p.figure !== s.figure && this.figures.some((f) => f.id === p.figure);
     if (other) { this.saver ??= setTimeout(() => this.flush(), 500); this.flush(); s.figure = p.figure!; }
@@ -511,7 +512,7 @@ export class Desk {
       };
       const had = new Set<string>();
       const ask = (prompt: string, resume: string | null) => run({
-        claude: this.claude!, prompt, pictures: seen, system: secretaryPrompt(this.settings, new Date(), this.agenda.runs), model: this.settings.model, ability: this.settings.web ? 'web' : 'think', cwd: this.room, signal: stop.signal, resume, keep: true, onText, onTool, onAsk,
+        claude: this.claude!, prompt, pictures: seen, system: secretaryPrompt(this.settings, new Date(), this.agenda.runs), model: this.settings.model, effort: this.settings.effort, ability: this.settings.web ? 'web' : 'think', cwd: this.room, signal: stop.signal, resume, keep: true, onText, onTool, onAsk,
         ...(names.length ? { servers: { desk: deskServer(names, {
           assign: async (jobs) => {
             const no = only.length ? strayed(only, jobs.map((j) => this.helper(j.bot, only))) : null;
@@ -629,7 +630,7 @@ export class Desk {
         let end: Ufo['state'] = 'failed';
         try {
           const r = await run({
-            claude: this.claude!, prompt: (seen.length ? withPictures(seen.length) : '') + task, pictures: seen, system: botPrompt(bot) + rules, model: bot.model === 'auto' ? this.settings.model : bot.model, ability: bot.ability,
+            claude: this.claude!, prompt: (seen.length ? withPictures(seen.length) : '') + task, pictures: seen, system: botPrompt(bot) + rules, model: bot.model === 'auto' ? this.settings.model : bot.model, effort: bot.effort === 'auto' ? this.settings.effort : bot.effort, ability: bot.ability,
             cwd: folder ?? this.room, ...(folder ? { folder: { mode: bot.mode }, ...(allow ? { onAllow: async (s: Step, off: AbortSignal) => { put({ doing: '等你決定' }); const said = await allow(s, AbortSignal.any([off, signal])); put({ doing: said === true ? doing(s.tool, s.input) : '正在想' }); return said; } } : {}), onChanged: (f: string) => { const { changed } = now(); if (!changed.includes(f)) put({ changed: [...changed, f] }); } } : {}), signal, onTool: (n, i) => put({ doing: doing(n, i) }), onText: () => { if (now().doing !== '正在寫報告') put({ doing: '正在寫報告' }); },
           });
           end = signal.aborted ? 'stopped' : r.problem ? 'failed' : 'done';

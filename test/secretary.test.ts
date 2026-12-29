@@ -59,6 +59,11 @@ describe('files', () => {
     // what was chosen before Fable came stays as it was
     for (const model of ['auto', 'haiku', 'sonnet', 'opus', 'fable']) expect(cleanSettings({ model, bots: [{ id: 'a', model }] })).toMatchObject({ model, bots: [{ model }] });
   });
+  it('keeps how much thought goes in, and leaves it to the model in files from before', () => {
+    for (const effort of ['auto', 'low', 'medium', 'high', 'xhigh', 'max']) expect(cleanSettings({ effort, bots: [{ id: 'a', effort }] })).toMatchObject({ effort, bots: [{ effort }] });
+    expect(cleanSettings({ model: 'opus', bots: [{ id: 'a', model: 'haiku' }] })).toMatchObject({ model: 'opus', effort: 'auto', bots: [{ model: 'haiku', effort: 'auto' }] });
+    expect(cleanSettings({ effort: 'ultra', bots: [{ id: 'a', effort: 5 }] })).toMatchObject({ effort: 'auto', bots: [{ effort: 'auto' }] });
+  });
   it('do not leave work running after the program closed', () => {
     const [m] = cleanMessages([{ id: '1', who: 'her', text: '', state: 'writing', works: [{ id: 'w', state: 'working' }, { id: 'v', state: 'done' }] }]);
     expect(m!.state).toBe('stopped');
