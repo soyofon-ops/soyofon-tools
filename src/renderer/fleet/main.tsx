@@ -4,37 +4,56 @@ import type { FleetView } from '../../main/secretary/fleet';
 import { pose, type Ufo } from '../../shared/fleet';
 import './fleet.css';
 
-const INK = '#04222c';
-const CORAL = '#ff9f8a';
-/** The saucer, and the lower half of the eyes. */
-const COLOURS = [['#3df0cb', '#12a58f'], ['#e2ff8c', '#7ea300'], ['#8fc8ff', '#2f7fd6'], ['#ffb0d6', '#d64f93']] as const;
+/** All taken from the figure she usually wears: her outline, her hairband, the gold on her clothes, her stars. */
+const INK = '#3a2430';
+const BAND = '#3b2d3c';
+/** The saucer from above, and its shade. */
+const COLOURS = [['#55b3ac', '#358882'], ['#a3a5dc', '#6a70b4'], ['#f6d07c', '#d79c48'], ['#f4f1f6', '#c3bccf']] as const;
 const RIM = 'M5.500 36.500C12 43 52 43 58.500 36.500';
 
-function Eye({ x, colour }: { x: number; colour: string }) {
-  return <><rect x={x} y="13.500" width="5" height="11" rx="2.200" fill={INK} /><path d={`M${x} 19h5v3.300a2.200 2.200 0 0 1-2.200 2.200h-.600a2.200 2.200 0 0 1-2.200-2.200z`} fill={colour} /></>;
+/** Two colours like hers, with a bit of light in the middle. */
+function Eye({ x }: { x: number }) {
+  return <><rect x={x} y="16.300" width="4.400" height="10" rx="2.100" fill="#4b56ad" /><path d={`M${x} 21.300h4.400v2.900a2.100 2.100 0 0 1-2.100 2.100h-.200a2.100 2.100 0 0 1-2.100-2.100z`} fill="#f08cf0" /><rect x={x + 1.3} y="19.200" width="1.800" height="3.600" rx="0.900" fill="#a9ecff" /></>;
+}
+
+function Star({ x, y, r, ...look }: { x: number; y: number; r: number; fill: string; stroke: string; strokeWidth: number }) {
+  const n = r * 0.14;
+  return <path d={`M${x} ${y - r}Q${x + n} ${y - n} ${x + r} ${y}Q${x + n} ${y + n} ${x} ${y + r}Q${x - n} ${y + n} ${x - r} ${y}Q${x - n} ${y - n} ${x} ${y - r}Z`} {...look} />;
 }
 
 function Saucer({ u }: { u: Ufo }) {
-  const [body, eye] = COLOURS[u.hue] ?? COLOURS[0];
+  const [top, shade] = COLOURS[u.hue] ?? COLOURS[0];
   const bad = u.state === 'failed';
-  const light = bad ? CORAL : '#ffffff';
+  const spark = { fill: '#ffe65c', stroke: '#c79a2a', strokeWidth: 0.8 };
   return (
-    <svg viewBox="0 0 64 50" fill="none" strokeLinecap="round" aria-hidden="true">
-      <path d="M32 6V0" stroke={INK} strokeWidth="2.400" />
-      <circle cx="32" cy="-1" r="3" fill={bad ? CORAL : '#e2ff8c'} stroke={INK} strokeWidth="1.600" />
-      <path d="M13 29C13 13 21 5 32 5S51 13 51 29Z" fill="#c9f7ff" fillOpacity="0.72" stroke={INK} strokeWidth="2" />
-      <rect x="20" y="10" width="24" height="19" rx="7" fill="#f4fffc" stroke={INK} strokeWidth="1.800" />
-      {bad ? <path d="M24.500 15.500l5 5.500M29.500 15.500l-5 5.500M34.500 15.500l5 5.500M39.500 15.500l-5 5.500" stroke={INK} strokeWidth="2" />
-        : u.state === 'done' ? <path d="M24 20.500C25 16 29 16 30 20.500M34 20.500C35 16 39 16 40 20.500" stroke={INK} strokeWidth="2" />
-          : <g className="blink"><Eye x={24.6} colour={eye} /><Eye x={34.4} colour={eye} /></g>}
-      <path d="M16.500 19C17.500 14 20 10.500 24 8.500" stroke="#ffffff" strokeWidth="2" />
-      <path d="M18 40C22 47 42 47 46 40Z" fill="#0f4552" stroke={INK} strokeWidth="2" />
-      <ellipse cx="32" cy="35" rx="30" ry="8.500" fill={body} stroke={INK} strokeWidth="2" />
-      <path d="M8 33C14 29 24 28.600 32 28.600" stroke="#ffffff" strokeOpacity="0.75" strokeWidth="2" />
-      <path d={RIM} stroke={INK} strokeWidth="5.500" />
-      <path d={RIM} stroke={light} strokeOpacity="0.35" strokeWidth="3" />
-      <path className="run" d={RIM} pathLength="100" stroke={light} strokeWidth="3" />
-      {u.state === 'done' && <path d="M56 6V14M52 10H60M6 12V18M3 15H9" stroke="#e2ff8c" strokeWidth="2.400" />}
+    <svg viewBox="0 0 64 50" fill="none" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M32 6V1" stroke={INK} strokeWidth="1.800" />
+      <Star x={32} y={-1.8} r={5.4} fill={bad ? '#e0705f' : '#ffe65c'} stroke={INK} strokeWidth={1.2} />
+      <path d="M13 30C13 13 21 4.500 32 4.500S51 13 51 30Z" fill="#dff6ee" fillOpacity="0.78" stroke={INK} strokeWidth="1.600" />
+      <rect x="18.500" y="8" width="27" height="23" rx="9" fill="#e1dfe1" stroke={INK} strokeWidth="1.300" />
+      <path d="M39 8.600C43 9 45 12 45 17V26C45 28 44 30 42 30.500C43 24 43 15 39 8.600Z" fill="#b9aeaf" />
+      <path d="M19 15.500C19.300 13 20 11.500 21.500 10.200C28 7.600 36 7.600 42.500 10.200C44 11.500 44.700 13 45 15.500C37 12.400 27 12.400 19 15.500Z" fill={BAND} />
+      <path d="M27.500 8.800L30 11L28.200 13L25.600 11.200Z" fill="#62cbb9" />
+      <rect x="21.500" y="14.800" width="21" height="14" rx="5.500" fill="#fff6f1" />
+      <ellipse cx="24.300" cy="26.800" rx="2" ry="1.100" fill="#f7bfb4" />
+      <ellipse cx="39.700" cy="26.800" rx="2" ry="1.100" fill="#f7bfb4" />
+      {bad ? <path d="M25 17.500l5 5.500M30 17.500l-5 5.500M34 17.500l5 5.500M39 17.500l-5 5.500" stroke="#7a3a48" strokeWidth="2" />
+        : u.state === 'done' ? <path d="M24.500 22.500C25.500 18 29.500 18 30.500 22.500M33.500 22.500C34.500 18 38.500 18 39.500 22.500" stroke="#4b56ad" strokeWidth="2.200" />
+          : <g className="blink"><Eye x={25.4} /><Eye x={34.2} /></g>}
+      <path d="M16.500 20C17.300 14.500 19.500 11 23 8.500" stroke="#ffffff" strokeWidth="1.800" />
+      <path d="M18 40C22 47.500 42 47.500 46 40Z" fill={BAND} stroke={INK} strokeWidth="1.600" />
+      <ellipse cx="32" cy="35" rx="30" ry="8.500" fill={top} stroke={INK} strokeWidth="1.600" />
+      <path d="M2.800 35.500C12 40 52 40 61.200 35.500C59 45 5 45 2.800 35.500Z" fill={shade} />
+      <path d="M8 33C12 30 17 29 22 28.500" stroke="#ffffff" strokeOpacity="0.8" strokeWidth="1.700" />
+      <path d={RIM} stroke={INK} strokeWidth="5.600" />
+      <path d={RIM} stroke="#d2ab74" strokeWidth="4.200" />
+      <path d={RIM} stroke={BAND} strokeWidth="2.900" />
+      <path className="run" d={RIM} pathLength="100" stroke={bad ? '#ff7d68' : '#c9f7e6'} strokeWidth="2.600" />
+      <g stroke={INK}>
+        <path d="M32 33.500C28.500 29.800 24.800 30.400 23.800 33.400C25.500 37 30 37 32 33.500ZM32 33.500C35.500 29.800 39.200 30.400 40.200 33.400C38.500 37 34 37 32 33.500Z" fill="#f59a2c" />
+        <circle cx="32" cy="33.500" r="2.100" fill="#f3eee9" />
+      </g>
+      {u.state === 'done' && <><Star x={58} y={9} r={5.5} {...spark} /><Star x={5} y={13} r={4} {...spark} /></>}
     </svg>
   );
 }

@@ -1,7 +1,7 @@
 {
   "name": "desktop-tools",
   "productName": "桌面小工具",
-  "version": "0.22.1",
+  "version": "0.23.0",
   "description": "桌面小工具集",
   "author": "soyofon",
   "private": true,

@@ -13,7 +13,7 @@ function reach(p: FleetPlace): { left: number; right: number; top: number; botto
     const x = p.window.x + p.base.x + p.round.x + at.x;
     const y = p.window.y + p.base.y + p.round.y + at.y;
     r.left = Math.min(r.left, x - p.size * 0.47); r.right = Math.max(r.right, x + p.size * 0.47);
-    r.top = Math.min(r.top, y - p.size * 0.45); r.bottom = Math.max(r.bottom, y + p.size * 0.39);
+    r.top = Math.min(r.top, y - p.size * 0.52); r.bottom = Math.max(r.bottom, y + p.size * 0.39);
   }
   return r;
 }
