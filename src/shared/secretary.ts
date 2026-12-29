@@ -3,6 +3,7 @@ import { cleanReminder, comingOf, type Reminder } from './remind';
 import type { Usage } from './usage';
 import type { WorkLine } from './speaker';
 import { cleanPictures, type Picture, type Sent } from './pictures';
+import { cleanGreets, GREETINGS, PLAIN, type Greets } from './greet';
 import { MOODS, type Figure, type FigureSettings, type Mood } from './figure';
 
 export type Model = 'auto' | 'haiku' | 'sonnet' | 'opus' | 'fable';
@@ -38,6 +39,8 @@ export interface Settings {
   figure: string | null;
   /** What the helpers do by the clock. */
   plans: Plan[];
+  /** What she says when she is clicked, for a character the user wrote. */
+  greets: Greets | null;
 }
 
 export type WorkState = 'waiting' | 'working' | 'done' | 'stopped' | 'failed';
@@ -127,7 +130,7 @@ export const STYLES: { name: string; text: string }[] = [
 
 export const DEFAULT_SETTINGS: Settings = {
   persona: { name: '小秘書', callMe: '', style: STYLES[0]!.text },
-  model: 'auto', effort: 'auto', web: false, claude: null, figure: null, plans: [],
+  model: 'auto', effort: 'auto', web: false, claude: null, figure: null, plans: [], greets: null,
   bots: [
     { id: 'find', name: '小研', skill: '上網查資料、找官方說法、比較不同來源', style: '每個重點都附上來源網址，查不到就直接說查不到。', ability: 'web', folder: null, mode: 'plan', write: false, model: 'auto', effort: 'auto', on: true },
     { id: 'sort', name: '小理', skill: '整理重點、列比較表、排步驟和時程', style: '用最少的字講清楚，表格不超過五欄。', ability: 'think', folder: null, mode: 'plan', write: false, model: 'auto', effort: 'auto', on: true },
@@ -177,7 +180,15 @@ export function cleanSettings(v: unknown): Settings {
   const d = DEFAULT_SETTINGS;
   const seen = new Set<string>();
   const bots = Array.isArray(s['bots']) ? s['bots'].map(obj).filter((b) => typeof b['id'] === 'string' && /^[a-z0-9-]{1,40}$/.test(b['id']) && !seen.has(b['id']) && seen.add(b['id'])).slice(0, MAX_BOTS).map((b) => cleanBot(ofToday(b), { ...newBot(b['id'] as string, []), name: '子機器人' })) : d.bots;
-  return { persona: cleanPersona(s['persona']), model: one(s['model'], MODELS, d.model), effort: one(s['effort'], EFFORTS, d.effort), web: flag(s['web'], d.web), bots, claude: path(s['claude']), figure: typeof s['figure'] === 'string' && /^[a-z0-9-]{1,60}$/.test(s['figure']) ? s['figure'] : null, plans: cleanPlans(s['plans']) };
+  return { persona: cleanPersona(s['persona']), model: one(s['model'], MODELS, d.model), effort: one(s['effort'], EFFORTS, d.effort), web: flag(s['web'], d.web), bots, claude: path(s['claude']), figure: typeof s['figure'] === 'string' && /^[a-z0-9-]{1,60}$/.test(s['figure']) ? s['figure'] : null, plans: cleanPlans(s['plans']), greets: cleanGreets(s['greets']) };
+}
+
+/** What she can say when she is clicked. `own` is false while a character the user wrote still has no lines. */
+export function greetingsOf(s: Pick<Settings, 'persona' | 'greets'>): { lines: string[]; own: boolean } {
+  const style = s.persona.style.trim();
+  if (!style) return { lines: PLAIN, own: true };
+  const ready = GREETINGS[STYLES.find((x) => x.text === style)?.name ?? ''] ?? (s.greets?.style === style ? s.greets.lines : null);
+  return { lines: ready ?? PLAIN, own: !!ready };
 }
 
 /** The words of a message, with questions and what was answered. */

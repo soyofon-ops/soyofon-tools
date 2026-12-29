@@ -135,7 +135,7 @@ function Talk() {
       <div className="acts"><button className="go" data-area onClick={() => window.api.desk.do({ type: 'run.open', id: n.id })}>{n.good ? '看完整報告' : '看是怎麼了'}</button><button data-area onClick={() => window.api.desk.do({ type: 'run.seen', id: n.id })}>知道了</button>{n.more > 0 && <small>還有 {n.more} 份</small>}</div>
     </>;
   }
-  else if (v.input) body = <><Name>{v.name}</Name><p>我在聽。</p></>;
+  else if (v.input) body = <><Name>{v.name}</Name><p>{v.greet}</p></>;
   // a click on the words turns the page; a question has its own buttons
   const turns = (b.kind === 'say' || b.kind === 'works') && !v.locked;
   return (

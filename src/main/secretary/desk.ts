@@ -4,7 +4,7 @@ import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync
 import { basename, join, relative, isAbsolute } from 'node:path';
 import { cleanFigureSettings, usualSettings, type Figure, type FigureSettings } from '../../shared/figure';
 import {
-  ALWAYS, askStep, NEVER, ONCE, botPrompt, cleanBot, cleanMessages, cleanPersona, cleanQuestions, cleanSettings, compose, doing, explain, MAX_BOTS, EFFORTS, MODELS, newBot, onlyFor, readMood, ready, renewed, secretaryPrompt, strayed, waiting, withHistory,
+  ALWAYS, askStep, NEVER, ONCE, botPrompt, cleanBot, cleanMessages, cleanPersona, cleanQuestions, cleanSettings, compose, doing, explain, greetingsOf, MAX_BOTS, EFFORTS, MODELS, newBot, onlyFor, readMood, ready, renewed, secretaryPrompt, strayed, waiting, withHistory,
   type Answered, type Ask, type Bot, type Chat, type Cue, type Desk as DeskView, type DeskCommand, type Link, type Message, type Settings, type Work,
 } from '../../shared/secretary';
 import {
@@ -12,6 +12,7 @@ import {
   type Card, type News, type Plan, type Run, type RunLine,
 } from '../../shared/schedule';
 import { cleanReminders, comingOf, cut, dueOf, LATER, MAX_REMINDERS, momentOf, ring, spoken, tidy, whenOf, type Reminder, type RemindWish } from '../../shared/remind';
+import { greetPrompt, GREET_RULES, pickGreet, readGreets } from '../../shared/greet';
 import { LEAVE, pickHue, type Ufo } from '../../shared/fleet';
 import { aboutPictures, cleanSent, mediaOf, NO_WORDS, withPictures, type Picture } from '../../shared/pictures';
 import { NO_USAGE, readUsage, type Usage } from '../../shared/usage';
@@ -28,6 +29,9 @@ import { aboutTalk, goOn } from '../../shared/talks';
 const CORE_URL = 'https://cubism.live2d.com/sdk-web/cubismcore/live2dcubismcore.min.js';
 const AT_ONCE = 4;
 const REPORT = 20_000;
+/** How long a character stays as it is before lines are thought of for it: each time uses a little of the plan. */
+const SETTLED = 10_000;
+const GREET_AGAIN = 10 * 60_000;
 
 /** Puts a question into the answer, and later what was said to it. */
 type Tell = (line: Answered) => { show: (now?: boolean) => void; answered: (answer: string | null) => void };
@@ -121,6 +125,8 @@ export class Desk {
   rest(): void {
     this.resting = true;
     this.busy?.abort();
+    this.greeting?.abort();
+    if (this.greeter) clearTimeout(this.greeter);
     this.agenda.stopAll();
   }
   wake(): void {
@@ -242,7 +248,7 @@ export class Desk {
 
   do(c: DeskCommand): void {
     switch (c.type) {
-      case 'persona': this.settings = { ...this.settings, persona: cleanPersona({ ...this.settings.persona, ...c.patch }, this.settings.persona) }; this.tell(); break;
+      case 'persona': this.settings = { ...this.settings, persona: cleanPersona({ ...this.settings.persona, ...c.patch }, this.settings.persona) }; this.tell(); if (c.patch.style !== undefined) this.greetSoon(); break;
       case 'set': this.set(c.patch); break;
       case 'bot.add': if (this.settings.bots.length < MAX_BOTS) { this.bots([...this.settings.bots, newBot(randomUUID().slice(0, 8), this.settings.bots.map((b) => b.name))]); } break;
       case 'bot.set': this.bots(this.settings.bots.map((b) => (b.id === c.id ? cleanBot({ ...b, ...c.patch, folder: b.folder }, b) : b))); break;
@@ -481,6 +487,49 @@ export class Desk {
 
   /** Coming back from the terminal, the sign-in may be there. */
   lookAgain(): void { if (['unknown', 'signedout', 'missing', 'problem'].includes(this.link.state)) void this.check(); }
+
+  // ---- what she says when she is clicked
+
+  private greeted: string | null = null;
+  private greeter: NodeJS.Timeout | null = null;
+  private greeting: AbortController | null = null;
+  /** The character it did not work for, and when. */
+  private ungreeted: { style: string; at: number } | null = null;
+
+  greet(): string {
+    const { lines, own } = greetingsOf(this.settings);
+    if (!own && !this.greeter) void this.writeGreets();
+    return this.greeted = pickGreet(lines, this.settings.persona.callMe, this.greeted);
+  }
+
+  /** Not while it is still being typed. */
+  private greetSoon(): void {
+    if (this.greeter) clearTimeout(this.greeter);
+    this.greeter = setTimeout(() => { this.greeter = null; void this.writeGreets(); }, SETTLED);
+  }
+
+  /** Has Claude think of lines for a character the user wrote. Until they are there, or if it fails, she has plain ones. */
+  private async writeGreets(): Promise<void> {
+    const style = this.settings.persona.style.trim();
+    if (this.resting || this.greeting || greetingsOf(this.settings).own) return;
+    if (this.ungreeted?.style === style && Date.now() - this.ungreeted.at < GREET_AGAIN) return;
+    const stop = this.greeting = new AbortController();
+    const timer = setTimeout(() => stop.abort(), 90_000);
+    let lines: string[] | null = null;
+    try {
+      if (this.link.state !== 'ready') await this.check();
+      if (this.claude && this.link.state === 'ready' && !stop.signal.aborted) {
+        mkdirSync(this.room, { recursive: true });
+        const r = await run({ claude: this.claude, prompt: greetPrompt(style), system: GREET_RULES, model: 'sonnet', effort: 'low', ability: 'think', cwd: this.room, signal: stop.signal });
+        if (r.problem) console.error('no greetings', r.problem.code); else if (!stop.signal.aborted) lines = readGreets(r.text);
+      }
+    } catch (e) { console.error(e); }
+    clearTimeout(timer);
+    this.greeting = null;
+    this.ungreeted = lines ? null : { style, at: Date.now() };
+    if (this.settings.persona.style.trim() !== style) { if (!this.greeter) this.greetSoon(); return; }
+    if (lines) { this.settings = { ...this.settings, greets: { style, lines } }; this.tell(); }
+  }
 
   // ---- pictures
 

@@ -336,6 +336,7 @@ function makeBubble(): BubbleWindow {
     ask: () => desk.ask,
     news: () => (state.secretary.words ? desk.news : null),
     looks: () => ({ name: state.helper.name, style: state.secretary.bubble, opacity: state.secretary.opacity, locked: state.secretary.through, busy: state.helper.busy, bots: ready(desk.settings.bots) }),
+    greet: () => desk.greet(),
     turned: () => fleet.update(),
     typing: (on) => figure.win?.webContents.send(CH.bubbleStay, on),
     hold: (on) => figure.win?.webContents.send(CH.bubbleHold, on),

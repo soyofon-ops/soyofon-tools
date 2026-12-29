@@ -7,7 +7,7 @@ import type { Ask, Bot } from '../../shared/secretary';
 import type { Bubble } from '../../shared/speaker';
 import type { BubbleStyle, Rect } from '../../shared/types';
 
-export interface BubbleView { bubble: Bubble; ask: Ask | null; /** Something done by the clock. It waits until she is quiet. */ news: News | null; side: BubblePlace['side']; tip: number; height: number; name: string; style: BubbleStyle; opacity: number; /** Only questions can be clicked. */ locked: boolean; /** The field to type in is open. */ input: boolean; /** Goes up each time the keyboard is wanted there. */ focus: number; busy: boolean; /** Helpers that can be chosen with @. */ bots: Bot[] }
+export interface BubbleView { bubble: Bubble; ask: Ask | null; /** Something done by the clock. It waits until she is quiet. */ news: News | null; side: BubblePlace['side']; tip: number; height: number; name: string; style: BubbleStyle; opacity: number; /** Only questions can be clicked. */ locked: boolean; /** The field to type in is open. */ input: boolean; /** What she says to that. */ greet: string; /** Goes up each time the keyboard is wanted there. */ focus: number; busy: boolean; /** Helpers that can be chosen with @. */ bots: Bot[] }
 
 interface Needs {
   create: (at: Rect) => BrowserWindow;
@@ -19,6 +19,7 @@ interface Needs {
   ask: () => Ask | null;
   news: () => News | null;
   looks: () => Pick<BubbleView, 'name' | 'style' | 'opacity' | 'locked' | 'busy' | 'bots'>;
+  greet: () => string;
   typing: (on: boolean) => void;
   /** It came up or went away. */
   turned: () => void;
@@ -36,6 +37,7 @@ export class BubbleWindow {
   open = false;
   private typing = false;
   private input = false;
+  private greet = '';
   private focus = 0;
   private pointer: NodeJS.Timeout | null = null;
   private readonly needs: Needs;
@@ -50,13 +52,13 @@ export class BubbleWindow {
   view(): BubbleView | null {
     const p = this.place;
     const urgent = this.urgent;
-    return p && { bubble: urgent ? { kind: 'none' } : this.bubble, ask: this.needs.ask(), news: urgent ?? (this.bubble.kind === 'none' ? this.needs.news() : null), side: p.side, tip: p.tip, height: p.height, input: this.input, focus: this.focus, ...this.needs.looks() };
+    return p && { bubble: urgent ? { kind: 'none' } : this.bubble, ask: this.needs.ask(), news: urgent ?? (this.bubble.kind === 'none' ? this.needs.news() : null), side: p.side, tip: p.tip, height: p.height, input: this.input, greet: this.greet, focus: this.focus, ...this.needs.looks() };
   }
 
   show(b: Bubble): void { this.bubble = b; this.update(); }
 
   /** Opens the field to type in, or brings the keyboard back to it. */
-  speak(): void { this.input = true; this.focus++; this.update(); }
+  speak(): void { if (!this.input) this.greet = this.needs.greet(); this.input = true; this.focus++; this.update(); }
   /** It is open and has the keyboard. */
   get listening(): boolean { return this.input && this.typing; }
   close(): void { if (!this.input) return; this.input = false; this.type(false); this.update(); }

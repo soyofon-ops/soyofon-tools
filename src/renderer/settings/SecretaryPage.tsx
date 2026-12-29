@@ -73,7 +73,7 @@ export function RolePage({ app }: { app: AppState }) {
         <h3>語氣</h3>
         <div className="chips" role="group" aria-label="語氣範本">{STYLES.map((s) => <button key={s.name} aria-pressed={style.trim() === s.text} onClick={() => { styleDone(); setStyle(s.text); }}>{s.name}</button>)}</div>
         <label className="long"><span className="sr">語氣與個性</span><textarea rows={5} maxLength={2000} value={style} onChange={(e) => setStyle(e.target.value)} onBlur={styleDone} /></label>
-        <p className="hint after">點上面的範本再改，或直接寫：個性、口頭禪、不想聽到的話。下一句話就生效。</p>
+        <p className="hint after">點上面的範本再改，或直接寫：個性、口頭禪、不想聽到的話。下一句話就生效。點角色時的招呼也會跟著換；自己寫的個性由 Claude 想一次，會用到一點用量。</p>
       </section>
       <section>
         <h2>直接說話</h2>

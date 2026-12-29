@@ -19,6 +19,7 @@
 - `src/shared/track.ts`：浮動軸的計時與版面
 - `src/main/floating.ts`：時鐘和浮動軸共用的透明視窗
 - `src/shared/secretary.ts`：秘書與子機器人的設定、給 Claude 的說明、錯誤的說法
+- `src/shared/greet.ts`：點秘書時說的話。語氣範本的台詞寫在這裡；自己寫的個性由 `desk.ts` 的 `writeGreets` 請 Claude 想一次，存在設定的 `greets`，還沒有時用一般的
 - `src/shared/usage.ts`、`src/renderer/settings/Usage.tsx`：連線頁籤的 Claude 用量。`claude.ts` 的 `askUsage` 問 Claude Code，不送訊息。SDK 把這個功能標為實驗中，拿不到時只有這一區會說明
 - `src/shared/mention.ts`、`src/renderer/ui/Mention.tsx`：輸入 @ 選子機器人。選了之後，`desk.ts` 只讓秘書交給選到的
 - `src/shared/pictures.ts`、`src/renderer/ui/usePictures.ts`、`Pictures.tsx`：對話附圖。視窗先把圖重畫、縮小（順便去掉拍攝地點等資料），`desk.ts` 存在使用者資料夾的 `secretary/pictures/`，連同訊息交給秘書和分到工作的子機器人；按「新對話」時刪掉，Claude Code 那邊有圖的對話紀錄也一起刪

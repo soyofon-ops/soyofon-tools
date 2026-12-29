@@ -4,11 +4,12 @@ vi.mock('electron', () => ({ screen: { getDisplayMatching: () => ({ workArea: { 
 const { BubbleWindow } = await import('../src/main/secretary/bubble');
 
 function setUp(words = true) {
+  let said = 0;
   const now = { busy: false };
   const win = { hide: vi.fn(), showInactive: vi.fn(), setAlwaysOnTop: vi.fn(), setIgnoreMouseEvents: vi.fn(), setBounds: vi.fn(), setFocusable: vi.fn(), setSkipTaskbar: vi.fn(), blur: vi.fn(), focus: vi.fn(), once: vi.fn(), on: vi.fn(), isFocused: () => true, isVisible: () => true, isDestroyed: () => false, webContents: { send: vi.fn(), on: vi.fn() } };
   const bubble = new BubbleWindow({
     create: () => win as never, frame: () => ({ x: 1500, y: 500, width: 340, height: 480 }), shown: () => 100, words: () => words, pinned: () => true, ask: () => null, news: () => null,
-    looks: () => ({ name: '秘書', style: 'glass', opacity: 100, locked: false, busy: now.busy, bots: [] }), typing: () => {}, turned: () => {}, hold: () => {},
+    looks: () => ({ name: '秘書', style: 'glass', opacity: 100, locked: false, busy: now.busy, bots: [] }), greet: () => `第 ${++said} 句`, typing: () => {}, turned: () => {}, hold: () => {},
   });
   return { bubble, now, win };
 }
@@ -36,6 +37,15 @@ describe('the bubble to type in', () => {
     bubble.show({ kind: 'think' });
     bubble.speak();
     expect(bubble.view()).toMatchObject({ input: true, busy: true });
+  });
+  it('keeps to one greeting while it is open, and has another the next time', () => {
+    const { bubble } = setUp();
+    bubble.speak();
+    bubble.speak();
+    expect(bubble.view()?.greet).toBe('第 1 句');
+    bubble.close();
+    bubble.speak();
+    expect(bubble.view()?.greet).toBe('第 2 句');
   });
   it('goes away altogether when her words are not shown beside her', () => {
     const { bubble, now } = setUp(false);
