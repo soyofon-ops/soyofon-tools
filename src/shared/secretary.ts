@@ -382,6 +382,9 @@ export function doing(tool: string, input: unknown): string {
 export function explain(code: string, detail = ''): { text: string; /** The same in a few words. */ short: string; signedout?: true } {
   const d = `${code} ${detail}`;
   if (/authentication_failed|not logged in|\/login|oauth|invalid api key/i.test(d)) return { text: 'Claude Code 還沒登入，或登入過期了。到「設定 → 秘書 → 連線」按「登入」。', short: 'Claude 還沒登入', signedout: true };
+  // before the limits: this is no limit that comes back by itself
+  if (/credits_required|requires? usage credits/i.test(d)) return { text: '這個模型要用另外付費的用量點數，你的帳號還沒開通。到「設定 → 秘書」換一個模型，或到 Claude 的帳號頁面開通。', short: '這個模型要用量點數' };
+  if (/out of (usage credits|extra usage)/i.test(d)) return { text: '另外付費的用量點數用完了。到「設定 → 秘書」換一個模型，或到 Claude 的帳號頁面加值。', short: '用量點數用完了' };
   if (/rate_limit|usage limit|limit reached|hit your limit/i.test(d)) return { text: '用量到上限了，等額度恢復再試。', short: 'Claude 用量用完了' };
   if (/billing_error|account_on_hold|credit/i.test(d)) return { text: '帳號的付費狀態有問題，請到 Claude 的帳號頁面查看。', short: '帳號的付費狀態有問題' };
   if (/overloaded|server_error|\b5\d\d\b/i.test(d)) return { text: 'Claude 現在很忙，過一會兒再試。', short: 'Claude 太忙' };

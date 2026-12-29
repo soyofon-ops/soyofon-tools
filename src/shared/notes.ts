@@ -1,5 +1,6 @@
 /** What this version brings, in a few words each. It travels with the update and is shown before and after it. */
 export const NOTES: string[] = [
+  '模型多了 Fable：在「設定 → 秘書 → 連線」選，子機器人可以各自選。它最聰明也最耗用量，可能會扣另外付費的用量點數，選了會看到說明',
   '「設定 → 秘書 → 連線」看得到 Claude 用量了：5 小時和一週各用了多少、什麼時候恢復，快用完時會變色提醒。查用量不會用掉額度',
   '在桌面氣泡說完話，送出後輸入框會自動收起，秘書的回答照常顯示。要再說或要她停下來，點她或按快捷鍵',
   '子機器人可以執行指令了，例如 git。有工作目錄的，在「設定 → 秘書 → 子機器人」選權限模式：每次先問、直接改檔、只做計畫、自動判斷',

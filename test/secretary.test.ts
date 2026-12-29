@@ -56,6 +56,8 @@ describe('files', () => {
     expect(s.bots[0]!.name).toHaveLength(12);
     expect(s).toMatchObject({ model: 'auto', figure: null });
     expect(cleanSettings({ bots: [] }).bots).toEqual([]);
+    // what was chosen before Fable came stays as it was
+    for (const model of ['auto', 'haiku', 'sonnet', 'opus', 'fable']) expect(cleanSettings({ model, bots: [{ id: 'a', model }] })).toMatchObject({ model, bots: [{ model }] });
   });
   it('do not leave work running after the program closed', () => {
     const [m] = cleanMessages([{ id: '1', who: 'her', text: '', state: 'writing', works: [{ id: 'w', state: 'working' }, { id: 'v', state: 'done' }] }]);
@@ -68,6 +70,8 @@ describe('failures and progress in words', () => {
   it('say what to do', () => {
     expect(explain('error', 'Not logged in · Please run /login').signedout).toBe(true);
     expect(explain('rate_limit').text).toContain('用量');
+    expect(explain('rate_limit', 'Fable 5 requires usage credits').short).toBe('這個模型要用量點數');
+    expect(explain('rate_limit', "You're out of usage credits").short).toBe('用量點數用完了');
     expect(explain('exit', 'boom').text).toContain('boom');
     expect(doing('Read', { file_path: 'C:\\Users\\me\\帳單.csv' })).toBe('正在讀檔案：帳單.csv');
     expect(doing('WebSearch', { query: '天氣' })).toBe('正在搜尋：天氣');
