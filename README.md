@@ -22,6 +22,7 @@
 - `src/shared/usage.ts`、`src/renderer/settings/Usage.tsx`：連線頁籤的 Claude 用量。`claude.ts` 的 `askUsage` 問 Claude Code，不送訊息。SDK 把這個功能標為實驗中，拿不到時只有這一區會說明
 - `src/shared/mention.ts`、`src/renderer/ui/Mention.tsx`：輸入 @ 選子機器人。選了之後，`desk.ts` 只讓秘書交給選到的
 - `src/shared/pictures.ts`、`src/renderer/ui/usePictures.ts`、`Pictures.tsx`：對話附圖。視窗先把圖重畫、縮小（順便去掉拍攝地點等資料），`desk.ts` 存在使用者資料夾的 `secretary/pictures/`，連同訊息交給秘書和分到工作的子機器人；按「新對話」時刪掉，Claude Code 那邊有圖的對話紀錄也一起刪
+- `src/shared/talks.ts`、`src/main/secretary/talks.ts`、`src/renderer/chat/Talks.tsx`：對話視窗的「最近項目」，用 SDK 的 `listSessions` 和 `getSessionMessages` 讀這台電腦上的 Claude Code 對話，只讀不改。「拿去問秘書」把那段對話的後面部分附在訊息裡；「在終端機繼續」開 `claude --resume`
 - `src/shared/schedule.ts`、`src/main/secretary/agenda.ts`、`crew.ts`：排程的時間計算、到點執行與紀錄、同時做幾個和同一目錄不同時改
 - `src/shared/speaker.ts`、`bubble-layout.ts`、`src/main/secretary/bubble.ts`：氣泡的節奏、樣子與擺放；秘書用 AskUserQuestion 發問時，選項在 `src/renderer/bubble` 和 `chat` 都能點
 - `src/shared/fleet.ts`、`src/main/secretary/fleet.ts`、`src/renderer/fleet`：子機器人做事時在角色上方飛的飛碟，滑鼠一律穿透。`desk.ts` 的 `launch` 決定誰在飛，沒人做事時沒有這個視窗

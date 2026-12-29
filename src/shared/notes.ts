@@ -1,5 +1,6 @@
 /** What this version brings, in a few words each. It travels with the update and is shown before and after it. */
 export const NOTES: string[] = [
+  '對話視窗左邊多了「最近項目」：可以找、可以看這台電腦上的 Claude Code 對話，也能拿去問秘書，或在終端機繼續。看的時候不會改到原本的對話',
   '可以選投入程度了：在「設定 → 秘書 → 連線」選秘書想得多仔細，子機器人可以各自選。越高越仔細，也越慢、越耗用量；沒去選就和原本一樣',
   '模型多了 Fable：在「設定 → 秘書 → 連線」選，子機器人可以各自選。它最聰明也最耗用量，可能會扣另外付費的用量點數，選了會看到說明',
   '「設定 → 秘書 → 連線」看得到 Claude 用量了：5 小時和一週各用了多少、什麼時候恢復，快用完時會變色提醒。查用量不會用掉額度',

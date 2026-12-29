@@ -7,5 +7,6 @@ export const CH = {
   picked: 'select:picked', selectCancel: 'select:cancel',
   watchConfig: 'watch:config', watchReading: 'watch:reading', watchBeat: 'watch:beat', watchMiddle: 'watch:middle', monitor: 'monitor',
   deskGet: 'desk:get', desk: 'desk', deskDo: 'desk:do', chatGet: 'desk:chat-get', chat: 'desk:chat', cue: 'desk:cue', runsGet: 'desk:runs-get', runs: 'desk:runs', report: 'desk:report', eyes: 'desk:eyes', bubbleShow: 'bubble:show', bubbleClose: 'bubble:close', bubbleStay: 'bubble:stay', bubbleGet: 'bubble:get', bubble: 'bubble', bubbleAreas: 'bubble:areas', bubbleType: 'bubble:type', bubbleNext: 'bubble:next', bubbleHold: 'bubble:hold', fleetGet: 'fleet:get', fleet: 'fleet',
+  talksList: 'talks:list', talksRead: 'talks:read', talksOpen: 'talks:open',
   recordStart: 'record:start', recordStop: 'record:stop', recordChunk: 'record:chunk', recordEvents: 'record:events',
 } as const;

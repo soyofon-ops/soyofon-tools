@@ -98,7 +98,7 @@ export type DeskCommand =
   | { type: 'run.again'; id: string } | { type: 'run.stop'; id: string }
   /** Opens the report, or only takes note that it was heard. */
   | { type: 'run.open'; id: string } | { type: 'run.seen'; id: string } | { type: 'run.opened' }
-  | { type: 'say'; text: string; /** The report it is about. */ about?: string; /** Only these helpers get the work. */ to?: string[]; pictures?: Sent[] } | { type: 'stop' } | { type: 'stop.work'; id: string } | { type: 'fresh' }
+  | { type: 'say'; text: string; /** The report it is about. */ about?: string; /** The talk with Claude Code it is about. */ talk?: string; /** Only these helpers get the work. */ to?: string[]; pictures?: Sent[] } | { type: 'stop' } | { type: 'stop.work'; id: string } | { type: 'fresh' }
   | { type: 'chat.open' }
   | { type: 'web'; url: string };
 

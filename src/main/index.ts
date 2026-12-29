@@ -811,6 +811,9 @@ function wire(): void {
   ipcMain.handle(CH.chatGet, (e) => ([chat, figure.win].some((w) => from(e, w)) ? desk.chat() : null));
   ipcMain.handle(CH.runsGet, (e) => ([settings, chat].some((w) => from(e, w)) ? desk.runs() : []));
   ipcMain.handle(CH.report, (e, id: unknown) => (from(e, chat) && typeof id === 'string' ? desk.report(id) : null));
+  ipcMain.handle(CH.talksList, (e) => (from(e, chat) ? desk.talks.list().catch((x) => { console.error(x); return []; }) : []));
+  ipcMain.handle(CH.talksRead, (e, id: unknown, count: unknown) => (from(e, chat) ? desk.talks.read(id, count).catch((x) => { console.error(x); return null; }) : null));
+  ipcMain.handle(CH.talksOpen, (e, id: unknown) => (from(e, chat) ? desk.goOn(id) : null));
   ipcMain.on(CH.deskDo, (e, c: DeskCommand) => { if ([settings, chat, figure.win, bubble.win].some((w) => from(e, w))) desk.do(c); });
   ipcMain.on(CH.bubbleShow, (e, b: Bubble) => { if (from(e, figure.win)) bubble.show(b); });
   ipcMain.handle(CH.bubbleGet, (e) => (from(e, bubble.win) ? bubble.view() : null));

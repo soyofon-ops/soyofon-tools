@@ -182,7 +182,7 @@ function Talk() {
   const to = useMention(ready(desk?.settings.bots ?? []), draft, setDraft, field);
   const low = useRef(true);
   const [zoomed, setZoomed] = useState<Picture | null>(null);
-  const pics = usePictures(!!chat && !history && !a.q && !zoomed, () => field.current?.focus());
+  const pics = usePictures(!!chat && !history && !talks && !a.q && !zoomed, () => field.current?.focus());
   useEffect(() => {
     void window.api.desk.load().then(setDesk);
     void window.api.desk.loadChat().then(setChat);
@@ -191,22 +191,22 @@ function Talk() {
     const off = [window.api.desk.onRuns(setRuns), window.api.desk.on(setDesk), window.api.desk.onChat(setChat), window.api.onState(setApp)];
     return () => off.forEach((f) => f());
   }, []);
-  useLayoutEffect(() => { const l = list.current; if (l && low.current) l.scrollTop = l.scrollHeight; }, [chat, a.at, history, pics.any, pics.note]);
-  useEffect(() => { if (desk && desk.reading !== null) setHistory(true); }, [desk?.reading]);
-  useLayoutEffect(() => { const f = field.current; if (f) { f.style.height = 'auto'; f.style.height = `${Math.min(158, f.scrollHeight)}px`; } }, [draft, history]);
+  useLayoutEffect(() => { const l = list.current; if (l && low.current) l.scrollTop = l.scrollHeight; }, [chat, a.at, history, talks, pics.any, pics.note]);
+  useEffect(() => { if (desk && desk.reading !== null) { setTalks(false); setHistory(true); } }, [desk?.reading]);
+  useLayoutEffect(() => { const f = field.current; if (f) { f.style.height = 'auto'; f.style.height = `${Math.min(158, f.scrollHeight)}px`; } }, [draft, history, talks]);
   useEffect(() => { if (!sure) return; const t = setTimeout(() => setSure(false), 4000); return () => clearTimeout(t); }, [sure]);
   if (!desk || !chat || !app) return null;
   const name = desk.settings.persona.name.trim() || '秘書';
   const link = desk.link;
   const asked = !!a.q;
   const empty = !draft.trim() && (asked || !pics.list.length);
-  const say = () => { if (empty || (!asked && (chat.busy || pics.pending))) return; low.current = true; if (asked) a.answer(draft); else { const along = pics.take(); letGo(along); act({ type: 'say', text: draft, ...(along.length ? { pictures: sentOf(along) } : {}), ...(about ? { about: about.id } : {}), ...(to.chosen.length ? { to: to.chosen.map((b) => b.id) } : {}) }); setAbout(null); to.clear(); } setDraft(''); };
+  const say = () => { if (empty || (!asked && (chat.busy || pics.pending))) return; low.current = true; if (asked) a.answer(draft); else { const along = pics.take(); letGo(along); act({ type: 'say', text: draft, ...(along.length ? { pictures: sentOf(along) } : {}), ...(about ? { about: about.id } : from ? { talk: from.id } : {}), ...(to.chosen.length ? { to: to.chosen.map((b) => b.id) } : {}) }); setAbout(null); setFrom(null); to.clear(); } setDraft(''); };
   const status = asked ? '等你回答' : chat.busy ? '正在處理' : link.state === 'ready' ? '可以開始說話' : link.state === 'checking' ? '正在確認連線' : link.state === 'missing' ? '還沒裝 Claude Code' : link.state === 'signedout' ? '還沒登入 Claude' : link.state === 'problem' ? '連線有問題' : '';
   const ideas = ready(desk.settings.bots).length ? ['幫我比較三款降噪耳機，分頭查價格和評價', '把這週要做的事排成一張表', '先寫一封請假信，再請人挑錯'] : ['把這週要做的事排成一張表', '幫我寫一封請假信', '解釋一下什麼是複利'];
   return (
     <div className={`room ${app.secretary.bubble}`}>
-      <Team desk={desk} chat={chat} unread={runs.filter((r) => !r.seen && r.end !== null).length} history={history} show={(on) => { setTalks(false); setHistory(on); }} talks={talks} showTalks={(on) => { setHistory(false); setTalks(on); }} chosen={to.has} pick={(id) => { if (!history || !to.has(id)) to.flip(id); setHistory(false); setTimeout(() => field.current?.focus()); }} />
-      {talks ? <Talks name={name} ask={(t) => { setFrom(t); setAbout(null); setTalks(false); low.current = true; }} /> : history ? <History desk={desk} runs={runs} ask={(r) => { setAbout(r); setHistory(false); low.current = true; }} /> : <main>
+      <Team desk={desk} chat={chat} unread={runs.filter((r) => !r.seen && r.end !== null).length} history={history} show={(on) => { setTalks(false); setHistory(on); }} talks={talks} showTalks={(on) => { setHistory(false); setTalks(on); }} chosen={to.has} pick={(id) => { if (!(history || talks) || !to.has(id)) to.flip(id); setHistory(false); setTalks(false); setTimeout(() => field.current?.focus()); }} />
+      {talks ? <Talks name={name} ask={(t) => { setFrom(t); setAbout(null); setTalks(false); low.current = true; }} /> : history ? <History desk={desk} runs={runs} ask={(r) => { setAbout(r); setFrom(null); setHistory(false); low.current = true; }} /> : <main>
         <header className="top">
           <div className="grow"><h1>{name}</h1><p>{status}</p></div>
           {chat.messages.length > 0 && <button className={`plain ${sure ? 'sure' : ''}`} disabled={chat.busy} onClick={() => { if (!sure) setSure(true); else { setSure(false); act({ type: 'fresh' }); } }}><Icon name={sure ? 'trash' : 'plus'} />{sure ? '清掉這段對話？再按一次' : '新對話'}</button>}

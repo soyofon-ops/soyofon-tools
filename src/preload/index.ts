@@ -57,9 +57,11 @@ const api = {
     onPage: (fn: (page: 'plan' | 'skills') => void) => on(CH.rotationPage, fn),
   },
   talks: {
-    list: (): Promise<TalkLine[]> => ipcRenderer.invoke('talks.list'),
-    read: (id: string): Promise<TalkView | null> => ipcRenderer.invoke('talks.read', id),
-    open: (id: string) => ipcRenderer.send('talks.open', id),
+    list: (): Promise<TalkLine[]> => ipcRenderer.invoke(CH.talksList),
+    /** The last `count` parts of one. */
+    read: (id: string, count: number): Promise<TalkView | null> => ipcRenderer.invoke(CH.talksRead, id, count),
+    /** Goes on with it in a terminal. What comes back is why that did not work. */
+    open: (id: string): Promise<string | null> => ipcRenderer.invoke(CH.talksOpen, id),
   },
   desk: {
     load: (): Promise<Desk> => ipcRenderer.invoke(CH.deskGet),
