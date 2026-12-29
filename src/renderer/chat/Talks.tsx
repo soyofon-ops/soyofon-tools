@@ -50,7 +50,7 @@ export function Talks({ name, ask }: { name: string; ask: (t: TalkLine) => void 
       <header className="top"><div className="grow"><h1>最近項目</h1><p>這台電腦上的 Claude Code 對話</p></div></header>
       <div className="talk history talks">
         {!!all?.length && <div className="find"><input type="search" aria-label="找對話" placeholder="找標題或資料夾" value={words} onChange={(e) => setWords(e.target.value)} /><select aria-label="資料夾" value={folder ?? ''} onChange={(e) => setFolder(e.target.value || null)}><option value="">所有資料夾</option>{folders.map((f) => <option key={f} value={f}>{folderName(f)}</option>)}</select></div>}
-        {all && !all.length && <div className="start"><h2>還沒有最近項目</h2><p>在終端機、編輯器或 Claude 桌面版用 Claude Code 聊過的，會出現在這裡。</p></div>}
+        {all && !all.length && <div className="start"><h2>還沒有項目</h2><p>在終端機、編輯器或 Claude 桌面版用 Claude Code 聊過的，會出現在這裡。</p></div>}
         {!!all?.length && !found.length && <p className="aside">找不到符合的對話。</p>}
         {days.map((d) => <section key={d.name}><h2>{d.name}</h2><ul>{d.talks.map((t) => <li key={t.id} className="run"><button className="runhead" onClick={() => setOpen(t)}><time>{timeOf(t.at)}</time><span className="named"><b>{t.title}</b><small className="where">{where(t)}</small></span><Icon name="right" size={16} /></button></li>)}</ul></section>)}
       </div>
