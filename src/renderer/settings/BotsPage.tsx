@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { MAX_BOTS, type Ability, type Bot, type Mode } from '../../shared/secretary';
 import { Icon } from '../ui/Icon';
 import { Segments, Switch } from '../ui/controls';
-import { FABLE_NOTE, MODEL_NAMES } from './SecretaryPage';
+import { EFFORT_NAMES, EFFORT_NOTES, FABLE_NOTE, MODEL_NAMES } from './SecretaryPage';
 import { useDesk, useDraft } from './useDesk';
 
 const act = window.api.desk.do;
@@ -42,6 +42,7 @@ function Card({ b, open, toggle, same }: { b: Bot; open: boolean; toggle: () => 
           </> : <div className="row"><div className="grow">能做什麼<small>{NOTES[b.ability]}</small></div><div className="pick"><Segments label="能做什麼" value={b.ability} options={ABILITIES} onChange={(ability) => set({ ability })} /></div></div>}
           <div className="row"><div className="grow">模型</div><div className="pick wide"><Segments label="模型" value={b.model} options={MODEL_NAMES.map((m) => (m.id === 'auto' ? { ...m, name: '和秘書一樣' } : m))} onChange={(model) => set({ model })} /></div></div>
           {b.model === 'fable' && <p className="hint under model">{FABLE_NOTE}</p>}
+          <div className="row"><div className="grow">投入程度{b.effort !== 'auto' && <small>{EFFORT_NOTES[b.effort]}</small>}</div><div className="pick wide"><Segments label="投入程度" value={b.effort} options={EFFORT_NAMES.map((e) => (e.id === 'auto' ? { ...e, name: '和秘書一樣' } : e))} onChange={(effort) => set({ effort })} /></div></div>
           <div className="end"><button className={`line ${sure ? 'danger' : 'soft'}`} onClick={() => (sure ? act({ type: 'bot.remove', id: b.id }) : setSure(true))}>{sure ? `確定刪除${b.name}` : '刪除'}</button></div>
         </div>
       )}

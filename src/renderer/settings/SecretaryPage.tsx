@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import type { Desk, Model, Persona } from '../../shared/secretary';
+import type { Desk, Effort, Model, Persona } from '../../shared/secretary';
 import { STYLES } from '../../shared/secretary';
 import { outline } from '../../shared/bubble-layout';
 import type { AppState, BubbleStyle, FigureWindow } from '../../shared/types';
@@ -12,6 +12,8 @@ const act = window.api.desk.do;
 const set = (patch: Partial<FigureWindow>) => window.api.send({ type: 'secretary.set', patch });
 const persona = (patch: Partial<Persona>) => act({ type: 'persona', patch });
 export const MODEL_NAMES: { id: Model; name: string }[] = [{ id: 'auto', name: '照帳號預設' }, { id: 'haiku', name: 'Haiku' }, { id: 'sonnet', name: 'Sonnet' }, { id: 'opus', name: 'Opus' }, { id: 'fable', name: 'Fable' }];
+export const EFFORT_NAMES: { id: Effort; name: string }[] = [{ id: 'auto', name: '照模型預設' }, { id: 'low', name: '低' }, { id: 'medium', name: '中' }, { id: 'high', name: '高' }, { id: 'xhigh', name: '很高' }, { id: 'max', name: '最高' }];
+export const EFFORT_NOTES: Record<Effort, string> = { auto: '用模型原本的程度，新的模型是「中」', low: '回得快、省用量，適合閒聊和小事', medium: '快慢和仔細程度都適中', high: '想得比較仔細，適合要查證的事', xhigh: '想得更深，比較慢也更耗用量', max: '最慢也最耗用量，留給難題用' };
 export const FABLE_NOTE = 'Fable 最聰明，也最耗用量。Max 方案每週額度最多一半能用在它；超過以後，或是 Pro 方案，會改扣要另外付費的用量點數，而且不會先問你。';
 
 const BUBBLES: { id: BubbleStyle; name: string }[] = [{ id: 'glass', name: '透光氣泡' }, { id: 'game', name: '遊戲選項' }];
@@ -97,8 +99,10 @@ export function LinkPage() {
       <UsageSection desk={desk} />
       <section>
         <h2>回答</h2>
-        <div className="row"><div className="grow">模型<small>子機器人沒有另外指定時也用這個</small></div><div className="pick wide"><Segments label="模型" value={desk.settings.model} options={MODEL_NAMES} onChange={(model) => act({ type: 'set', patch: { model } })} /></div></div>
+        <p className="hint">子機器人沒有另外指定時，也用這裡的模型和投入程度。</p>
+        <div className="row"><div className="grow">模型</div><div className="pick wide"><Segments label="模型" value={desk.settings.model} options={MODEL_NAMES} onChange={(model) => act({ type: 'set', patch: { model } })} /></div></div>
         {desk.settings.model === 'fable' && <p className="hint under model">{FABLE_NOTE}</p>}
+        <div className="row"><div className="grow">投入程度<small>{EFFORT_NOTES[desk.settings.effort]}</small></div><div className="pick wide"><Segments label="投入程度" value={desk.settings.effort} options={EFFORT_NAMES} onChange={(effort) => act({ type: 'set', patch: { effort } })} /></div></div>
         <Row label="秘書也能自己上網查" note="關著時，要查資料的事會交給能上網的子機器人" on={desk.settings.web} onChange={(web) => act({ type: 'set', patch: { web } })} />
       </section>
     </>
