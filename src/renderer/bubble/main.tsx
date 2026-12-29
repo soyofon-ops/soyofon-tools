@@ -116,7 +116,7 @@ function Talk() {
   const choose = (i: number) => { if (!a.q!.multi && last) pickMine(a.q!.options[i]!.label); a.choose(i); };
   let body: ReactNode = null;
   if (b.kind === 'think') body = <span className="dots" role="status" aria-label="正在想"><i /><i /><i /></span>;
-  else if (b.kind === 'say') body = <><Name>{v.name}</Name><p>{b.text}</p>{(b.more || b.cut) && <span className="more">{b.cut ? '看全文' : '下一段'}<Icon name={b.cut ? 'right' : 'down'} size={15} /></span>}</>;
+  else if (b.kind === 'say') body = <><Name>{v.name}</Name><p>{b.text}</p>{b.pictures && <Seen files={b.pictures} />}{(b.more || b.cut) && <span className="more">{b.cut ? '看全文' : '下一段'}<Icon name={b.cut ? 'right' : 'down'} size={15} /></span>}</>;
   else if (b.kind === 'works') {
     const done = b.works.filter((w) => w.state === 'done').length;
     body = <><p className="count">分頭在做了，完成 {done}／{b.works.length}</p><ul>{b.works.map((w, i) => <li key={i} data-state={w.state}><i /><b>{w.name}</b><span>{w.state === 'working' ? w.doing || '進行中' : { waiting: '排隊中', done: '完成', stopped: '已停止', failed: '沒完成' }[w.state]}</span></li>)}</ul></>;
@@ -174,6 +174,9 @@ function Talk() {
 }
 /** A bubble that goes away under the pointer never sees it leave. */
 const LetGo = () => { useEffect(() => () => link.hold(false), []); return null; };
+const FEW = 3;
+/** The pictures she shows, small. A click on the bubble opens the talk, where they are whole. */
+const Seen = ({ files }: { files: string[] }) => <span className={`shows ${files.length === 1 ? 'one' : ''}`} role="img" aria-label={`${files.length} 張圖`}>{files.slice(0, FEW).map((f, i) => <span key={f}><img src={`figure://said/${f}`} alt="" draggable={false} />{i === FEW - 1 && files.length > FEW && <b>+{files.length - FEW}</b>}</span>)}</span>;
 const Name = ({ children }: { children: string }) => <span className="name">{children}</span>;
 
 createRoot(document.getElementById('root')!).render(<Talk />);

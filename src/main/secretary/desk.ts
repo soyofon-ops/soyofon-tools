@@ -1,6 +1,6 @@
 import { app, dialog, net, powerMonitor, powerSaveBlocker, shell, type BrowserWindow } from 'electron';
 import { randomUUID } from 'node:crypto';
-import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join, relative, isAbsolute } from 'node:path';
 import { cleanFigureSettings, usualSettings, type Figure, type FigureSettings } from '../../shared/figure';
 import {
@@ -14,7 +14,7 @@ import {
 import { cleanReminders, comingOf, cut, dueOf, LATER, MAX_REMINDERS, momentOf, ring, spoken, tidy, whenOf, type Reminder, type RemindWish } from '../../shared/remind';
 import { greetPrompt, GREET_RULES, pickGreet, readGreets } from '../../shared/greet';
 import { LEAVE, pickHue, type Ufo } from '../../shared/fleet';
-import { aboutPictures, cleanSent, mediaOf, NO_WORDS, withPictures, type Picture } from '../../shared/pictures';
+import { aboutPictures, cleanSent, MAX_PICTURES, measure, mediaOf, nameFor, NO_WORDS, withPictures, type Picture, type Shown } from '../../shared/pictures';
 import { NO_USAGE, readUsage, type Usage } from '../../shared/usage';
 import { writeJson } from '../store';
 import { Agenda } from './agenda';
@@ -22,6 +22,7 @@ import { askUsage, deskServer, forget, run, type Handed, type Job, type Seen, ty
 import { account, findClaude } from './cli';
 import { Crew } from './crew';
 import * as figures from './figures';
+import { fromFolder, fromWeb, NoPicture, showServer, type ShowWish } from './show';
 import { Talks } from './talks';
 import { aboutTalk, goOn } from '../../shared/talks';
 
@@ -52,6 +53,11 @@ interface Out {
 }
 
 const readJson = (p: string): unknown => { try { return JSON.parse(readFileSync(p, 'utf8')); } catch { return null; } };
+
+/** Everything in a message that is a file in the pictures' folder. */
+const picturesIn = (m: Message): Picture[] => [...(m.pictures ?? []), ...m.parts.flatMap((p) => (p.type === 'pictures' ? p.pictures : []))];
+/** Gets pictures and puts them into the answer. What comes back is how that went, for Claude. */
+type Show = (all: ShowWish[], folder: string | null, signal: AbortSignal) => Promise<string>;
 
 /** The secretary: who she is, what she wears, what was said, and the helpers she sends out. */
 export class Desk {
@@ -240,7 +246,7 @@ export class Desk {
   /** The file behind an address of the drawing windows, or null when it is none of theirs. */
   file(id: string, name: string): string | null {
     if (id === 'core' && name === 'core.js') return this.core;
-    if (id === 'said') return this.messages.some((m) => m.pictures?.some((p) => p.file === name)) ? join(this.pictureRoot, name) : null;
+    if (id === 'said') return this.messages.some((m) => picturesIn(m).some((p) => p.file === name)) ? join(this.pictureRoot, name) : null;
     return this.figures.some((f) => f.id === id) && /^[a-z0-9]+(\.[a-z0-9]+)+$/.test(name) ? join(this.figureRoot, id, name) : null;
   }
 
@@ -287,6 +293,7 @@ export class Desk {
       case 'stop': this.busy?.abort(); break;
       case 'stop.work': this.jobs.get(c.id)?.abort(); break;
       case 'fresh': if (!this.busy) { this.forgetTalk(); this.messages = []; this.session = null; this.sweep(); this.out.cue({ type: 'clear' }); this.tellChat(true); } break;
+      case 'picture.save': void this.savePicture(c.file); break;
       case 'chat.open': this.out.openChat(); break;
       // links in answers come from the web: only ordinary pages, only in the browser
       case 'web': try { const u = new URL(c.url); if (u.protocol === 'https:' || u.protocol === 'http:') void shell.openExternal(u.href); } catch { /* not an address */ } break;
@@ -545,10 +552,46 @@ export class Desk {
     });
   }
   private see(all: Picture[]): Seen[] { return all.map((p) => ({ type: mediaOf(p.file), data: readFileSync(join(this.pictureRoot, p.file)).toString('base64') })); }
+  /** Gets the pictures that were asked for, one after the other, until the answer has as many as fit. `add` puts one into it. */
+  private async show(all: ShowWish[], folder: string | null, signal: AbortSignal, have: () => number, add: (p: Shown) => void): Promise<string> {
+    const lines: string[] = [];
+    for (const w of all) {
+      const what = w.what.replace(/\s+/g, ' ').trim().slice(0, 40) || '圖片';
+      try {
+        const full = () => { if (have() >= MAX_PICTURES) throw new NoPicture(`一次回覆最多 ${MAX_PICTURES} 張，放不下了。`); };
+        full();
+        const { data, ...from } = folder ? fromFolder(folder, w.file ?? '') : await fromWeb(w, signal);
+        // others may have been put in, or the answer stopped, while this one was on its way
+        if (signal.aborted) throw new NoPicture('停下來了。');
+        full();
+        const size = measure(data);
+        if (!size) throw new NoPicture('這不是能顯示的圖，或圖太大。');
+        mkdirSync(this.pictureRoot, { recursive: true });
+        const file = `${randomUUID().replaceAll('-', '')}.${size.kind}`;
+        writeFileSync(join(this.pictureRoot, file), data);
+        add({ file, width: size.width, height: size.height, what, ...from });
+        lines.push(`${what}：貼好了，使用者看得到。`);
+      } catch (e) {
+        if (!(e instanceof NoPicture)) console.error(e);
+        lines.push(`${what}：沒貼成。${e instanceof NoPicture ? e.message : '存不進電腦。'}`);
+      }
+    }
+    return lines.join('\n');
+  }
+  private async savePicture(file: unknown): Promise<void> {
+    const p = this.messages.flatMap((m) => m.parts.flatMap((x) => (x.type === 'pictures' ? x.pictures : []))).find((x) => x.file === file);
+    if (!p) return;
+    const w = this.out.window();
+    const options = { title: '另存圖片', defaultPath: join(app.getPath('pictures'), nameFor(p)), filters: [{ name: '圖片', extensions: [p.file.split('.').pop()!] }] };
+    try {
+      const r = await (w ? dialog.showSaveDialog(w, options) : dialog.showSaveDialog(options));
+      if (!r.canceled && r.filePath) copyFileSync(join(this.pictureRoot, p.file), r.filePath);
+    } catch (e) { console.error(e); dialog.showErrorBox('圖存不進去', '換一個資料夾，或檢查磁碟空間後再試一次。'); }
+  }
   /** Pictures go when the message they came with is gone. */
   private sweep(): void {
     try {
-      const kept = new Set(this.messages.flatMap((m) => m.pictures?.map((p) => p.file) ?? []));
+      const kept = new Set(this.messages.flatMap((m) => picturesIn(m).map((p) => p.file)));
       for (const f of existsSync(this.pictureRoot) ? readdirSync(this.pictureRoot) : []) if (!kept.has(f)) rmSync(join(this.pictureRoot, f), { force: true });
     } catch (e) { console.error(e); }
   }
@@ -585,11 +628,17 @@ export class Desk {
     const works: Work[][] = [];
     const asks: Answered[][] = [];
     const reminds: Reminder[] = [];
+    const shown: Shown[] = [];
     const show = (now = false) => {
-      const parts = compose(raw, marks, works, asks, reminds);
+      const parts = compose(raw, marks, works, asks, reminds, shown);
       put({ parts }, now);
       this.out.cue({ type: 'said', texts: parts.flatMap((p) => (p.type === 'text' ? [p.text] : [])) });
     };
+    const showing: Show = (all, folder, signal) => this.show(all, folder, signal, () => shown.length, (p) => {
+      shown.push(p);
+      show(true);
+      this.out.cue({ type: 'pictures', files: shown.map((x) => x.file) });
+    });
     try {
       if (lost) { put({ state: 'failed', problem: '圖存不進電腦，檢查磁碟空間後再試一次。' }); return; }
       if (other) {
@@ -630,6 +679,7 @@ export class Desk {
       const ask = (prompt: string, resume: string | null) => run({
         claude: this.claude!, prompt, pictures: seen, system: secretaryPrompt(this.settings, new Date(), this.agenda.runs, this.reminders), model: this.settings.model, effort: this.settings.effort, ability: this.settings.web ? 'web' : 'think', cwd: this.room, signal: stop.signal, resume, keep: true, onText, onTool, onAsk,
         servers: { desk: deskServer(names, {
+          ...(this.settings.web ? { show: (all: ShowWish[]) => showing(all, null, stop.signal) } : {}),
           remind: (w) => {
             const r = this.newReminder(w, mine.at);
             if (typeof r === 'string') return r;
@@ -647,7 +697,7 @@ export class Desk {
               marks.push({ kind: 'ask', at: raw.trimEnd().length });
               const at = asks.push([line]) - 1;
               return { show, answered: (answer) => { asks[at] = [{ ...line, answer }]; show(true); } };
-            });
+            }, showing);
             return reports + waiting(only, had);
           },
           schedule: async (w) => (only.length ? strayed(only, [this.helper(w.bot, only)]) : null) ?? this.propose(w, stop.signal, asks, show, only),
@@ -724,7 +774,7 @@ export class Desk {
   private helper(name: string, only: Bot[] = []): Bot | undefined { const team = [...only, ...ready(this.settings.bots)]; return team.find((b) => b.name === name.trim()) ?? team.find((b) => name.includes(b.name)); }
 
   /** Sends the helpers out, a few at a time, and comes back with all their reports. */
-  private async assign(jobs: Handed[], signal: AbortSignal, show: (w: Work[]) => void, only: Bot[], seen: Seen[], tell: Tell): Promise<string> {
+  private async assign(jobs: Handed[], signal: AbortSignal, show: (w: Work[]) => void, only: Bot[], seen: Seen[], tell: Tell, showing: Show): Promise<string> {
     const team = ready(this.settings.bots);
     const works: Work[] = jobs.map((j) => {
       const b = this.helper(j.bot, only);
@@ -732,18 +782,25 @@ export class Desk {
     });
     const put = (w: Work, patch: Partial<Work>) => { Object.assign(w, patch); show(works.map((x) => ({ ...x }))); };
     show(works.map((x) => ({ ...x })));
+    /** How it went with the pictures each of them wanted to show. */
+    const given = new Map<string, string[]>();
     await Promise.all(works.filter((w) => w.bot).map(async (w) => {
       const own = new AbortController();
       this.jobs.set(w.id, own);
-      await this.labour(team.find((b) => b.id === w.bot)!, w.task, '', AbortSignal.any([own.signal, signal]), (p) => put(w, p), () => w, seen, this.permit(team.find((b) => b.id === w.bot)!, tell));
+      const off = AbortSignal.any([own.signal, signal]);
+      await this.labour(team.find((b) => b.id === w.bot)!, w.task, '', off, (p) => put(w, p), () => w, seen, this.permit(team.find((b) => b.id === w.bot)!, tell), async (all, folder) => {
+        const said = await showing(all, folder, off);
+        given.set(w.id, [...(given.get(w.id) ?? []), said]);
+        return said;
+      });
       this.jobs.delete(w.id);
     }));
     const word = { waiting: '沒有開始', working: '沒有做完', done: '完成', stopped: '被使用者停止', failed: '失敗' };
-    return works.map((w) => `<報告 子機器人="${w.name}" 狀態="${word[w.state]}">\n${w.changed.length ? `（用改檔工具改到的檔案：${w.changed.slice(0, 50).join('、')}）\n` : ''}${w.report.length > REPORT ? `${w.report.slice(0, REPORT)}\n（後面太長，省略了）` : w.report}\n</報告>`).join('\n\n');
+    return works.map((w) => `<報告 子機器人="${w.name}" 狀態="${word[w.state]}">\n${w.changed.length ? `（用改檔工具改到的檔案：${w.changed.slice(0, 50).join('、')}）\n` : ''}${given.has(w.id) ? `（貼圖給使用者的結果：\n${given.get(w.id)!.join('\n')}）\n` : ''}${w.report.length > REPORT ? `${w.report.slice(0, REPORT)}\n（後面太長，省略了）` : w.report}\n</報告>`).join('\n\n');
   }
 
   /** One piece of work by one helper, from waiting for its turn to the report. The words of a failure come back as well. */
-  private async labour(bot: Bot, task: string, rules: string, signal: AbortSignal, put: (p: Partial<Pick<Work, 'state' | 'doing' | 'report' | 'changed'>>) => void, now: () => Pick<Work, 'doing' | 'changed'>, seen: Seen[] = [], allow?: Job['onAllow']): Promise<string> {
+  private async labour(bot: Bot, task: string, rules: string, signal: AbortSignal, put: (p: Partial<Pick<Work, 'state' | 'doing' | 'report' | 'changed'>>) => void, now: () => Pick<Work, 'doing' | 'changed'>, seen: Seen[] = [], allow?: Job['onAllow'], showing?: (all: ShowWish[], folder: string | null) => Promise<string>): Promise<string> {
     const { folder } = bot;
     let why = '';
     await this.crew.send({
@@ -755,6 +812,8 @@ export class Desk {
         try {
           const r = await run({
             claude: this.claude!, prompt: (seen.length ? withPictures(seen.length) : '') + task, pictures: seen, system: botPrompt(bot) + rules, model: bot.model === 'auto' ? this.settings.model : bot.model, effort: bot.effort === 'auto' ? this.settings.effort : bot.effort, ability: bot.ability,
+            // by the clock nobody is there to look, and there is no answer to put pictures in
+            ...(showing && (folder || bot.ability === 'web') ? { servers: { show: showServer(folder ? 'folder' : 'web', (all) => showing(all, folder)) } } : {}),
             cwd: folder ?? this.room, ...(folder ? { folder: { mode: bot.mode }, ...(allow ? { onAllow: async (s: Step, off: AbortSignal) => { put({ doing: '等你決定' }); const said = await allow(s, AbortSignal.any([off, signal])); put({ doing: said === true ? doing(s.tool, s.input) : '正在想' }); return said; } } : {}), onChanged: (f: string) => { const { changed } = now(); if (!changed.includes(f)) put({ changed: [...changed, f] }); } } : {}), signal, onTool: (n, i) => put({ doing: doing(n, i) }), onText: () => { if (now().doing !== '正在寫報告') put({ doing: '正在寫報告' }); },
           });
           end = signal.aborted ? 'stopped' : r.problem ? 'failed' : 'done';

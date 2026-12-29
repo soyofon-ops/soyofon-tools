@@ -6,7 +6,7 @@ export type WorkLine = Pick<Work, 'name' | 'doing' | 'state'>;
 /** What the bubble beside her holds. A question brings its own data. */
 export type Bubble =
   | { kind: 'none' | 'think' | 'ask' }
-  | { kind: 'say'; text: string; /** Another page follows. */ more: boolean; /** The rest is only in the talk window. */ cut: boolean }
+  | { kind: 'say'; text: string; /** Another page follows. */ more: boolean; /** The rest is only in the talk window. */ cut: boolean; /** Files of the pictures below the words. */ pictures?: string[] }
   | { kind: 'works'; works: WorkLine[] };
 
 /** What is spoken: without the marks of written text. */
@@ -65,11 +65,12 @@ export class Speaker {
   private talk = 0;
   private works: WorkLine[] = [];
   private over = true;
+  private shown: string[] = [];
 
   /** A new answer begins. */
   begin(): void { this.clear(); this.busy = true; this.over = false; }
-  end(): void { this.busy = false; this.wait = 0; this.works = []; this.ask = ''; }
-  clear(): void { this.texts = []; this.part = 0; this.page = 0; this.at = 0; this.wait = 0; this.works = []; this.ask = ''; this.busy = false; this.over = true; }
+  end(): void { if (this.shown.length && !this.texts.length) this.say(['圖在這裡。']); this.busy = false; this.wait = 0; this.works = []; this.ask = ''; }
+  clear(): void { this.shown = []; this.texts = []; this.part = 0; this.page = 0; this.at = 0; this.wait = 0; this.works = []; this.ask = ''; this.busy = false; this.over = true; }
 
   /** Everything she has said in this answer so far, in the pieces between questions and work. */
   say(texts: string[]): void {
@@ -77,6 +78,8 @@ export class Speaker {
     if (this.texts.length) this.over = false;
   }
   question(text: string | null): void { this.ask = text ?? ''; this.talk = Math.min(3, this.ask.length / SPEED); }
+  /** They stand under her last words, once the answer is whole. */
+  pictures(files: string[]): void { this.shown = files; }
   work(works: WorkLine[]): void { this.works = works; }
 
   stay(on: boolean): void { this.stays = on; if (!on) this.wait = 0; }
@@ -102,7 +105,7 @@ export class Speaker {
     const p = this.texts[this.part]?.[this.page] ?? '';
     const pages = this.texts[this.part]?.length ?? 0;
     const more = this.page + 1 < pages || this.part + 1 < this.texts.length;
-    const say = (): Bubble => ({ kind: 'say', text: p.slice(0, Math.floor(this.at)), more: more && p !== REST, cut: p === REST });
+    const say = (): Bubble => ({ kind: 'say', text: p.slice(0, Math.floor(this.at)), more: more && p !== REST, cut: p === REST, ...(this.shown.length && !this.busy && !more && this.at >= p.length ? { pictures: this.shown } : {}) });
     if (this.at < p.length) {
       this.at = Math.min(p.length, this.at + dt * SPEED);
       this.wait = 0;
@@ -122,7 +125,7 @@ export class Speaker {
     if (p && this.wait < 1.4) return { bubble: say(), ...still };
     if (this.works.some((w) => w.state === 'working' || w.state === 'waiting')) return { bubble: { kind: 'works', works: this.works }, ...still };
     if (this.busy) return { bubble: { kind: 'think' }, ...still };
-    if (p && (this.stays || this.wait < 4 + Math.min(12, p.length * 0.09))) return { bubble: say(), ...still };
+    if (p && (this.stays || this.wait < 4 + Math.min(12, p.length * 0.09) + (this.shown.length ? 6 : 0))) return { bubble: say(), ...still };
     const finished = !this.over;
     if (finished) this.clear();
     return { bubble: { kind: 'none' }, mouth: 0, finished };

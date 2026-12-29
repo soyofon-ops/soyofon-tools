@@ -23,6 +23,7 @@
 - `src/shared/usage.ts`、`src/renderer/settings/Usage.tsx`：連線頁籤的 Claude 用量。`claude.ts` 的 `askUsage` 問 Claude Code，不送訊息。SDK 把這個功能標為實驗中，拿不到時只有這一區會說明
 - `src/shared/mention.ts`、`src/renderer/ui/Mention.tsx`：輸入 @ 選子機器人。選了之後，`desk.ts` 只讓秘書交給選到的
 - `src/shared/pictures.ts`、`src/renderer/ui/usePictures.ts`、`Pictures.tsx`：對話附圖。視窗先把圖重畫、縮小（順便去掉拍攝地點等資料），`desk.ts` 存在使用者資料夾的 `secretary/pictures/`，連同訊息交給秘書和分到工作的子機器人；按「新對話」時刪掉，Claude Code 那邊有圖的對話紀錄也一起刪
+- `src/main/secretary/show.ts`：秘書和子機器人貼圖給使用者的 `show_picture` 工具。能上網的從網路拿（只收 https，不連本機和家用網路，每次轉址都再檢查）；有工作目錄的只能拿目錄裡的檔案，不能連網。原檔存在 `secretary/pictures/`，按「新對話」時刪掉。排程執行時沒有這個工具
 - `src/shared/talks.ts`、`src/main/secretary/talks.ts`、`src/renderer/chat/Talks.tsx`：對話視窗的「最近項目」，用 SDK 的 `listSessions` 和 `getSessionMessages` 讀這台電腦上的 Claude Code 對話，只讀不改。「拿去問秘書」把那段對話的後面部分附在訊息裡；「在終端機繼續」開 `claude --resume`
 - `src/shared/schedule.ts`、`src/main/secretary/agenda.ts`、`crew.ts`：排程的時間計算、到點執行與紀錄、同時做幾個和同一目錄不同時改
 - `src/shared/remind.ts`：只提醒一次的提醒。秘書用 remind 工具設，存在 `secretary/reminders.json`，時間到不用問 Claude；`index.ts` 的 `tellDue` 決定用氣泡或系統通知，並響一聲

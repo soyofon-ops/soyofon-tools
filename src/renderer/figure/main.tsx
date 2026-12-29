@@ -44,6 +44,7 @@ function useWords(stage: Stage | null) {
         if (c.type === 'mood') now.current?.feel(c.mood);
         else if (c.type === 'begin') s.begin();
         else if (c.type === 'said') s.say(c.texts);
+        else if (c.type === 'pictures') s.pictures(c.files);
         else if (c.type === 'works') s.work(c.works);
         else if (c.type === 'ask') s.question(c.ask ? c.ask.questions[0]!.question : null);
         else if (c.type === 'end') s.end();

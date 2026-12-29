@@ -2,7 +2,7 @@ import { cleanPlans, fullTime, outcome, sayFully, type Card, type Plan, type Run
 import { cleanReminder, comingOf, type Reminder } from './remind';
 import type { Usage } from './usage';
 import type { WorkLine } from './speaker';
-import { cleanPictures, type Picture, type Sent } from './pictures';
+import { cleanPictures, cleanShown, type Picture, type Sent, type Shown } from './pictures';
 import { cleanGreets, GREETINGS, PLAIN, type Greets } from './greet';
 import { MOODS, type Figure, type FigureSettings, type Mood } from './figure';
 
@@ -50,7 +50,7 @@ export interface Question { question: string; header: string; options: { label: 
 export interface Ask { id: string; questions: Question[]; /** A plan she wants to make, to be looked at first. */ plan?: Card }
 export interface Answered { question: string; answer: string | null; plan?: Card; code?: string; note?: string }
 /** An answer in the order it came: words, work that was handed out, and questions. */
-export type Part = { type: 'text'; text: string } | { type: 'works'; works: Work[] } | { type: 'ask'; asks: Answered[] } | { type: 'remind'; remind: Reminder };
+export type Part = { type: 'text'; text: string } | { type: 'works'; works: Work[] } | { type: 'ask'; asks: Answered[] } | { type: 'remind'; remind: Reminder } | { type: 'pictures'; pictures: Shown[] };
 export interface Message { id: string; who: 'me' | 'her'; parts: Part[]; at: number; state: 'writing' | 'done' | 'stopped' | 'failed'; problem: string | null; /** The report it is about, in a few words. */ about?: string; /** The names of the helpers the user chose for it. */ to?: string[]; pictures?: Picture[] }
 
 export type Link =
@@ -105,6 +105,8 @@ export type DeskCommand =
   /** Heard, once more in five minutes, or not at all. */
   | { type: 'remind.seen'; id: string } | { type: 'remind.later'; id: string } | { type: 'remind.off'; id: string }
   | { type: 'say'; text: string; /** The report it is about. */ about?: string; /** The talk with Claude Code it is about. */ talk?: string; /** Only these helpers get the work. */ to?: string[]; pictures?: Sent[] } | { type: 'stop' } | { type: 'stop.work'; id: string } | { type: 'fresh' }
+  /** Keeps a picture she showed as a file of the user's own. */
+  | { type: 'picture.save'; file: string }
   | { type: 'chat.open' }
   | { type: 'web'; url: string };
 
@@ -113,6 +115,8 @@ export type Cue =
   | { type: 'begin' } | { type: 'end' }
   /** Everything said in this answer so far. */
   | { type: 'said'; texts: string[] }
+  /** The files of the pictures she shows with this answer. */
+  | { type: 'pictures'; files: string[] }
   | { type: 'mood'; mood: Mood }
   | { type: 'works'; works: WorkLine[] }
   | { type: 'ask'; ask: Ask | null }
@@ -192,7 +196,7 @@ export function greetingsOf(s: Pick<Settings, 'persona' | 'greets'>): { lines: s
 }
 
 /** The words of a message, with questions and what was answered. */
-export const wordsOf = (m: Pick<Message, 'parts'>): string => m.parts.flatMap((p) => (p.type === 'text' ? [p.text] : p.type === 'ask' ? p.asks.map((a) => `${a.question}${a.code ? `\n${a.code.slice(0, 500)}\n` : ''}（回答：${a.answer ?? '沒有回答'}）`) : p.type === 'remind' ? [`（提醒：${fullTime(p.remind.at)}，${p.remind.what}）`] : [])).join('\n\n').trim();
+export const wordsOf = (m: Pick<Message, 'parts'>): string => m.parts.flatMap((p) => (p.type === 'text' ? [p.text] : p.type === 'ask' ? p.asks.map((a) => `${a.question}${a.code ? `\n${a.code.slice(0, 500)}\n` : ''}（回答：${a.answer ?? '沒有回答'}）`) : p.type === 'remind' ? [`（提醒：${fullTime(p.remind.at)}，${p.remind.what}）`] : p.type === 'pictures' ? [`（貼了圖：${p.pictures.map((x) => x.what).join('、')}）`] : [])).join('\n\n').trim();
 
 const str = (v: unknown) => (typeof v === 'string' ? v : '');
 const cleanWorks = (v: unknown): Work[] => (Array.isArray(v) ? v : []).map(obj).map((w) => ({
@@ -211,7 +215,7 @@ export function cleanMessages(v: unknown): Message[] {
     let parts: Part[];
     if (Array.isArray(m['parts'])) {
       parts = m['parts'].map(obj).flatMap((p): Part[] => (p['type'] === 'text' ? [{ type: 'text', text: str(p['text']) }] : p['type'] === 'works' ? [{ type: 'works', works: cleanWorks(p['works']) }]
-        : p['type'] === 'ask' ? [{ type: 'ask', asks: (Array.isArray(p['asks']) ? p['asks'] : []).map(obj).map((a) => ({ question: str(a['question']), answer: typeof a['answer'] === 'string' ? a['answer'] : null, ...(a['plan'] ? { plan: cleanCard(a['plan']) } : {}), ...(str(a['code']) ? { code: str(a['code']) } : {}), ...(str(a['note']) ? { note: str(a['note']) } : {}) })) }] : p['type'] === 'remind' ? [cleanReminder(p['remind'])].flatMap((r): Part[] => (r ? [{ type: 'remind', remind: r }] : [])) : []));
+        : p['type'] === 'ask' ? [{ type: 'ask', asks: (Array.isArray(p['asks']) ? p['asks'] : []).map(obj).map((a) => ({ question: str(a['question']), answer: typeof a['answer'] === 'string' ? a['answer'] : null, ...(a['plan'] ? { plan: cleanCard(a['plan']) } : {}), ...(str(a['code']) ? { code: str(a['code']) } : {}), ...(str(a['note']) ? { note: str(a['note']) } : {}) })) }] : p['type'] === 'remind' ? [cleanReminder(p['remind'])].flatMap((r): Part[] => (r ? [{ type: 'remind', remind: r }] : [])) : p['type'] === 'pictures' ? [cleanShown(p['pictures'])].flatMap((all): Part[] => (all.length ? [{ type: 'pictures', pictures: all }] : [])) : []));
     } else {
       // up to 0.7.1 a message was one text with the work somewhere in it
       const text = str(m['text']);
@@ -228,9 +232,9 @@ export function cleanMessages(v: unknown): Message[] {
 
 /**
  * Puts an answer together. Words come in one stream, while work and questions are reported from another side and may be
- * known earlier than the words before them. `marks` says where in the words each of them was called for. Reminders stand at the end.
+ * known earlier than the words before them. `marks` says where in the words each of them was called for. Reminders and pictures stand at the end.
  */
-export function compose(raw: string, marks: { kind: 'works' | 'ask'; at: number }[], works: Work[][], asks: Answered[][], reminds: Reminder[] = []): Part[] {
+export function compose(raw: string, marks: { kind: 'works' | 'ask'; at: number }[], works: Work[][], asks: Answered[][], reminds: Reminder[] = [], pictures: Shown[] = []): Part[] {
   const left = { works: [...works], ask: [...asks] };
   const parts: Part[] = [];
   let from = 0;
@@ -243,6 +247,7 @@ export function compose(raw: string, marks: { kind: 'works' | 'ask'; at: number 
   while (left.works.length) add('works');
   while (left.ask.length) add('ask');
   for (const remind of reminds) parts.push({ type: 'remind', remind });
+  if (pictures.length) parts.push({ type: 'pictures', pictures: [...pictures] });
   return parts;
 }
 /** Shows each reminder in a message as it is now. One that nobody keeps any more will not come. The same message comes back when nothing changed. */
@@ -321,7 +326,8 @@ export function secretaryPrompt(s: Settings, now = new Date(), runs: Run[] = [],
     '- 不管什麼語氣，內容都要正確。不知道就說不知道。',
     '',
     '# 你能做什麼',
-    `- 回答、寫作、整理、出主意${s.web ? '，也可以自己上網查' : ''}。使用者可以附圖給你看；你不能畫圖或傳圖回去。`,
+    `- 回答、寫作、整理、出主意${s.web ? '，也可以自己上網查' : ''}。使用者可以附圖給你看。你不能畫圖。`,
+    ...(s.web || bots.some((b) => b.folder || b.ability === 'web') ? [`- 使用者想看圖，或看圖比文字清楚時，${[s.web ? '用 show_picture 把網路上的圖貼給他' : '', bots.some((b) => b.ability === 'web' && !b.folder) && !s.web ? '請能上網查的子機器人找圖貼給他' : '', bots.some((b) => b.folder) ? '工作目錄裡的圖請負責的子機器人貼出來' : ''].filter(Boolean).join('；')}。圖會自動排在你的話後面，不要在文字裡放圖片語法或重複網址。貼不出來的就給網頁連結，並說明沒貼成。沒要求時不要為了好看而貼圖。`] : ['- 你現在沒辦法貼圖給使用者。']),
     `- 你自己不能開程式、改檔案、執行指令、寄信${bots.length ? '；定時要做的工作用 schedule 工具交給子機器人' : ''}${bots.some((b) => b.folder && b.mode !== 'plan') ? '；改檔案和執行指令（例如 git）只能交給有工作目錄、而且可以做的子機器人' : ''}。做不到就直接說，不要假裝做了。`,
     '',
     '# 提醒',
@@ -413,7 +419,7 @@ export function readMood(raw: string): { text: string; mood: Mood | null } {
   return { text: text.replace(/\[(\[[^[\]]{0,6}\]?)?$/, '').replace(/^\s+/, ''), mood };
 }
 
-export const TOOL_WORDS: Record<string, string> = { WebSearch: '正在搜尋', WebFetch: '正在讀網頁', Read: '正在讀檔案', Glob: '正在找檔案', Grep: '正在檔案裡找字', Edit: '正在改檔案', Write: '正在寫檔案', Bash: '正在執行指令', PowerShell: '正在執行指令', mcp__folder__git: '正在看 Git 紀錄' };
+export const TOOL_WORDS: Record<string, string> = { WebSearch: '正在搜尋', WebFetch: '正在讀網頁', Read: '正在讀檔案', Glob: '正在找檔案', Grep: '正在檔案裡找字', Edit: '正在改檔案', Write: '正在寫檔案', Bash: '正在執行指令', PowerShell: '正在執行指令', mcp__folder__git: '正在看 Git 紀錄', mcp__show__show_picture: '正在拿圖片' };
 export function doing(tool: string, input: unknown): string {
   const i = obj(input);
   const what = i['query'] ?? i['url'] ?? i['file_path'] ?? i['command'] ?? i['pattern'];

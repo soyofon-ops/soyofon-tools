@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { MAX_BOTS, type Ability, type Effort, type Mode, type Model } from '../../shared/secretary';
 import { inside } from './folder';
 import { gitServer } from './git';
+import { showTool, type ShowWish } from './show';
 
 export interface Seen { type: 'image/png' | 'image/jpeg'; data: string }
 export interface Job {
@@ -70,7 +71,7 @@ export function fence(folder: string, write: boolean, name: string, input: Recor
 const NOBODY = '現在沒有人能回答，所以沒有做。不要換方法繞過，把想做的事寫在報告裡。';
 /** What happens to a step before it is taken: it goes ahead, the user is asked, Claude Code's own check decides, or it is refused with a reason. */
 export function gate(folder: string, mode: Mode, name: string, input: Record<string, unknown>): 'go' | 'ask' | 'check' | { no: string } {
-  if (name.startsWith('mcp__folder__')) return 'go';
+  if (name.startsWith('mcp__folder__') || name.startsWith('mcp__show__')) return 'go';
   if (RUNNING.includes(name)) {
     if (mode === 'plan') return { no: '現在只做計畫，不能執行指令。看 Git 紀錄用 git 工具，要執行的指令寫在計畫裡。' };
     // it would go on after the work is over
@@ -263,7 +264,7 @@ const REMIND = {
 };
 
 /** What she can do in this program. */
-export const deskServer = (names: string[], does: { remind: (w: RemindWish) => string; unremind: (id: string) => string; assign: (jobs: Handed[]) => Promise<string>; schedule: (w: Wish) => Promise<string>; pause: (id: string) => string }): McpServerConfig => {
+export const deskServer = (names: string[], does: { /** Only when she may use the web herself. */ show?: (all: ShowWish[]) => Promise<string>; remind: (w: RemindWish) => string; unremind: (id: string) => string; assign: (jobs: Handed[]) => Promise<string>; schedule: (w: Wish) => Promise<string>; pause: (id: string) => string }): McpServerConfig => {
   const said = (text: string) => ({ content: [{ type: 'text' as const, text }] });
   const who = `子機器人的名字：${names.join('、')}`;
   return createSdkMcpServer({
@@ -271,6 +272,7 @@ export const deskServer = (names: string[], does: { remind: (w: RemindWish) => s
     tools: [
       tool('remind', '到時間提醒使用者一件事，只提醒一次。馬上就設好，不用先問。', REMIND, async (a) => said(does.remind(a))),
       tool('cancel_reminder', '取消一個還沒到的提醒。', { id: z.string() }, async (a) => said(does.unremind(a.id))),
+      ...(does.show ? [showTool('web', does.show)] : []),
       // the rest is done by helpers
       ...(names.length ? [
       tool('assign', '把工作交給子機器人。可以一次交給好幾個，它們同時進行，全部做完才會回報告。',

@@ -4,7 +4,7 @@ import type { Chat, Desk, Message, Work } from '../../shared/secretary';
 import { overflows, ready, wordsOf } from '../../shared/secretary';
 import { fullTime, nearDay, timeOf, type Card, type RunLine } from '../../shared/schedule';
 import { left, type Reminder } from '../../shared/remind';
-import type { Picture } from '../../shared/pictures';
+import { siteOf, type Picture, type Shown as ShownPicture } from '../../shared/pictures';
 import type { AppState, SettingsPage } from '../../shared/types';
 import '../fonts';
 import { Icon } from '../ui/Icon';
@@ -91,18 +91,69 @@ function Seen({ all, zoom }: { all: Picture[]; zoom: (p: Picture) => void }) {
   );
 }
 
+const From = ({ p }: { p: ShownPicture }) => (p.web ? <button className="link" title={p.web} onClick={() => act({ type: 'web', url: p.web! })}>{siteOf(p.web)}</button> : p.path ? <span className="file"><Icon name="folder" size={15} />{p.path}</span> : null);
+
+/** Pictures she shows, each with what it is and where it came from. */
+function Shown({ all, zoom }: { all: ShownPicture[]; zoom: (p: ShownPicture) => void }) {
+  const one = all.length === 1;
+  return (
+    <div className={`shown ${one ? 'one' : ''}`}>
+      {all.map((p) => {
+        const k = Math.min(1, 440 / p.width, 300 / p.height);
+        return (
+          <figure key={p.file}>
+            <button className="view" title="放大" aria-label={`放大：${p.what}`} onClick={() => zoom(p)} style={one ? { width: Math.max(48, Math.round(p.width * k)), height: 'auto', aspectRatio: `${p.width} / ${p.height}` } : undefined}><img src={`figure://said/${p.file}`} alt="" draggable={false} /></button>
+            <figcaption><b>{p.what}</b><From p={p} /></figcaption>
+          </figure>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Puts the picture alone on the clipboard, as a PNG: other programs cannot open its address here. */
+async function copyPicture(p: ShownPicture): Promise<void> {
+  const png = async () => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.src = `figure://said/${p.file}`;
+    await img.decode();
+    const c = document.createElement('canvas');
+    [c.width, c.height] = [img.naturalWidth, img.naturalHeight];
+    c.getContext('2d')!.drawImage(img, 0, 0);
+    return new Promise<Blob>((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('not encoded'))), 'image/png'));
+  };
+  await navigator.clipboard.write([new ClipboardItem({ 'image/png': png() })]);
+}
+
+/** What can be done with a picture she showed. */
+function About({ p }: { p: ShownPicture }) {
+  const [copied, setCopied] = useState('');
+  useEffect(() => { if (!copied) return; const t = setTimeout(() => setCopied(''), 2000); return () => clearTimeout(t); }, [copied]);
+  const copy = () => void copyPicture(p).then(() => setCopied('已複製'), (e) => { console.error(e); setCopied('沒複製成'); });
+  return <div className="about-it" style={{ '--shape': p.width / p.height } as React.CSSProperties} onClick={(e) => e.stopPropagation()}><span><b>{p.what}</b><From p={p} /></span><button className="line" onClick={copy}>{copied || '複製'}</button><button className="line" onClick={() => act({ type: 'picture.save', file: p.file })}>另存圖片</button></div>;
+}
+
 /** One picture over everything else. */
-function Zoom({ p, close }: { p: Picture; close: () => void }) {
+function Zoom({ p, close }: { p: Picture | ShownPicture; close: () => void }) {
+  const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const back = document.activeElement as HTMLElement | null;
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); close(); } };
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); close(); }
+      // the keyboard stays with the picture
+      if (e.key !== 'Tab') return;
+      const all = [...box.current!.querySelectorAll('button')];
+      const at = all.indexOf(document.activeElement as HTMLButtonElement);
+      e.preventDefault();
+      all[(at + (e.shiftKey ? all.length - 1 : 1)) % all.length]?.focus();
+    };
     window.addEventListener('keydown', key);
     return () => { window.removeEventListener('keydown', key); back?.focus(); };
   }, []);
-  return <div className="zoom" role="dialog" aria-modal="true" aria-label="放大的圖" onClick={close}><img src={`figure://said/${p.file}`} alt="" width={p.width} height={p.height} draggable={false} onClick={(e) => e.stopPropagation()} /><button autoFocus aria-label="關閉" title="關閉" onClick={close} onKeyDown={(e) => { if (e.key === 'Tab') e.preventDefault(); }}><Icon name="close" /></button></div>;
+  return <div ref={box} className="zoom" role="dialog" aria-modal="true" aria-label="放大的圖" onClick={close}><img src={`figure://said/${p.file}`} alt="" width={p.width} height={p.height} draggable={false} onClick={(e) => e.stopPropagation()} />{'what' in p && <About p={p} />}<button className="shut" autoFocus aria-label="關閉" title="關閉" onClick={close}><Icon name="close" /></button></div>;
 }
 
-function Said({ m, name, live, zoom }: { zoom: (p: Picture) => void;  m: Message; name: string; live: Asking | null }) {
+function Said({ m, name, live, zoom }: { zoom: (p: Picture | ShownPicture) => void; m: Message; name: string; live: Asking | null }) {
   if (m.who === 'me') return <article className="me" aria-label="你說">{m.about && <small>關於 {m.about}</small>}{m.to && <small className="to"><Icon name="bots" size={15} />交給 {m.to.join('、')}</small>}{m.pictures && <Seen all={m.pictures} zoom={zoom} />}{wordsOf(m) && <p>{wordsOf(m)}</p>}</article>;
   const busy = m.state === 'writing';
   const last = m.parts.at(-1);
@@ -113,6 +164,7 @@ function Said({ m, name, live, zoom }: { zoom: (p: Picture) => void;  m: Message
       <h3 className="who">{name}</h3>
       {m.parts.map((p, i) => (
         p.type === 'text' ? <div key={i} className="says"><Text>{p.text}</Text></div>
+          : p.type === 'pictures' ? <Shown key={i} all={p.pictures} zoom={zoom} />
           : p.type === 'remind' ? <Remind key={i} r={p.remind} />
           : p.type === 'works' ? <Works key={i} works={p.works} />
             : live && i === m.parts.length - 1 ? <Fragment key={i}><Choices a={live} plan={p.asks[0]?.plan} /></Fragment>
@@ -198,7 +250,7 @@ function Talk() {
   const field = useRef<HTMLTextAreaElement>(null);
   const to = useMention(ready(desk?.settings.bots ?? []), draft, setDraft, field);
   const low = useRef(true);
-  const [zoomed, setZoomed] = useState<Picture | null>(null);
+  const [zoomed, setZoomed] = useState<Picture | ShownPicture | null>(null);
   const pics = usePictures(!!chat && !history && !talks && !a.q && !zoomed, () => field.current?.focus());
   useEffect(() => {
     void window.api.desk.load().then(setDesk);

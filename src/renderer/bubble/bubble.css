@@ -137,3 +137,12 @@ button:focus-visible, input:focus-visible { outline: 2px solid #e2ff8c; outline-
 @media (prefers-reduced-motion: reduce) { .dots i, .works li i { animation: none !important; } }
 
 .words .due { margin-top: 4px; font-size: 17px; font-weight: 600; }
+
+/* the heights are fixed: the bubble is measured before the pictures are there */
+.shows { display: flex; gap: 6px; margin: 9px 0 2px; }
+.shows span { position: relative; flex: 1; min-width: 0; height: 88px; overflow: hidden; border-radius: 9px; background: #0b3a47; }
+.shows.one span { height: 176px; }
+.shows img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.shows.one img { object-fit: contain; }
+.shows b { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(2, 16, 23, 0.62); font-size: 18px; font-weight: 600; }
+.game .shows span { border-radius: 0; }
