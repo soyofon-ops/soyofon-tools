@@ -5,6 +5,8 @@ import { cleanPictures, type Picture, type Sent } from './pictures';
 import { MOODS, type Figure, type FigureSettings, type Mood } from './figure';
 
 export type Model = 'auto' | 'haiku' | 'sonnet' | 'opus' | 'fable';
+/** How much thought goes into an answer, in Claude Code's own steps. Auto leaves it to the model, or for a helper to what the secretary has. */
+export type Effort = 'auto' | 'low' | 'medium' | 'high' | 'xhigh' | 'max';
 /** What a helper without a folder of its own may do besides thinking. */
 export type Ability = 'think' | 'web';
 
@@ -13,7 +15,7 @@ export type Mode = 'manual' | 'edits' | 'plan' | 'auto';
 
 export interface Persona { name: string; callMe: string; style: string }
 export interface Bot {
-  id: string; name: string; skill: string; style: string; ability: Ability; model: Model; on: boolean;
+  id: string; name: string; skill: string; style: string; ability: Ability; model: Model; effort: Effort; on: boolean;
   /** Its working folder. With one it only does work that belongs there, and does not reach the web: what is in your files stays with you. */
   folder: string | null;
   /** What it may do in there without asking. */
@@ -25,6 +27,7 @@ export interface Bot {
 export interface Settings {
   persona: Persona;
   model: Model;
+  effort: Effort;
   /** She may look things up herself. */
   web: boolean;
   bots: Bot[];
@@ -73,7 +76,7 @@ export interface Desk {
 
 export type DeskCommand =
   | { type: 'persona'; patch: Partial<Persona> }
-  | { type: 'set'; patch: Partial<Pick<Settings, 'model' | 'web' | 'figure'>> }
+  | { type: 'set'; patch: Partial<Pick<Settings, 'model' | 'effort' | 'web' | 'figure'>> }
   | { type: 'bot.add' }
   | { type: 'bot.set'; id: string; patch: Partial<Omit<Bot, 'id' | 'folder'>> }
   | { type: 'bot.folder'; id: string; clear?: boolean }
@@ -119,11 +122,11 @@ export const STYLES: { name: string; text: string }[] = [
 
 export const DEFAULT_SETTINGS: Settings = {
   persona: { name: '小秘書', callMe: '', style: STYLES[0]!.text },
-  model: 'auto', web: false, claude: null, figure: null, plans: [],
+  model: 'auto', effort: 'auto', web: false, claude: null, figure: null, plans: [],
   bots: [
-    { id: 'find', name: '小研', skill: '上網查資料、找官方說法、比較不同來源', style: '每個重點都附上來源網址，查不到就直接說查不到。', ability: 'web', folder: null, mode: 'plan', write: false, model: 'auto', on: true },
-    { id: 'sort', name: '小理', skill: '整理重點、列比較表、排步驟和時程', style: '用最少的字講清楚，表格不超過五欄。', ability: 'think', folder: null, mode: 'plan', write: false, model: 'auto', on: true },
-    { id: 'check', name: '小校', skill: '挑錯、找漏洞、從反面想', style: '只講真正有影響的問題，照嚴重程度排。', ability: 'think', folder: null, mode: 'plan', write: false, model: 'auto', on: true },
+    { id: 'find', name: '小研', skill: '上網查資料、找官方說法、比較不同來源', style: '每個重點都附上來源網址，查不到就直接說查不到。', ability: 'web', folder: null, mode: 'plan', write: false, model: 'auto', effort: 'auto', on: true },
+    { id: 'sort', name: '小理', skill: '整理重點、列比較表、排步驟和時程', style: '用最少的字講清楚，表格不超過五欄。', ability: 'think', folder: null, mode: 'plan', write: false, model: 'auto', effort: 'auto', on: true },
+    { id: 'check', name: '小校', skill: '挑錯、找漏洞、從反面想', style: '只講真正有影響的問題，照嚴重程度排。', ability: 'think', folder: null, mode: 'plan', write: false, model: 'auto', effort: 'auto', on: true },
   ],
 };
 
@@ -136,6 +139,7 @@ const one = <T extends string>(v: unknown, all: readonly T[], d: T): T => (all.i
 const flag = (v: unknown, d: boolean) => (typeof v === 'boolean' ? v : d);
 const path = (v: unknown) => (typeof v === 'string' && v.length < 2000 ? v : null);
 export const MODELS = ['auto', 'haiku', 'sonnet', 'opus', 'fable'] as const;
+export const EFFORTS = ['auto', 'low', 'medium', 'high', 'xhigh', 'max'] as const;
 const ABILITIES = ['think', 'web'] as const;
 const MODES = ['manual', 'edits', 'plan', 'auto'] as const;
 
@@ -150,14 +154,14 @@ export function cleanBot(v: unknown, d: Bot): Bot {
   const mode = one(b['mode'], MODES, typeof b['write'] === 'boolean' ? (b['write'] ? 'edits' : 'plan') : d.mode);
   return {
     id: d.id, name: words(b['name'], d.name, 12), skill: words(b['skill'], d.skill, 300), style: words(b['style'], d.style, 2000),
-    ability: one(b['ability'], ABILITIES, d.ability), folder: b['folder'] === undefined ? d.folder : path(b['folder']), mode, write: mode === 'edits' || mode === 'auto', model: one(b['model'], MODELS, d.model), on: flag(b['on'], d.on),
+    ability: one(b['ability'], ABILITIES, d.ability), folder: b['folder'] === undefined ? d.folder : path(b['folder']), mode, write: mode === 'edits' || mode === 'auto', model: one(b['model'], MODELS, d.model), effort: one(b['effort'], EFFORTS, d.effort), on: flag(b['on'], d.on),
   };
 }
 
 export const newBot = (id: string, taken: string[]): Bot => {
   let n = 1;
   while (taken.includes(`子機器人 ${n}`)) n++;
-  return { id, name: `子機器人 ${n}`, skill: '', style: '', ability: 'think', folder: null, mode: 'plan', write: false, model: 'auto', on: true };
+  return { id, name: `子機器人 ${n}`, skill: '', style: '', ability: 'think', folder: null, mode: 'plan', write: false, model: 'auto', effort: 'auto', on: true };
 };
 
 /** Up to 0.9.1 reading a folder was one of three abilities, and a folder could be left over from it. */
@@ -168,7 +172,7 @@ export function cleanSettings(v: unknown): Settings {
   const d = DEFAULT_SETTINGS;
   const seen = new Set<string>();
   const bots = Array.isArray(s['bots']) ? s['bots'].map(obj).filter((b) => typeof b['id'] === 'string' && /^[a-z0-9-]{1,40}$/.test(b['id']) && !seen.has(b['id']) && seen.add(b['id'])).slice(0, MAX_BOTS).map((b) => cleanBot(ofToday(b), { ...newBot(b['id'] as string, []), name: '子機器人' })) : d.bots;
-  return { persona: cleanPersona(s['persona']), model: one(s['model'], MODELS, d.model), web: flag(s['web'], d.web), bots, claude: path(s['claude']), figure: typeof s['figure'] === 'string' && /^[a-z0-9-]{1,60}$/.test(s['figure']) ? s['figure'] : null, plans: cleanPlans(s['plans']) };
+  return { persona: cleanPersona(s['persona']), model: one(s['model'], MODELS, d.model), effort: one(s['effort'], EFFORTS, d.effort), web: flag(s['web'], d.web), bots, claude: path(s['claude']), figure: typeof s['figure'] === 'string' && /^[a-z0-9-]{1,60}$/.test(s['figure']) ? s['figure'] : null, plans: cleanPlans(s['plans']) };
 }
 
 /** The words of a message, with questions and what was answered. */

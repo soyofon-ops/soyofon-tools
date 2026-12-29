@@ -1,7 +1,7 @@
 import { createSdkMcpServer, deleteSession, query, tool, type McpServerConfig, type Options, type SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
 import { isAbsolute } from 'node:path';
 import { z } from 'zod';
-import { MAX_BOTS, type Ability, type Mode, type Model } from '../../shared/secretary';
+import { MAX_BOTS, type Ability, type Effort, type Mode, type Model } from '../../shared/secretary';
 import { inside } from './folder';
 import { gitServer } from './git';
 
@@ -13,6 +13,7 @@ export interface Job {
   pictures?: Seen[];
   system: string;
   model: Model;
+  effort: Effort;
   ability: Ability;
   /** Where it runs. */
   cwd: string;
@@ -160,6 +161,8 @@ export async function run(job: Job): Promise<Outcome> {
     env: { ...process.env, MCP_TOOL_TIMEOUT: PATIENCE, CLAUDE_CODE_STREAM_CLOSE_TIMEOUT: PATIENCE, CLAUDE_AGENT_SDK_CLIENT_APP: 'desktop-tools', ...(folder ? { CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1', CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR: '1' } : {}) },
     stderr: (s) => { stderr = (stderr + s).slice(-2000); },
     ...(job.model === 'auto' ? {} : { model: job.model }),
+    // a step the model does not have becomes the next one below it
+    ...(job.effort === 'auto' ? {} : { effort: job.effort }),
     ...(job.resume ? { resume: job.resume } : {}),
   };
 
