@@ -57,9 +57,11 @@ export interface Settings {
 export type WorkState = 'waiting' | 'working' | 'done' | 'stopped' | 'failed';
 export interface Work { id: string; bot: string; name: string; task: string; state: WorkState; doing: string; report: string; /** The folder it was done in, and the files changed there. */ folder: string | null; changed: string[] }
 export interface Question { question: string; header: string; options: { label: string; description: string }[]; multi: boolean; /** The command or the change it is about, word for word. */ code?: string; /** What the helper says about it. */ note?: string }
+/** A new helper as she would set it up. */
+export interface BotCard { name: string; skill: string; style: string; ability: Ability; /** It is meant for files on this computer. Which ones is up to the user. */ folder: boolean }
 /** Questions she is waiting for. */
-export interface Ask { id: string; questions: Question[]; /** A plan she wants to make, to be looked at first. */ plan?: Card }
-export interface Answered { question: string; answer: string | null; plan?: Card; code?: string; note?: string }
+export interface Ask { id: string; questions: Question[]; /** A plan she wants to make, to be looked at first. */ plan?: Card; /** The same for a helper. */ bot?: BotCard }
+export interface Answered { question: string; answer: string | null; plan?: Card; bot?: BotCard; code?: string; note?: string }
 /** An answer in the order it came: words, work that was handed out, and questions. */
 export type Part = { type: 'text'; text: string } | { type: 'works'; works: Work[] } | { type: 'ask'; asks: Answered[] } | { type: 'remind'; remind: Reminder } | { type: 'pictures'; pictures: Shown[] };
 export interface Message { id: string; who: 'me' | 'her'; parts: Part[]; at: number; state: 'writing' | 'done' | 'stopped' | 'failed'; problem: string | null; /** The report it is about, in a few words. */ about?: string; /** The names of the helpers the user chose for it. */ to?: string[]; pictures?: Picture[] }

@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import type { Chat, Desk, Message, Work } from '../../shared/secretary';
+import type { BotCard, Chat, Desk, Message, Work } from '../../shared/secretary';
 import { foldersOf, overflows, ready, wordsOf } from '../../shared/secretary';
 import { fullTime, nearDay, timeOf, type Card, type RunLine } from '../../shared/schedule';
 import { comingOf, left, type Reminder } from '../../shared/remind';
@@ -53,18 +53,25 @@ const PlanCard = ({ c }: { c: Card }) => (
     <footer>第一次：{c.first}</footer>
   </section>
 );
+/** A helper she wants to add, as it would be. */
+const NewBot = ({ c }: { c: BotCard }) => (
+  <section className="plancard botcard" aria-label="要新增的子機器人">
+    <header><Icon name="bots" size={26} /><span><b>{c.name}</b><small>{c.folder ? '只做工作目錄裡的事' : c.ability === 'web' ? '能上網查' : '只靠想'}</small></span></header>
+    <dl><dt>專長</dt><dd>{c.skill}</dd>{c.style && <><dt>做事方式</dt><dd>{c.style}</dd></>}{c.folder && <><dt>工作目錄</dt><dd>新增時由你選，一開始只看不改</dd></>}</dl>
+  </section>
+);
 const lastLine = (s: string) => s.trimEnd().split('\n').at(-1)!;
 
 /** What a helper wants to do, word for word. */
 const Step = ({ code, note }: { code?: string; note?: string }) => (code !== undefined ? <><pre className="step-code" tabIndex={0}>{code}</pre>{overflows(code, 8, 60) && <p className="step-note">內容比較長，往下捲看完整內容</p>}{note && <p className="step-note">{note}</p>}</> : null);
 
 /** A question that still waits. Its choices stand on the user's side, because one of them will be the user's words. */
-function Choices({ a, plan }: { a: Asking; plan: Card | undefined }) {
+function Choices({ a, plan, bot }: { a: Asking; plan: Card | undefined; bot: BotCard | undefined }) {
   const q = a.q!;
   return (
     <>
-      {plan && <PlanCard c={plan} />}
-      <div className="says">{a.count > 1 && <span className="step">第 {a.at + 1} 題，共 {a.count} 題</span>}<Text>{plan ? lastLine(q.question) : q.question}</Text><Step code={q.code} note={q.note} /></div>
+      {plan && <PlanCard c={plan} />}{bot && <NewBot c={bot} />}
+      <div className="says">{a.count > 1 && <span className="step">第 {a.at + 1} 題，共 {a.count} 題</span>}<Text>{plan || bot ? lastLine(q.question) : q.question}</Text><Step code={q.code} note={q.note} /></div>
       <div className="choices" role="group" aria-label={q.question}>
         {q.options.map((o, i) => (
           <button key={i} className="choice" aria-pressed={q.multi ? a.picked.includes(i) : undefined} onClick={() => a.choose(i)}>
@@ -168,8 +175,8 @@ function Said({ m, name, live, zoom }: { zoom: (p: Picture | ShownPicture) => vo
           : p.type === 'pictures' ? <Shown key={i} all={p.pictures} zoom={zoom} />
           : p.type === 'remind' ? <Remind key={i} r={p.remind} />
           : p.type === 'works' ? <Works key={i} works={p.works} />
-            : live && i === m.parts.length - 1 ? <Fragment key={i}><Choices a={live} plan={p.asks[0]?.plan} /></Fragment>
-              : <Fragment key={i}>{p.asks.map((x, k) => <Fragment key={k}>{x.plan && <PlanCard c={x.plan} />}<div className="says"><Text>{x.plan ? lastLine(x.question) : x.question}</Text><Step code={x.code} note={x.note} /></div>{x.answer !== null ? <div className="reply">{x.answer}</div> : <p className="aside">這題沒有回答。</p>}</Fragment>)}</Fragment>
+            : live && i === m.parts.length - 1 ? <Fragment key={i}><Choices a={live} plan={p.asks[0]?.plan} bot={p.asks[0]?.bot} /></Fragment>
+              : <Fragment key={i}>{p.asks.map((x, k) => <Fragment key={k}>{x.plan && <PlanCard c={x.plan} />}{x.bot && <NewBot c={x.bot} />}<div className="says"><Text>{x.plan || x.bot ? lastLine(x.question) : x.question}</Text><Step code={x.code} note={x.note} /></div>{x.answer !== null ? <div className="reply">{x.answer}</div> : <p className="aside">這題沒有回答。</p>}</Fragment>)}</Fragment>
       ))}
       {still && <p className="says thinking" role="status"><i /><i /><i /><span>{last?.type === 'works' ? '正在彙整' : '正在想'}</span></p>}
       {m.state === 'stopped' && <p className="aside">你停止了這次回覆。</p>}
