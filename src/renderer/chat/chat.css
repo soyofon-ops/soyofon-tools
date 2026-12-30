@@ -242,3 +242,27 @@ main { position: relative; }
 .zoom .about-it button { position: static; }
 .zoom .about-it .link { padding: 0; background: none; }
 .zoom .about-it .line { height: 38px; padding: 0 14px; align-items: center; background: #0a3a47; }
+
+/* all reminders in one place */
+.records .count { background: #14606c; color: #f1fffb; }
+.reminders .run { display: flex; align-items: center; gap: 10px; min-height: 64px; box-sizing: border-box; padding: 9px 14px 9px 18px; }
+.reminders .run:has(form) { padding: 0; }
+.reminders .run > time { flex: none; width: 62px; font-size: 20px; font-weight: 600; color: #f1fffb; font-variant-numeric: tabular-nums; }
+.reminders .named b { display: block; font-weight: 600; line-height: 1.45; color: #f1fffb; overflow-wrap: anywhere; }
+.reminders [data-remind='due'] { background: #0a3a47; }
+.reminders [data-remind='due'] small { color: #e2ff8c; }
+.reminders :is([data-remind='told'], [data-remind='off']) :is(time, b) { font-weight: 500; color: #9fd0c9; }
+.reminders [data-remind='off'] b { text-decoration: line-through; }
+.remindform { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; max-width: none; margin: 0; padding: 16px 18px; background: #072d39; }
+.fresh .remindform { border: 1px solid #3df0cb; border-radius: 10px; }
+.remindform .wide, .remindform footer, .soon { grid-column: 1 / -1; }
+.remindform label { display: block; font-size: 13px; color: #9fd0c9; }
+.remindform input { display: block; box-sizing: border-box; width: 100%; height: 42px; margin-top: 5px; padding: 0 13px; border: 1px solid #2c6f7a; border-radius: 9px; background: #03161f; color: #e4fff8; font-size: 14px; font-variant-numeric: tabular-nums; user-select: text; }
+.remindform input::placeholder { color: #7fb5ae; }
+.soon { display: flex; flex-wrap: wrap; gap: 8px; }
+.soon button { height: 34px; padding: 0 14px; border: 0; border-radius: 17px; background: #0f4a57; color: #a8ffe6; font-size: 13px; }
+.soon button:hover { background: #14606c; }
+.remindform footer { display: flex; align-items: center; gap: 10px; }
+.remindform footer p { flex: 1; min-width: 0; margin: 0; font-size: 13px; color: #cfeee7; }
+.save { height: 34px; padding: 0 20px; border: 0; border-radius: 8px; background: #3df0cb; color: #03141d; font-size: 14px; font-weight: 600; }
+.game .reminders section > ul, .game .remindform, .game .remindform input, .game .reminders button { border-radius: 0; }

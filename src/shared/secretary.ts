@@ -87,6 +87,7 @@ export interface Desk {
   /** The plan that is open in the settings, and the report that is to be opened in the talk window. */
   editing: string | null;
   reading: string | null;
+  reminders: Reminder[];
 }
 
 export type DeskCommand =

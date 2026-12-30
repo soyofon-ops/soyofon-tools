@@ -167,7 +167,7 @@ export class Desk {
 
   // ---- what the windows see
 
-  view(): DeskView { return { settings: this.settings, link: this.link, usage: this.usage, figures: this.figures, look: this.look, core: existsSync(this.core), loading: this.loading, problem: this.problem, editing: this.editing, reading: this.reading }; }
+  view(): DeskView { return { settings: this.settings, link: this.link, usage: this.usage, figures: this.figures, look: this.look, core: existsSync(this.core), loading: this.loading, problem: this.problem, editing: this.editing, reading: this.reading, reminders: this.reminders }; }
   chat(): Chat { return { messages: this.messages, busy: !!this.busy, ask: this.asking?.ask ?? null }; }
   get ask(): Ask | null { return this.asking?.ask ?? null; }
   get working(): boolean { return !!this.busy; }
@@ -193,6 +193,7 @@ export class Desk {
     // at once: the program may be closed right after
     this.tellChat(true);
     this.flush();
+    this.out.desk(this.view());
     this.out.news();
   }
   private turn(id: string, from: Reminder['state'][], patch: Partial<Reminder>): boolean {

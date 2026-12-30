@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import type { Chat, Desk, Message, Work } from '../../shared/secretary';
 import { foldersOf, overflows, ready, wordsOf } from '../../shared/secretary';
 import { fullTime, nearDay, timeOf, type Card, type RunLine } from '../../shared/schedule';
-import { left, type Reminder } from '../../shared/remind';
+import { comingOf, left, type Reminder } from '../../shared/remind';
 import { siteOf, type Picture, type Shown as ShownPicture } from '../../shared/pictures';
 import type { AppState, SettingsPage } from '../../shared/types';
 import '../fonts';
@@ -16,6 +16,7 @@ import { useMention } from '../ui/useMention';
 import { letGo, sentOf, usePictures } from '../ui/usePictures';
 import './chat.css';
 import { History } from './History';
+import { Reminders } from './Reminders';
 import { Talks } from './Talks';
 import { Text } from './Text';
 import type { TalkLine } from '../../shared/talks';
@@ -203,9 +204,10 @@ function Works({ works }: { works: Work[] }) {
   );
 }
 
-function Team({ desk, chat, chosen, pick, unread, history, show, talks, showTalks }: { talks: boolean; showTalks: (on: boolean) => void; desk: Desk; chat: Chat; chosen: (id: string) => boolean; pick: (id: string) => void; unread: number; history: boolean; show: (history: boolean) => void }) {
+function Team({ desk, chat, chosen, pick, unread, history, show, talks, showTalks, reminders, showReminders }: { reminders: boolean; showReminders: (on: boolean) => void; talks: boolean; showTalks: (on: boolean) => void; desk: Desk; chat: Chat; chosen: (id: string) => boolean; pick: (id: string) => void; unread: number; history: boolean; show: (history: boolean) => void }) {
   const works = chat.busy ? chat.messages.at(-1)?.parts.flatMap((p) => (p.type === 'works' ? p.works : [])) ?? [] : [];
   const usable = ready(desk.settings.bots);
+  const coming = comingOf(desk.reminders).length;
   return (
     <aside>
       <h2>子機器人</h2>
@@ -227,6 +229,7 @@ function Team({ desk, chat, chosen, pick, unread, history, show, talks, showTalk
       </ul>
       {!desk.settings.bots.length && <p className="none">還沒有子機器人。新增後，秘書就能把工作分出去。</p>}
       <button className="plain records" aria-pressed={history} onClick={() => show(!history)}><Icon name={history ? 'chat' : 'clock'} /><span>{history ? '回到對話' : '排程紀錄'}</span>{!history && unread > 0 && <em aria-label={`${unread} 份還沒看`}>{unread}</em>}</button>
+      <button className="plain records" aria-pressed={reminders} onClick={() => showReminders(!reminders)}><Icon name={reminders ? 'chat' : 'bell'} /><span>{reminders ? '回到對話' : '提醒'}</span>{!reminders && coming > 0 && <em className="count" aria-label={`${coming} 個還沒到`}>{coming}</em>}</button>
       <button className="plain" aria-pressed={talks} onClick={() => showTalks(!talks)}><Icon name={talks ? 'chat' : 'folder'} />{talks ? '回到對話' : '最近項目'}</button>
       <button className="plain" onClick={() => settings('bots')}><Icon name={desk.settings.bots.length ? 'sliders' : 'plus'} />{desk.settings.bots.length ? '子機器人' : '新增子機器人'}</button>
     </aside>
@@ -241,8 +244,9 @@ function Talk() {
   const [draft, setDraft] = useState('');
   const [sure, setSure] = useState(false);
   const [runs, setRuns] = useState<RunLine[]>([]);
-  const [history, setHistory] = useState(false);
-  const [talks, setTalks] = useState(false);
+  /** What stands beside the helpers. */
+  const [page, setPage] = useState<'talk' | 'history' | 'talks' | 'reminders'>('talk');
+  const [history, talks, reminders] = [page === 'history', page === 'talks', page === 'reminders'];
   const [from, setFrom] = useState<TalkLine | null>(null);
   /** The report the next words are about. */
   const [about, setAbout] = useState<RunLine | null>(null);
@@ -251,7 +255,7 @@ function Talk() {
   const to = useMention(ready(desk?.settings.bots ?? []), draft, setDraft, field);
   const low = useRef(true);
   const [zoomed, setZoomed] = useState<Picture | ShownPicture | null>(null);
-  const pics = usePictures(!!chat && !history && !talks && !a.q && !zoomed, () => field.current?.focus());
+  const pics = usePictures(!!chat && page === 'talk' && !a.q && !zoomed, () => field.current?.focus());
   useEffect(() => {
     void window.api.desk.load().then(setDesk);
     void window.api.desk.loadChat().then(setChat);
@@ -260,9 +264,9 @@ function Talk() {
     const off = [window.api.desk.onRuns(setRuns), window.api.desk.on(setDesk), window.api.desk.onChat(setChat), window.api.onState(setApp)];
     return () => off.forEach((f) => f());
   }, []);
-  useLayoutEffect(() => { const l = list.current; if (l && low.current) l.scrollTop = l.scrollHeight; }, [chat, a.at, history, talks, pics.any, pics.note]);
-  useEffect(() => { if (desk && desk.reading !== null) { setTalks(false); setHistory(true); } }, [desk?.reading]);
-  useLayoutEffect(() => { const f = field.current; if (f) { f.style.height = 'auto'; f.style.height = `${Math.min(158, f.scrollHeight)}px`; } }, [draft, history, talks]);
+  useLayoutEffect(() => { const l = list.current; if (l && low.current) l.scrollTop = l.scrollHeight; }, [chat, a.at, page, pics.any, pics.note]);
+  useEffect(() => { if (desk && desk.reading !== null) setPage('history'); }, [desk?.reading]);
+  useLayoutEffect(() => { const f = field.current; if (f) { f.style.height = 'auto'; f.style.height = `${Math.min(158, f.scrollHeight)}px`; } }, [draft, page]);
   useEffect(() => { if (!sure) return; const t = setTimeout(() => setSure(false), 4000); return () => clearTimeout(t); }, [sure]);
   if (!desk || !chat || !app) return null;
   const name = desk.settings.persona.name.trim() || '秘書';
@@ -274,8 +278,8 @@ function Talk() {
   const ideas = ready(desk.settings.bots).length ? ['幫我比較三款降噪耳機，分頭查價格和評價', '把這週要做的事排成一張表', '先寫一封請假信，再請人挑錯'] : ['把這週要做的事排成一張表', '幫我寫一封請假信', '解釋一下什麼是複利'];
   return (
     <div className={`room ${app.secretary.bubble}`}>
-      <Team desk={desk} chat={chat} unread={runs.filter((r) => !r.seen && r.end !== null).length} history={history} show={(on) => { setTalks(false); setHistory(on); }} talks={talks} showTalks={(on) => { setHistory(false); setTalks(on); }} chosen={to.has} pick={(id) => { if (!(history || talks) || !to.has(id)) to.flip(id); setHistory(false); setTalks(false); setTimeout(() => field.current?.focus()); }} />
-      {talks ? <Talks name={name} ask={(t) => { setFrom(t); setAbout(null); setTalks(false); low.current = true; }} /> : history ? <History desk={desk} runs={runs} ask={(r) => { setAbout(r); setFrom(null); setHistory(false); low.current = true; }} /> : <main>
+      <Team desk={desk} chat={chat} unread={runs.filter((r) => !r.seen && r.end !== null).length} history={history} show={(on) => setPage(on ? 'history' : 'talk')} reminders={reminders} showReminders={(on) => setPage(on ? 'reminders' : 'talk')} talks={talks} showTalks={(on) => setPage(on ? 'talks' : 'talk')} chosen={to.has} pick={(id) => { if (page === 'talk' || !to.has(id)) to.flip(id); setPage('talk'); setTimeout(() => field.current?.focus()); }} />
+      {reminders ? <Reminders all={desk.reminders} name={name} /> : talks ? <Talks name={name} ask={(t) => { setFrom(t); setAbout(null); setPage('talk'); low.current = true; }} /> : history ? <History desk={desk} runs={runs} ask={(r) => { setAbout(r); setFrom(null); setPage('talk'); low.current = true; }} /> : <main>
         <header className="top">
           <div className="grow"><h1>{name}</h1><p>{status}</p></div>
           {chat.messages.length > 0 && <button className={`plain ${sure ? 'sure' : ''}`} disabled={chat.busy} onClick={() => { if (!sure) setSure(true); else { setSure(false); act({ type: 'fresh' }); } }}><Icon name={sure ? 'trash' : 'plus'} />{sure ? '清掉這段對話？再按一次' : '新對話'}</button>}
