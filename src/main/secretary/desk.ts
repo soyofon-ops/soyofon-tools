@@ -4,8 +4,8 @@ import { chmodSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSy
 import { basename, join, relative, isAbsolute } from 'node:path';
 import { cleanFigureSettings, usualSettings, type Figure, type FigureSettings } from '../../shared/figure';
 import {
-  ALWAYS, askStep, NEVER, ONCE, botPrompt, cleanBot, cleanMessages, cleanPersona, cleanQuestions, cleanSettings, compose, doing, explain, foldersOf, greetingsOf, MAX_BOTS, MAX_FOLDERS, nameOf, EFFORTS, MODELS, newBot, onlyFor, readMood, ready, renewed, secretaryPrompt, strayed, waiting, withHistory,
-  type Answered, type Ask, type Bot, type Chat, type Cue, type Desk as DeskView, type DeskCommand, type Link, type Message, type Settings, type Work,
+  ALWAYS, askBot, askStep, NEVER, ONCE, botPrompt, cleanBot, cleanMessages, cleanPersona, cleanQuestions, cleanSettings, cleanTraits, compose, doing, explain, foldersOf, greetingsOf, MAX_BOTS, MAX_FOLDERS, nameOf, EFFORTS, MODELS, newBot, onlyFor, readMood, ready, renewed, secretaryPrompt, strayed, TRAITS, waiting, withHistory,
+  type Answered, type Ask, type Bot, type BotCard, type Chat, type Cue, type Desk as DeskView, type DeskCommand, type Link, type Message, type Settings, type Work,
 } from '../../shared/secretary';
 import {
   cleanPlan, cleanRuns, cleanWhen, fullTime, lacks, lineOf, MAX_PLANS, newPlan, nextTimes, plannedRules, readTime, sayWhen, splitSpoken, timeOf, timeText,
@@ -18,7 +18,7 @@ import { aboutPictures, cleanSent, MAX_PICTURES, measure, mediaOf, nameFor, NO_W
 import { NO_USAGE, readUsage, type Usage } from '../../shared/usage';
 import { writeJson } from '../store';
 import { Agenda } from './agenda';
-import { askUsage, deskServer, forget, run, type Handed, type Job, type Seen, type Step, type Wish } from './claude';
+import { askUsage, deskServer, forget, run, type Handed, type Job, type NewBot, type OtherBot, type Seen, type Step, type Wish } from './claude';
 import { account, findClaude } from './cli';
 import { Crew } from './crew';
 import { within } from './folder';
@@ -44,6 +44,7 @@ interface Out {
   cue: (c: Cue) => void;
   openChat: () => void;
   openPlans: () => void;
+  openBots: () => void;
   runs: (r: RunLine[]) => void;
   /** There is something she should say, or no longer. */
   news: () => void;
@@ -92,6 +93,7 @@ export class Desk {
   /** The plan open in the settings, and the report to be opened in the talk window. */
   private editing: string | null = null;
   private reading: string | null = null;
+  private opening: string | null = null;
   /** Reports she has not told of yet. */
   private untold: string[] = [];
   private reminders: Reminder[];
@@ -167,7 +169,7 @@ export class Desk {
 
   // ---- what the windows see
 
-  view(): DeskView { return { settings: this.settings, link: this.link, usage: this.usage, figures: this.figures, look: this.look, core: existsSync(this.core), loading: this.loading, problem: this.problem, editing: this.editing, reading: this.reading, reminders: this.reminders }; }
+  view(): DeskView { return { settings: this.settings, link: this.link, usage: this.usage, figures: this.figures, look: this.look, core: existsSync(this.core), loading: this.loading, problem: this.problem, editing: this.editing, reading: this.reading, opening: this.opening, reminders: this.reminders }; }
   chat(): Chat { return { messages: this.messages, busy: !!this.busy, ask: this.asking?.ask ?? null }; }
   get ask(): Ask | null { return this.asking?.ask ?? null; }
   get working(): boolean { return !!this.busy; }
@@ -267,6 +269,7 @@ export class Desk {
       case 'bot.add': if (this.settings.bots.length < MAX_BOTS) { this.bots([...this.settings.bots, newBot(randomUUID().slice(0, 8), this.settings.bots.map((b) => b.name))]); } break;
       case 'bot.set': this.bots(this.settings.bots.map((b) => (b.id === c.id ? cleanBot({ ...b, ...c.patch, folder: b.folder, more: b.more }, b) : b))); break;
       case 'bot.remove': this.bots(this.settings.bots.filter((b) => b.id !== c.id)); this.plans(this.settings.plans.map((p) => (p.bot === c.id ? { ...p, on: false } : p))); break;
+      case 'bot.opened': if (this.opening !== null) { this.opening = null; this.out.desk(this.view()); } break;
       case 'bot.folder': void this.pickFolder('選這個子機器人的工作目錄', true).then((p) => { if (p) this.addFolder(c.id, p); }); break;
       case 'bot.folder.main': this.folders(c.id, (all) => (all.includes(c.folder) ? [c.folder, ...all.filter((f) => f !== c.folder)] : all)); break;
       case 'bot.folder.remove': this.folders(c.id, (all) => all.filter((f) => f !== c.folder)); break;
@@ -322,12 +325,18 @@ export class Desk {
     }));
   }
 
-  private addFolder(id: string, folder: string): void {
+  /** Says so when a folder holds more than a helper should see. */
+  private tooWide(folder: string): boolean {
     const home = app.getPath('home');
     if ([home, join(home, '.claude'), join(home, '.ssh'), app.getPath('userData')].some((p) => { const r = relative(folder, p); return r === '' || (!r.startsWith('..') && !isAbsolute(r)); })) {
       dialog.showErrorBox('這個範圍太大了', '裡面有你的登入資料和其他程式的設定。請選裡面其中一個資料夾，例如某個專案。要檢查 Skill 的話，選 .claude 裡的 skills。');
-      return;
+      return true;
     }
+    return false;
+  }
+
+  private addFolder(id: string, folder: string): void {
+    if (this.tooWide(folder)) return;
     const bot = this.settings.bots.find((b) => b.id === id);
     if (!bot) return;
     const all = foldersOf(bot);
@@ -692,7 +701,7 @@ export class Desk {
         show();
       };
       const onTool = (name: string) => {
-        const kind = name === 'AskUserQuestion' || name === 'mcp__desk__schedule' ? 'ask' as const : name === 'mcp__desk__assign' ? 'works' as const : null;
+        const kind = name === 'AskUserQuestion' || ['mcp__desk__schedule', 'mcp__desk__add_bot', 'mcp__desk__change_bot'].includes(name) ? 'ask' as const : name === 'mcp__desk__assign' ? 'works' as const : null;
         if (kind) { marks.push({ kind, at: raw.trimEnd().length }); show(); }
       };
       const onAsk = async (given: unknown, signal: AbortSignal): Promise<Record<string, string> | null> => {
@@ -733,6 +742,8 @@ export class Desk {
           },
           schedule: async (w) => (only.length ? strayed(only, [this.helper(w.bot, only)]) : null) ?? this.propose(w, stop.signal, asks, show, only),
           pause: (id) => this.pause(id),
+          addBot: (w) => this.proposeBot(w, stop.signal, asks, show, names.length > 0),
+          changeBot: (w) => this.proposeChange(w, stop.signal, asks, show, only),
         }) },
       });
       let r = await ask(this.session ? words : withHistory(past, words), this.session);
@@ -885,6 +896,75 @@ export class Desk {
   }
 
   /** She wants to plan something. Nothing is planned before the user has seen it and said yes. */
+  /** Shows how a helper would be and waits for a word. Null: it stays as it is. Other words than the choices come back for her. */
+  private async showBot(card: BotCard, yes: string, signal: AbortSignal, asks: Answered[][], show: (now?: boolean) => void): Promise<'yes' | 'edit' | string | null> {
+    const [edit, never] = ['我要改一下', '先不要'];
+    const question = askBot(card);
+    const mine = asks.push([{ question, answer: null, bot: card }]) - 1;
+    const option = (label: string, description = '') => ({ label, description });
+    const said = (await this.wait({ id: randomUUID(), bot: card, questions: [{ question, header: '子機器人', multi: false, options: [option(yes), option(edit, card.was ? '先改成這樣，再打開設定給你調' : '先新增，再打開設定給你改'), option(never)] }] }, signal, show))?.[0];
+    if (said) asks[mine] = [{ question, answer: said, bot: card }];
+    show(true);
+    return !said || said === never ? null : said === yes ? 'yes' : said === edit ? 'edit' : `還沒有${card.was ? '改' : '新增'}。使用者說：「${said}」。如果是要調整，照他的意思改好再用一次這個工具。`;
+  }
+  private openBot(id: string): void { this.opening = id; this.out.desk(this.view()); this.out.openBots(); }
+  private taken(name: string, but?: string): boolean { return this.settings.bots.some((b) => b.id !== but && b.name.trim() === name); }
+
+  /** A helper she wants to add. The user chooses its folder, and it starts out only looking. */
+  private async proposeBot(w: NewBot, signal: AbortSignal, asks: Answered[][], show: (now?: boolean) => void, team: boolean): Promise<string> {
+    const { name = '', skill = '', style = '', ability = 'think' } = cleanTraits(w);
+    const no = () => (this.settings.bots.length >= MAX_BOTS ? `最多 ${MAX_BOTS} 個子機器人，請使用者先到設定刪掉用不到的。沒有新增。` : this.taken(name) ? `已經有叫「${name}」的子機器人，換一個名稱。沒有新增。` : null);
+    if (!name || !skill) return '名稱和專長都要寫，沒有新增。';
+    const first = no();
+    if (first) return first;
+    const card: BotCard = { name, skill, style, ability: w.folder ? 'think' : ability, folder: !!w.folder };
+    const said = await this.showBot(card, card.folder ? '新增，選工作目錄' : '就這樣新增', signal, asks, show);
+    if (!said) return '使用者決定先不要，沒有新增。';
+    if (said !== 'yes' && said !== 'edit') return said;
+    let folder: string | null = null;
+    if (said === 'yes' && card.folder) {
+      do folder = await this.pickFolder(`選${name}的工作目錄`, true); while (folder && this.tooWide(folder));
+      if (!folder) return '使用者沒有選工作目錄，所以沒有新增。告訴他想好要用哪個資料夾再說一聲就好。';
+    }
+    // things may have changed while it waited
+    if (signal.aborted) return '停下來了，沒有新增。';
+    const late = no();
+    if (late) return late;
+    const id = randomUUID().slice(0, 8);
+    this.bots([...this.settings.bots, { ...newBot(id, []), name, skill, style, ability: card.ability, folder }]);
+    if (said === 'edit') { this.openBot(id); return `先新增了「${name}」，也打開設定讓使用者自己改。${card.folder ? '它還沒有工作目錄，使用者在那裡選好之前不能看檔案。' : ''}`; }
+    return `新增好了。${folder ? '它現在只看不改，使用者要讓它動手的話，到「設定 → 秘書 → 子機器人」改權限模式。' : ''}${team ? `現在就能用 assign 把工作交給「${name}」，但使用者沒有交代工作就不要自己開始。` : '使用者下一次說話時，就能把工作交給它。'}`;
+  }
+
+  /** Other traits for a helper that is there. */
+  private async proposeChange(w: OtherBot, signal: AbortSignal, asks: Answered[][], show: (now?: boolean) => void, only: Bot[]): Promise<string> {
+    const bot = this.helper(w.bot, only);
+    if (!bot) return '沒有這個子機器人，沒有改。';
+    const given = cleanTraits(w);
+    if (given.name === '' || given.skill === '') return '名稱和專長不能是空的，沒有改。';
+    if (bot.folder && given.ability === 'web') return `${bot.name}有工作目錄，不能上網查。要改的話，使用者要先到設定移除它的工作目錄。沒有改。`;
+    if (bot.folder) delete given.ability;
+    const ids = TRAITS.map((t) => t.id).filter((k) => given[k] !== undefined && given[k] !== bot[k]);
+    if (!ids.length) return '和現在一樣，沒有要改的。';
+    const patch = Object.fromEntries(ids.map((k) => [k, given[k]]));
+    const no = () => (given.name && ids.includes('name') && this.taken(given.name, bot.id) ? `已經有叫「${given.name}」的子機器人，換一個名稱。沒有改。` : null);
+    const first = no();
+    if (first) return first;
+    const card: BotCard = { name: bot.name, skill: bot.skill, style: bot.style, ability: bot.ability, folder: !!bot.folder, ...patch, was: Object.fromEntries(ids.map((k) => [k, bot[k]])) };
+    const said = await this.showBot(card, '就這樣改', signal, asks, show);
+    if (!said) return '使用者決定先不要，沒有改。';
+    if (said !== 'yes' && said !== 'edit') return said;
+    const now = this.settings.bots.find((b) => b.id === bot.id);
+    if (!now) return '這個子機器人剛才被刪掉了，沒有改。';
+    // what was agreed to stood against the old words; a folder that came since rules out the web
+    if (ids.some((k) => now[k] !== bot[k]) || (now.folder && given.ability === 'web')) return '使用者剛才在設定裡改過它了，所以沒有改。需要的話再用一次這個工具。';
+    const late = no();
+    if (late) return late;
+    this.do({ type: 'bot.set', id: bot.id, patch });
+    if (said === 'edit') { this.openBot(bot.id); return '先改成這樣了，也打開設定讓使用者自己調。'; }
+    return `改好了，下一件工作開始照新的做。${ids.includes('name') ? `它現在叫「${given.name}」。` : ''}`;
+  }
+
   private async propose(w: Wish, signal: AbortSignal, asks: Answered[][], show: (now?: boolean) => void, only: Bot[] = []): Promise<string> {
     const bot = this.helper(w.bot, only);
     if (!bot) return '沒有這個子機器人，沒有排。';

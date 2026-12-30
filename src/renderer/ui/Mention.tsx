@@ -1,10 +1,9 @@
 import { useEffect, useRef } from 'react';
-import { foldersOf, whereOf, type Bot } from '../../shared/secretary';
+import { ABILITY, foldersOf, whereOf, type Bot } from '../../shared/secretary';
 import { Icon } from './Icon';
 import './mention.css';
 import type { Mentions } from './useMention';
 
-const ABILITY: Record<Bot['ability'], string> = { think: '只靠想', web: '能上網查' };
 export const canDo = (b: Bot) => (b.folder ? `只做${whereOf(foldersOf(b))}` : ABILITY[b.ability]);
 
 /** Who the words will go to, inside the field. */

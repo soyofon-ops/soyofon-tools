@@ -12,7 +12,7 @@ it('lets a helper have the skills in .claude, but not .claude itself', async () 
   mkdirSync(join(h.home, 'data', 'secretary'), { recursive: true });
   h.open.mockImplementation(async () => ({ filePaths: [h.picked] }));
   const no = () => {};
-  const desk = new Desk({ desk: no, chat: no, cue: no, openChat: no, openPlans: no, runs: no, news: no, changed: no, fleet: no, window: () => null });
+  const desk = new Desk({ desk: no, chat: no, cue: no, openChat: no, openPlans: no, openBots: no, runs: no, news: no, changed: no, fleet: no, window: () => null });
   const bot = () => desk.view().settings.bots[0]!;
   const pick = async (p: string) => { h.picked = p; desk.do({ type: 'bot.folder', id: bot().id }); await new Promise((r) => setTimeout(r, 0)); };
 

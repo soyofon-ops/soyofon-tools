@@ -108,7 +108,7 @@ async function desk(settings: object) {
   const { Desk } = await import('../src/main/secretary/desk');
   const none = () => {};
   const cues: Cue[] = [];
-  const d = new Desk({ desk: none, chat: none, cue: (c) => cues.push(c), openChat: none, openPlans: none, runs: none, news: none, changed: none, fleet: none, window: () => null });
+  const d = new Desk({ desk: none, chat: none, cue: (c) => cues.push(c), openChat: none, openPlans: none, openBots: none, runs: none, news: none, changed: none, fleet: none, window: () => null });
   return { d, cues, kept: () => (existsSync(join(h.root, 'secretary/pictures')) ? readdirSync(join(h.root, 'secretary/pictures')) : []) };
 }
 const last = (c: Chat) => c.messages.at(-1)!.parts;

@@ -257,6 +257,17 @@ const WISH = {
 };
 export type Wish = z.infer<z.ZodObject<typeof WISH>>;
 
+const TRAIT = {
+  name: z.string().min(1).describe('名稱，2 到 4 個字最好，最多 12 個字，不能和別的子機器人一樣'),
+  skill: z.string().min(1).describe('專長，一句話，40 個字以內。你之後靠這個決定交給誰'),
+  style: z.string().describe('做事方式和語氣，一到三句具體的要求，例如「先列三個選項再推薦一個，價格用台幣」'),
+  ability: z.enum(['think', 'web']).describe('think 只靠想；web 能上網查'),
+};
+const NEW_BOT = { ...TRAIT, folder: z.boolean().optional().describe('要看或改使用者電腦裡的檔案時填 true。這種的不能上網') };
+const OTHER_BOT = { name: TRAIT.name.optional(), skill: TRAIT.skill.optional(), style: TRAIT.style.optional(), ability: TRAIT.ability.optional() };
+export type NewBot = z.infer<z.ZodObject<typeof NEW_BOT>>;
+export type OtherBot = z.infer<z.ZodObject<typeof OTHER_BOT>> & { bot: string };
+
 const REMIND = {
   what: z.string().min(1).describe('要提醒的事，幾個字，例如「關火」'),
   say: z.string().min(1).describe('時間到時你要對使用者說的一句話，用你的語氣，30 個字以內、純文字、不加心情標記，也不要寫出幾點，因為使用者可能會改時間，例如「時間到了，該關火囉！」'),
@@ -266,7 +277,7 @@ const REMIND = {
 };
 
 /** What she can do in this program. */
-export const deskServer = (names: string[], does: { /** Only when she may use the web herself. */ show?: (all: ShowWish[]) => Promise<string>; remind: (w: RemindWish) => string; unremind: (id: string) => string; assign: (jobs: Handed[]) => Promise<string>; schedule: (w: Wish) => Promise<string>; pause: (id: string) => string }): McpServerConfig => {
+export const deskServer = (names: string[], does: { /** Only when she may use the web herself. */ show?: (all: ShowWish[]) => Promise<string>; remind: (w: RemindWish) => string; unremind: (id: string) => string; assign: (jobs: Handed[]) => Promise<string>; schedule: (w: Wish) => Promise<string>; pause: (id: string) => string; addBot: (w: NewBot) => Promise<string>; changeBot: (w: OtherBot) => Promise<string> }): McpServerConfig => {
   const said = (text: string) => ({ content: [{ type: 'text' as const, text }] });
   const who = `子機器人的名字：${names.join('、')}`;
   return createSdkMcpServer({
@@ -275,12 +286,14 @@ export const deskServer = (names: string[], does: { /** Only when she may use th
       tool('remind', '到時間提醒使用者一件事，只提醒一次。馬上就設好，不用先問。', REMIND, async (a) => said(does.remind(a))),
       tool('cancel_reminder', '取消一個還沒到的提醒。', { id: z.string() }, async (a) => said(does.unremind(a.id))),
       ...(does.show ? [showTool('web', does.show)] : []),
+      tool('add_bot', '新增一個子機器人。會先拿給使用者看，他同意才算數。一次一個。', NEW_BOT, async (a) => said(await does.addBot(a))),
       // the rest is done by helpers
       ...(names.length ? [
       tool('assign', '把工作交給子機器人。可以一次交給好幾個，它們同時進行，全部做完才會回報告。',
         { jobs: z.array(z.object({ bot: z.string().describe(who), task: z.string().describe('完整的工作內容，要能單獨看懂') })).min(1).max(MAX_BOTS) },
         async (a) => said(await does.assign(a.jobs))),
       tool('schedule', '新增排程，或改現有的排程：到時間由子機器人自動做。會先拿給使用者看，他同意才算數。一次一個。', { ...WISH, bot: z.string().describe(who) }, async (a) => said(await does.schedule(a))),
+      tool('change_bot', '改現有子機器人的名稱、專長、做事方式或能做什麼，只給要改的。會先拿給使用者看，他同意才算數。一次一個。', { bot: z.string().describe(who), ...OTHER_BOT }, async (a) => said(await does.changeBot(a))),
       tool('pause_schedule', '停掉一個現有的排程。', { id: z.string() }, async (a) => said(does.pause(a.id))),
       ] : []),
     ],

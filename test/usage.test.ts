@@ -51,7 +51,7 @@ describe('the desk', () => {
     const { Desk } = await import('../src/main/secretary/desk');
     const none = () => {};
     let view!: DeskView;
-    const desk = new Desk({ desk: (d) => { view = d; }, chat: none, cue: none, openChat: none, openPlans: none, runs: none, news: none, changed: none, fleet: none, window: () => null });
+    const desk = new Desk({ desk: (d) => { view = d; }, chat: none, cue: none, openChat: none, openPlans: none, openBots: none, runs: none, news: none, changed: none, fleet: none, window: () => null });
     const asked = vi.fn();
     h.ask = async () => { asked(); return answer(38); };
     desk.do({ type: 'usage.check' });

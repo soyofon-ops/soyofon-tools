@@ -20,7 +20,7 @@ async function desk(bots: { id: string; name: string; mode: string }[]) {
   writeFileSync(join(h.root, 'secretary/settings.json'), JSON.stringify({ bots: bots.map((b) => ({ ...b, folder: join(h.root, 'work'), on: true })) }));
   const { Desk } = await import('../src/main/secretary/desk');
   const none = () => {};
-  return new Desk({ desk: none, chat: none, cue: none, openChat: none, openPlans: none, runs: none, news: none, changed: none, fleet: none, window: () => null });
+  return new Desk({ desk: none, chat: none, cue: none, openChat: none, openPlans: none, openBots: none, runs: none, news: none, changed: none, fleet: none, window: () => null });
 }
 /** She hands out one work each; every helper takes the given steps and reports what came back. */
 const work = (names: string[], steps: { kind: 'run' | 'edit'; tool: string; input: Record<string, unknown> }[], atOnce = false) => {

@@ -65,10 +65,16 @@ export function BotsPage() {
     if (fresh) setOpen(fresh.id);
     before.current = bots.map((b) => b.id);
   }, [bots]);
+  // one that she just added or changed, and that the user wants to see to
+  useEffect(() => {
+    if (!desk?.opening) return;
+    setOpen(desk.opening);
+    act({ type: 'bot.opened' });
+  }, [desk?.opening]);
   if (!desk || !bots) return null;
   return (
     <section>
-      <p className="hint">你只要對秘書交代工作，秘書會照專長分給它們同時做，再把報告彙整給你。也可以直接點名，例如「請{bots[0]?.name || '小研'}查一下」。</p>
+      <p className="hint">你只要對秘書交代工作，秘書會照專長分給它們同時做，再把報告彙整給你。也可以直接點名，例如「請{bots[0]?.name || '小研'}查一下」。要新增或修改，跟秘書說一聲也可以。</p>
       <ul className="cards">{bots.map((b) => <Card key={b.id} b={b} same={bots.some((x) => x.id !== b.id && x.name.trim() === b.name.trim())} open={open === b.id} toggle={() => setOpen(open === b.id ? null : b.id)} />)}</ul>
       <button className="line add" disabled={bots.length >= MAX_BOTS} onClick={() => act({ type: 'bot.add' })}><Icon name="plus" />{bots.length >= MAX_BOTS ? `最多 ${MAX_BOTS} 個` : '新增子機器人'}</button>
       <p className="hint after">最多 4 個同時做，其他的排隊。每個子機器人都會用到你的 Claude 用量，分得越多用得越快。</p>

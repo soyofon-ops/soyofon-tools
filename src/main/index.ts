@@ -906,7 +906,7 @@ else {
     const start = load();
     saved = start.saved;
     const fullscreenProblem = saved.hideInFullscreen || process.platform === 'linux' ? prepare() : null;
-    desk = new Desk({ desk: (d) => { tellDesk(CH.desk, d); if (figure) followShape(); if (state) bubble?.update(); }, chat: (c) => tellDesk(CH.chat, c), cue, openChat, openPlans: () => openSettings('plans'), runs: (r) => tellDesk(CH.runs, r), news: tellNews, changed: deskChanged, fleet: () => fleet?.update(), window: () => BrowserWindow.getFocusedWindow() ?? settings ?? chat });
+    desk = new Desk({ desk: (d) => { tellDesk(CH.desk, d); if (figure) followShape(); if (state) bubble?.update(); }, chat: (c) => tellDesk(CH.chat, c), cue, openChat, openPlans: () => openSettings('plans'), openBots: () => openSettings('bots'), runs: (r) => tellDesk(CH.runs, r), news: tellNews, changed: deskChanged, fleet: () => fleet?.update(), window: () => BrowserWindow.getFocusedWindow() ?? settings ?? chat });
     serveFigures();
     updates = new Updates({ version, own: join(app.getPath('userData'), 'updates'), // a Mac asks the user before a program may look into these
       folders: () => (process.platform === 'darwin' ? [] : [app.getPath('downloads'), state.resultFolder]), changed: () => { if (state) set({ update: updates.view }); }, open: () => openSettings('update') });

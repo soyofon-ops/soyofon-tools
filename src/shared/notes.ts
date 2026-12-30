@@ -1,11 +1,11 @@
 /** The version these notes are for. The tests fail when it is not the one in package.json, so that no release keeps old notes. */
-export const NOTES_OF = '0.27.0';
+export const NOTES_OF = '0.28.0';
 /**
  * What this version brings, in a few words each. It travels with the update and is shown before and after it.
  * Only what is new since the version before: every release replaces the whole list, it does not add to it.
  */
 export const NOTES: string[] = [
-  '對話視窗左邊多了「提醒」：所有提醒都列在一起，看得到還剩多久，可以修改或取消。按「新對話」後也找得到',
-  '在「提醒」裡可以自己新增，不用跟秘書說，也不會用到 Claude 用量',
-  '對話視窗左邊的「子機器人」按鈕移到子機器人清單的正下方',
+  '跟秘書說一聲就能新增子機器人：她先擬好名稱、專長和做事方式給你看，你同意才會新增',
+  '現有的子機器人也能用說的改，例如「小研以後都用表格回答」，會列出原本和改成什麼讓你決定',
+  '需要看檔案的子機器人，新增時由你選工作目錄，一開始只看不改',
 ];

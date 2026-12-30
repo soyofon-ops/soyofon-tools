@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { BotCard, Chat, Desk, Message, Work } from '../../shared/secretary';
-import { foldersOf, overflows, ready, wordsOf } from '../../shared/secretary';
+import { ABILITY, foldersOf, overflows, ready, TRAITS, traitText, wordsOf } from '../../shared/secretary';
 import { fullTime, nearDay, timeOf, type Card, type RunLine } from '../../shared/schedule';
 import { comingOf, left, type Reminder } from '../../shared/remind';
 import { siteOf, type Picture, type Shown as ShownPicture } from '../../shared/pictures';
@@ -53,11 +53,12 @@ const PlanCard = ({ c }: { c: Card }) => (
     <footer>第一次：{c.first}</footer>
   </section>
 );
-/** A helper she wants to add, as it would be. */
-const NewBot = ({ c }: { c: BotCard }) => (
-  <section className="plancard botcard" aria-label="要新增的子機器人">
-    <header><Icon name="bots" size={26} /><span><b>{c.name}</b><small>{c.folder ? '只做工作目錄裡的事' : c.ability === 'web' ? '能上網查' : '只靠想'}</small></span></header>
-    <dl><dt>專長</dt><dd>{c.skill}</dd>{c.style && <><dt>做事方式</dt><dd>{c.style}</dd></>}{c.folder && <><dt>工作目錄</dt><dd>新增時由你選，一開始只看不改</dd></>}</dl>
+/** A helper as she would add it, or what she would change about one. */
+const BotPlan = ({ c }: { c: BotCard }) => (
+  <section className="plancard botcard" aria-label={c.was ? '要修改的子機器人' : '要新增的子機器人'}>
+    <header><Icon name="bots" size={26} /><span><b>{c.was?.name ?? c.name}</b><small>{c.was ? '修改' : c.folder ? '只做工作目錄裡的事' : ABILITY[c.ability]}</small></span></header>
+    {c.was ? <dl>{TRAITS.filter((t) => c.was![t.id] !== undefined).map((t) => <Fragment key={t.id}><dt>{t.label}</dt><dd><span className="was"><i>原本</i>{traitText(c.was!, t.id)}</span><span className="now"><i>改成</i>{traitText(c, t.id)}</span></dd></Fragment>)}</dl>
+      : <dl><dt>專長</dt><dd>{c.skill}</dd>{c.style && <><dt>做事方式</dt><dd>{c.style}</dd></>}{c.folder && <><dt>工作目錄</dt><dd>新增時由你選，一開始只看不改</dd></>}</dl>}
   </section>
 );
 const lastLine = (s: string) => s.trimEnd().split('\n').at(-1)!;
@@ -70,7 +71,7 @@ function Choices({ a, plan, bot }: { a: Asking; plan: Card | undefined; bot: Bot
   const q = a.q!;
   return (
     <>
-      {plan && <PlanCard c={plan} />}{bot && <NewBot c={bot} />}
+      {plan && <PlanCard c={plan} />}{bot && <BotPlan c={bot} />}
       <div className="says">{a.count > 1 && <span className="step">第 {a.at + 1} 題，共 {a.count} 題</span>}<Text>{plan || bot ? lastLine(q.question) : q.question}</Text><Step code={q.code} note={q.note} /></div>
       <div className="choices" role="group" aria-label={q.question}>
         {q.options.map((o, i) => (
@@ -176,7 +177,7 @@ function Said({ m, name, live, zoom }: { zoom: (p: Picture | ShownPicture) => vo
           : p.type === 'remind' ? <Remind key={i} r={p.remind} />
           : p.type === 'works' ? <Works key={i} works={p.works} />
             : live && i === m.parts.length - 1 ? <Fragment key={i}><Choices a={live} plan={p.asks[0]?.plan} bot={p.asks[0]?.bot} /></Fragment>
-              : <Fragment key={i}>{p.asks.map((x, k) => <Fragment key={k}>{x.plan && <PlanCard c={x.plan} />}{x.bot && <NewBot c={x.bot} />}<div className="says"><Text>{x.plan || x.bot ? lastLine(x.question) : x.question}</Text><Step code={x.code} note={x.note} /></div>{x.answer !== null ? <div className="reply">{x.answer}</div> : <p className="aside">這題沒有回答。</p>}</Fragment>)}</Fragment>
+              : <Fragment key={i}>{p.asks.map((x, k) => <Fragment key={k}>{x.plan && <PlanCard c={x.plan} />}{x.bot && <BotPlan c={x.bot} />}<div className="says"><Text>{x.plan || x.bot ? lastLine(x.question) : x.question}</Text><Step code={x.code} note={x.note} /></div>{x.answer !== null ? <div className="reply">{x.answer}</div> : <p className="aside">這題沒有回答。</p>}</Fragment>)}</Fragment>
       ))}
       {still && <p className="says thinking" role="status"><i /><i /><i /><span>{last?.type === 'works' ? '正在彙整' : '正在想'}</span></p>}
       {m.state === 'stopped' && <p className="aside">你停止了這次回覆。</p>}

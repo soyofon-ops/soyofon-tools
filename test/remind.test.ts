@@ -115,7 +115,7 @@ async function desk(files: Record<string, unknown> = {}, root = mkdtempSync(join
   const { Desk } = await import('../src/main/secretary/desk');
   const none = () => {};
   const news = vi.fn();
-  const d = new Desk({ desk: none, chat: none, cue: none, openChat: none, openPlans: none, runs: none, news, changed: none, fleet: none, window: () => null });
+  const d = new Desk({ desk: none, chat: none, cue: none, openChat: none, openPlans: none, openBots: none, runs: none, news, changed: none, fleet: none, window: () => null });
   const cards = () => d.chat().messages.flatMap((m) => m.parts.flatMap((p) => (p.type === 'remind' ? [p.remind] : [])));
   /** She is told something and uses her tools. */
   const say = async (does: (t: Does) => string) => {

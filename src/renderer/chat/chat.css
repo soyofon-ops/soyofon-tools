@@ -146,6 +146,12 @@ textarea:focus { outline: none; }
 .botcard dl { display: grid; grid-template-columns: auto 1fr; gap: 9px 18px; margin: 0; padding: 14px 18px 15px; line-height: 1.65; }
 .botcard dt { color: #9fd0c9; }
 .botcard dd { margin: 0; text-wrap: pretty; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; color: #e4fff8; }
+.botcard dd span { display: grid; grid-template-columns: auto 1fr; gap: 10px; }
+.botcard dd span + span { margin-top: 4px; }
+.botcard i { font-style: normal; font-size: 13px; line-height: calc(14px * 1.65); color: #9fd0c9; }
+.botcard .was { color: #9fd0c9; }
+.botcard .now { color: #f1fffb; }
+.botcard .now i { color: #3df0cb; }
 .game .plancard { border-radius: 0; }
 .history section h2 { margin: 0 0 8px; font-size: 14px; font-weight: 500; color: #9fd0c9; }
 .history section > ul { list-style: none; margin: 0; padding: 0; border: 1px solid #1d5560; border-radius: 10px; background: #04202b; overflow: hidden; }

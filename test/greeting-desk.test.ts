@@ -17,7 +17,7 @@ const make = (style?: string) => {
   // as an older version left them: no greetings in there
   const { greets: _, ...old } = DEFAULT_SETTINGS;
   if (style) writeFileSync(join(on.dir, 'secretary', 'settings.json'), JSON.stringify({ ...old, persona: { ...old.persona, style } }));
-  return new Desk({ desk: nothing, chat: nothing, cue: nothing, openChat: nothing, openPlans: nothing, runs: nothing, news: nothing, changed: nothing, fleet: nothing, window: () => null });
+  return new Desk({ desk: nothing, chat: nothing, cue: nothing, openChat: nothing, openPlans: nothing, openBots: nothing, runs: nothing, news: nothing, changed: nothing, fleet: nothing, window: () => null });
 };
 const reply = (text: string) => ({ text, session: null, problem: null });
 const wait = (ms: number) => vi.advanceTimersByTimeAsync(ms);
