@@ -259,7 +259,7 @@ export class Desk {
       case 'bot.add': if (this.settings.bots.length < MAX_BOTS) { this.bots([...this.settings.bots, newBot(randomUUID().slice(0, 8), this.settings.bots.map((b) => b.name))]); } break;
       case 'bot.set': this.bots(this.settings.bots.map((b) => (b.id === c.id ? cleanBot({ ...b, ...c.patch, folder: b.folder }, b) : b))); break;
       case 'bot.remove': this.bots(this.settings.bots.filter((b) => b.id !== c.id)); this.plans(this.settings.plans.map((p) => (p.bot === c.id ? { ...p, on: false } : p))); break;
-      case 'bot.folder': if (c.clear) this.giveFolder(c.id, null); else void this.pickFolder('選這個子機器人的工作目錄').then((p) => { if (p) this.giveFolder(c.id, p); }); break;
+      case 'bot.folder': if (c.clear) this.giveFolder(c.id, null); else void this.pickFolder('選這個子機器人的工作目錄', true).then((p) => { if (p) this.giveFolder(c.id, p); }); break;
       case 'look': { const f = this.figure(); if (f && this.look) { this.look = cleanFigureSettings({ ...this.look, ...c.patch }, f, this.look); this.tell(); } break; }
       case 'look.reset': { const f = this.figure(); if (f) { this.look = usualSettings(f); this.tell(); } break; }
       case 'shape': this.shape(c); break;
@@ -304,7 +304,7 @@ export class Desk {
   private giveFolder(id: string, folder: string | null): void {
     const home = app.getPath('home');
     if (folder && [home, join(home, '.claude'), join(home, '.ssh'), app.getPath('userData')].some((p) => { const r = relative(folder, p); return r === '' || (!r.startsWith('..') && !isAbsolute(r)); })) {
-      dialog.showErrorBox('這個範圍太大了', '裡面有你的登入資料和其他程式的設定。請選裡面其中一個資料夾，例如某個專案。');
+      dialog.showErrorBox('這個範圍太大了', '裡面有你的登入資料和其他程式的設定。請選裡面其中一個資料夾，例如某個專案。要檢查 Skill 的話，選 .claude 裡的 skills。');
       return;
     }
     this.bots(this.settings.bots.map((b) => (b.id === id && b.folder !== folder ? { ...b, folder, mode: 'plan', write: false } : b)));
@@ -347,9 +347,10 @@ export class Desk {
 
   // ---- the model
 
-  private async pickFolder(title: string): Promise<string | null> {
+  /** `hidden`: also those that start with a dot, which the Mac leaves out unless asked. */
+  private async pickFolder(title: string, hidden = false): Promise<string | null> {
     const w = this.out.window();
-    const o: Electron.OpenDialogOptions = { title, properties: ['openDirectory'] };
+    const o: Electron.OpenDialogOptions = { title, properties: ['openDirectory', ...(hidden ? ['showHiddenFiles' as const] : [])] };
     return (await (w ? dialog.showOpenDialog(w, o) : dialog.showOpenDialog(o))).filePaths[0] ?? null;
   }
   private async pickFile(title: string, filters: Electron.FileFilter[]): Promise<string | null> {
