@@ -213,14 +213,34 @@ function Works({ works }: { works: Work[] }) {
   );
 }
 
+/** How many helpers stand in the list before it scrolls. */
+const IN_SIGHT = 3;
+/** Keeps the list as tall as its first helpers, however long their words are, so that the buttons below stay where they are. */
+function useInSight(count: number) {
+  const list = useRef<HTMLUListElement>(null);
+  const [tall, setTall] = useState<number>();
+  useLayoutEffect(() => {
+    const l = list.current!;
+    if (count <= IN_SIGHT) { setTall(undefined); return; }
+    const seen = [...l.children].slice(0, IN_SIGHT);
+    const measure = () => setTall(seen.at(-1)!.getBoundingClientRect().bottom - seen[0]!.getBoundingClientRect().top);
+    const o = new ResizeObserver(measure);
+    seen.forEach((x) => o.observe(x));
+    measure();
+    return () => o.disconnect();
+  }, [count]);
+  return { ref: list, style: { maxHeight: tall } };
+}
+
 function Team({ desk, chat, chosen, pick, unread, history, show, talks, showTalks, reminders, showReminders }: { reminders: boolean; showReminders: (on: boolean) => void; talks: boolean; showTalks: (on: boolean) => void; desk: Desk; chat: Chat; chosen: (id: string) => boolean; pick: (id: string) => void; unread: number; history: boolean; show: (history: boolean) => void }) {
   const works = chat.busy ? chat.messages.at(-1)?.parts.flatMap((p) => (p.type === 'works' ? p.works : [])) ?? [] : [];
   const usable = ready(desk.settings.bots);
   const coming = comingOf(desk.reminders).length;
+  const inSight = useInSight(desk.settings.bots.length);
   return (
     <aside>
       <h2>子機器人</h2>
-      <ul>
+      <ul {...inSight}>
         {desk.settings.bots.map((b) => {
           const w = works.filter((x) => x.bot === b.id).at(-1);
           const live = w?.state === 'working';

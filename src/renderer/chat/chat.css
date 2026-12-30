@@ -2,7 +2,15 @@ html, body, #root { height: 100%; }
 .room { display: flex; height: 100vh; }
 aside { flex: none; box-sizing: border-box; width: 216px; padding: 22px 12px 14px; display: flex; flex-direction: column; gap: 10px; background: #031a24; overflow-y: auto; }
 aside h2 { margin: 0; padding: 0 10px; font-size: 15px; color: #a8ffe6; }
-aside ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+aside > :not(ul) { flex: none; }
+/* the bar stands in the margin of the column, so the helpers are as wide with it as without */
+aside ul { flex: 0 1 auto; min-height: 84px; list-style: none; margin: 0 -12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; overflow-y: auto; scrollbar-gutter: stable; }
+aside ul:empty { display: none; }
+aside li { flex: none; }
+aside ul::-webkit-scrollbar { width: 12px; }
+aside ul::-webkit-scrollbar-thumb { border: 4px solid transparent; border-radius: 6px; background: #2c6f7a content-box; }
+aside ul::-webkit-scrollbar-thumb:hover { background-color: #4c9a97; }
+.bot:focus-visible { outline-offset: -2px; }
 .bot { position: relative; display: block; width: 100%; padding: 9px 10px 10px; border: 0; border-radius: 8px; background: transparent; text-align: left; }
 .bot:hover:enabled { background: #08303c; }
 .bot[data-live], .bot[aria-pressed='true'] { background: #0a3f49; opacity: 1; }
