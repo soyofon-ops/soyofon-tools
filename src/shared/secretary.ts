@@ -20,6 +20,8 @@ export interface Bot {
   id: string; name: string; skill: string; style: string; ability: Ability; model: Model; effort: Effort; on: boolean;
   /** Its working folder. With one it only does work that belongs there, and does not reach the web: what is in your files stays with you. */
   folder: string | null;
+  /** More of them. The first one stays in `folder`, where earlier versions look for it. */
+  more: string[];
   /** What it may do in there without asking. */
   mode: Mode;
   /** Only for versions up to 0.16.0, should one of them come back: whether it changes files without asking. Follows from the mode. */
@@ -136,9 +138,9 @@ export const DEFAULT_SETTINGS: Settings = {
   persona: { name: '小秘書', callMe: '', style: STYLES[0]!.text },
   model: 'auto', effort: 'auto', web: false, claude: null, figure: null, plans: [], greets: null,
   bots: [
-    { id: 'find', name: '小研', skill: '上網查資料、找官方說法、比較不同來源', style: '每個重點都附上來源網址，查不到就直接說查不到。', ability: 'web', folder: null, mode: 'plan', write: false, model: 'auto', effort: 'auto', on: true },
-    { id: 'sort', name: '小理', skill: '整理重點、列比較表、排步驟和時程', style: '用最少的字講清楚，表格不超過五欄。', ability: 'think', folder: null, mode: 'plan', write: false, model: 'auto', effort: 'auto', on: true },
-    { id: 'check', name: '小校', skill: '挑錯、找漏洞、從反面想', style: '只講真正有影響的問題，照嚴重程度排。', ability: 'think', folder: null, mode: 'plan', write: false, model: 'auto', effort: 'auto', on: true },
+    { id: 'find', name: '小研', skill: '上網查資料、找官方說法、比較不同來源', style: '每個重點都附上來源網址，查不到就直接說查不到。', ability: 'web', folder: null, more: [], mode: 'plan', write: false, model: 'auto', effort: 'auto', on: true },
+    { id: 'sort', name: '小理', skill: '整理重點、列比較表、排步驟和時程', style: '用最少的字講清楚，表格不超過五欄。', ability: 'think', folder: null, more: [], mode: 'plan', write: false, model: 'auto', effort: 'auto', on: true },
+    { id: 'check', name: '小校', skill: '挑錯、找漏洞、從反面想', style: '只講真正有影響的問題，照嚴重程度排。', ability: 'think', folder: null, more: [], mode: 'plan', write: false, model: 'auto', effort: 'auto', on: true },
   ],
 };
 
@@ -173,7 +175,7 @@ export function cleanBot(v: unknown, d: Bot): Bot {
 export const newBot = (id: string, taken: string[]): Bot => {
   let n = 1;
   while (taken.includes(`子機器人 ${n}`)) n++;
-  return { id, name: `子機器人 ${n}`, skill: '', style: '', ability: 'think', folder: null, mode: 'plan', write: false, model: 'auto', effort: 'auto', on: true };
+  return { id, name: `子機器人 ${n}`, skill: '', style: '', ability: 'think', folder: null, more: [], mode: 'plan', write: false, model: 'auto', effort: 'auto', on: true };
 };
 
 /** Up to 0.9.1 reading a folder was one of three abilities, and a folder could be left over from it. */
