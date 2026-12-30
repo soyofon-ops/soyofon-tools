@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ready, type Bot, type DeskCommand } from '../../shared/secretary';
+import { foldersOf, ready, whereOf, type Bot, type DeskCommand } from '../../shared/secretary';
 import { dateOf, fullTime, lacks, MAX_PLANS, nearDay, nextTimes, outcome, readTime, sayWhen, timeOf, timeText, weekday, type Plan, type RunLine, type When } from '../../shared/schedule';
 import type { AppState } from '../../shared/types';
 import { Icon } from '../ui/Icon';
@@ -78,7 +78,7 @@ const ALONE: Record<Bot['mode'], string> = {
   auto: '，而且會在你不在的時候改檔案和執行指令，由 Claude 自己判斷。重要的目錄先備份。',
 };
 const WHAT = (b: Bot): string => (b.folder
-  ? `只做「${b.folder.split(/[\\/]/).filter(Boolean).at(-1) ?? b.folder}」裡的工作${ALONE[b.mode]}`
+  ? `只做${whereOf(foldersOf(b))}裡的工作${ALONE[b.mode]}`
   : b.ability === 'web' ? '可以上網查，會附上來源。' : '只靠想，不碰外面的東西。');
 
 function Edit({ p, bots, runs, app, now }: { p: Plan; bots: Bot[]; runs: RunLine[]; app: AppState; now: number }) {

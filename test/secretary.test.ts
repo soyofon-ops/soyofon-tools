@@ -7,10 +7,12 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('electron', () => ({ app: { getPath: () => tmpdir() }, net: {} }));
 import { fence, gate } from '../src/main/secretary/claude';
 import { within } from '../src/main/secretary/folder';
-import { gitArgs, look } from '../src/main/secretary/git';
+import { gitArgs, look, lookAt } from '../src/main/secretary/git';
+import { fromFolder } from '../src/main/secretary/show';
+import { Crew } from '../src/main/secretary/crew';
 import { candidates } from '../src/main/secretary/cli';
 import { bringIn, driveId, readDriveList, zipName, zipSource, folderSource } from '../src/main/secretary/figures';
-import { askStep, botPrompt, cleanMessages, cleanQuestions, cleanSettings, compose, wordsOf, DEFAULT_SETTINGS, doing, explain, readMood, ready, secretaryPrompt, withHistory, type Bot } from '../src/shared/secretary';
+import { askStep, botPrompt, cleanMessages, cleanQuestions, cleanSettings, compose, wordsOf, DEFAULT_SETTINGS, doing, explain, foldersOf, readMood, ready, secretaryPrompt, withHistory, type Bot } from '../src/shared/secretary';
 
 const bot = (p: Partial<Bot>): Bot => ({ ...DEFAULT_SETTINGS.bots[0]!, ...p });
 
@@ -105,7 +107,7 @@ describe('a working folder', () => {
     writeFileSync(join(root, 'secret'), 'x');
     symlinkSync(root, join(at, 'out'));
     symlinkSync(join(root, 'not-yet'), join(at, 'dead'));
-    const ok = (name: string, input: Record<string, unknown>, write = true) => fence(at, write, name, input) === null;
+    const ok = (name: string, input: Record<string, unknown>, write = true) => fence([at], write, name, input) === null;
     expect(ok('Read', { file_path: join(at, 'a.txt') })).toBe(true);
     expect(ok('Glob', { pattern: '**/*.md' })).toBe(true);
     expect(ok('Grep', { pattern: '../x', path: 'sub' })).toBe(true);
@@ -128,7 +130,7 @@ describe('permission modes', () => {
     expect(cleanSettings(JSON.parse(JSON.stringify(s)))).toEqual(s);
   });
   it('decide what goes ahead, what is asked and what is refused', () => {
-    const way = (mode: Bot['mode'], name: string, input: Record<string, unknown> = {}) => { const g = gate(at, mode, name, input); return typeof g === 'object' ? 'no' : g; };
+    const way = (mode: Bot['mode'], name: string, input: Record<string, unknown> = {}) => { const g = gate([at], mode, name, input); return typeof g === 'object' ? 'no' : g; };
     const all = (name: string, input?: Record<string, unknown>) => (['manual', 'edits', 'plan', 'auto'] as const).map((m) => way(m, name, input));
     expect(all('Bash', { command: 'git push' })).toEqual(['ask', 'ask', 'no', 'check']);
     expect(all('PowerShell', { command: 'git push' })).toEqual(['ask', 'ask', 'no', 'check']);
@@ -139,9 +141,9 @@ describe('permission modes', () => {
   });
   it('show the whole step, with nothing hidden in it', () => {
     const long = `echo ${'a'.repeat(9000)} && rm -rf x`;
-    expect(askStep('小程', '/w/app', 'run', { command: long }).code).toBe(long);
-    expect(askStep('小程', '/w/app', 'run', { command: 'ls \u202e\rrm' }).code).toBe('ls \\u202e\\u000drm');
-    const q = askStep('小程', '/w/app', 'edit', { file_path: '/w/app/src/a.ts', old_string: 'a\nb', new_string: 'c' });
+    expect(askStep('小程', ['/w/app'], 'run', { command: long }).code).toBe(long);
+    expect(askStep('小程', ['/w/app'], 'run', { command: 'ls \u202e\rrm' }).code).toBe('ls \\u202e\\u000drm');
+    const q = askStep('小程', ['/w/app'], 'edit', { file_path: '/w/app/src/a.ts', old_string: 'a\nb', new_string: 'c' });
     expect(q).toMatchObject({ question: '小程要修改 app 的 src/a.ts，可以嗎？', code: '- a\n- b\n+ c' });
     const [m] = cleanMessages([{ id: '1', who: 'her', parts: [{ type: 'ask', asks: [{ question: 'q', answer: '執行', code: 'git push', note: 'n' }] }] }]);
     expect(m!.parts).toEqual([{ type: 'ask', asks: [{ question: 'q', answer: '執行', code: 'git push', note: 'n' }] }]);
@@ -164,6 +166,62 @@ describe('permission modes', () => {
     for (const ref of ['--output=x', '-p', 'HEAD:secret.txt', 'a b', ':/x', '']) for (const what of ['log', 'diff', 'show', 'blame'] as const) expect(typeof gitArgs(dir, { what, ref, path: 'a.txt' }), ref).toBe('string');
     for (const path of ['../secret.txt', '/etc/passwd']) expect(typeof gitArgs(dir, { what: 'log', path })).toBe('string');
     expect(await look(at, { what: 'status' })).toBe('這個工作目錄不是 Git 專案。');
+  });
+});
+
+describe('several working folders', () => {
+  const root = mkdtempSync(join(tmpdir(), 'many-'));
+  const [app, skills] = [join(root, 'app'), join(root, 'skills')];
+  for (const d of [app, skills, join(root, 'other')]) mkdirSync(d);
+  it('are kept, come from older files as one, and leave the main one where older versions look', () => {
+    const [a, b, c] = cleanSettings({ bots: [{ id: 'a', folder: '/a', mode: 'edits' }, { id: 'b', folder: '/b', more: ['/c', '/b', 5, '/c', '/d', '/e', '/f', '/g'], mode: 'edits' }, { id: 'c', folder: null, more: ['/x'], mode: 'plan' }] }).bots;
+    expect(a).toMatchObject({ folder: '/a', more: [], mode: 'edits' });
+    expect(foldersOf(b!)).toEqual(['/b', '/c', '/d', '/e', '/f']);
+    expect(foldersOf(c!)).toEqual([]);
+    expect(cleanSettings({ bots: [b] }).bots[0]).toEqual(b);
+  });
+  it('are all open, and nothing next to them is', () => {
+    const ok = (name: string, input: Record<string, unknown>) => fence([app, skills], true, name, input) === null;
+    for (const p of ['a.txt', join(app, 'a.txt'), join(skills, 'x/SKILL.md'), '../skills/a.md']) for (const t of ['Read', 'Edit', 'Write']) expect(ok(t, { file_path: p }), p).toBe(true);
+    for (const p of [join(root, 'other/a'), join(root, 'a'), '../other/a', join(skills, '../other/a'), `${skills}2/a`]) for (const t of ['Read', 'Edit', 'Write']) expect(ok(t, { file_path: p }), p).toBe(false);
+    expect(ok('Glob', { pattern: '**/*', path: skills })).toBe(true);
+    expect(ok('Glob', { pattern: '**/*', path: root })).toBe(false);
+    expect(ok('Write', { file_path: join(skills, '.git/hooks/x') })).toBe(false);
+    // the settings of another program stay closed, whichever of the folders one comes from
+    expect(fence([join(root, '.claude/skills'), root], true, 'Write', { file_path: join(root, '.claude/skills/a') })).not.toBeNull();
+  });
+  it('are named in what is told and asked', () => {
+    const b = bot({ folder: 'D:\\app', more: ['D:\\skills', 'E:\\skills'], mode: 'edits' });
+    for (const w of ['D:\\app（主要）', 'D:\\skills', 'E:\\skills', '寫完整路徑']) expect(botPrompt(b)).toContain(w);
+    expect(secretaryPrompt({ ...DEFAULT_SETTINGS, bots: [b] })).toContain('只做工作目錄 D:\\app、D:\\skills、E:\\skills 裡的事');
+    const ask = (file_path: string, folders = foldersOf(b)) => askStep('小程', folders, 'edit', { file_path, content: '' }).question;
+    expect(ask('d:/skills/x/a.md')).toBe('小程要寫入 D:\\skills 的 x/a.md，可以嗎？');
+    expect(ask('a.md')).toContain('app 的 a.md');
+    expect(ask('/w/app2/a.md', ['/w/app', '/w/app2'])).toContain('app2 的 a.md');
+    expect(ask('/else/a.md', ['/w/app', '/w/app2'])).toBe('小程要寫入 /else/a.md，可以嗎？');
+  });
+  it('can each be looked at with Git', () => {
+    const real = [app, skills];
+    expect(lookAt(real, { what: 'log' })).toMatchObject({ folder: app });
+    expect(lookAt(real, { what: 'log', dir: skills })).toMatchObject({ folder: skills });
+    expect(lookAt(real, { what: 'log', path: join(skills, 'x.md') })).toEqual({ folder: skills, look: { what: 'log', path: 'x.md' } });
+    expect(typeof lookAt(real, { what: 'log', dir: root })).toBe('string');
+    const out = lookAt(real, { what: 'log', dir: skills, path: join(app, 'a') });
+    expect(typeof gitArgs((out as { folder: string }).folder, (out as { look: Parameters<typeof gitArgs>[1] }).look)).toBe('string');
+  });
+  it('give their pictures, and keep two helpers that share one from changing it together', async () => {
+    writeFileSync(join(skills, 'a.png'), 'x');
+    expect(fromFolder([app, skills], join(skills, 'a.png')).path).toBe('skills／a.png');
+    const crew = new Crew(4);
+    const log: string[] = [];
+    let done!: () => void;
+    const send = (n: string, folders: string[], go: Promise<void>) => crew.send({ folders, writes: true, signal: new AbortController().signal, go: () => { log.push(n); return go; }, dropped: () => {} });
+    const a = send('a', [app, skills], new Promise((r) => { done = r; }));
+    const b = send('b', [join(root, 'other'), skills], Promise.resolve());
+    await send('c', [join(root, 'other')], Promise.resolve());
+    expect(log).toEqual(['a', 'c']);
+    done(); await a; await b;
+    expect(log).toEqual(['a', 'c', 'b']);
   });
 });
 

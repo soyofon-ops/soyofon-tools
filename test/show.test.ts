@@ -63,11 +63,11 @@ describe('where pictures come from', () => {
     writeFileSync(join(root, '報表/sub/a.png'), bytes('png'));
     writeFileSync(join(root, 'secret.png'), bytes('png'));
     const folder = join(root, '報表');
-    expect(fromFolder(folder, 'sub/a.png')).toEqual({ data: bytes('png'), path: '報表／sub／a.png' });
-    expect(() => fromFolder(folder, '../secret.png')).toThrow('外面');
-    expect(() => fromFolder(folder, 'none.png')).toThrow('沒有');
-    expect(() => fromFolder(folder, 'sub')).toThrow('沒有');
-    if (process.platform !== 'win32') { symlinkSync(join(root, 'secret.png'), join(folder, 'l.png')); expect(() => fromFolder(folder, 'l.png')).toThrow('外面'); }
+    expect(fromFolder([folder], 'sub/a.png')).toEqual({ data: bytes('png'), path: '報表／sub／a.png' });
+    expect(() => fromFolder([folder], '../secret.png')).toThrow('外面');
+    expect(() => fromFolder([folder], 'none.png')).toThrow('沒有');
+    expect(() => fromFolder([folder], 'sub')).toThrow('沒有');
+    if (process.platform !== 'win32') { symlinkSync(join(root, 'secret.png'), join(folder, 'l.png')); expect(() => fromFolder([folder], 'l.png')).toThrow('外面'); }
   });
 });
 
@@ -152,7 +152,7 @@ describe('a helper with a folder', () => {
 });
 
 describe('what she is told', () => {
-  const bot = (x: Partial<Bot>) => ({ id: 'b', name: '小理', skill: '', style: '', ability: 'think', model: 'auto', effort: 'auto', on: true, folder: null, mode: 'plan', write: false, ...x }) as Bot;
+  const bot = (x: Partial<Bot>) => ({ id: 'b', name: '小理', skill: '', style: '', ability: 'think', model: 'auto', effort: 'auto', on: true, folder: null, more: [], mode: 'plan', write: false, ...x }) as Bot;
   it('fits what she can do', () => {
     expect(secretaryPrompt({ ...DEFAULT_SETTINGS, web: true, bots: [] })).toContain('show_picture');
     expect(secretaryPrompt({ ...DEFAULT_SETTINGS, web: false, bots: [bot({})] })).toContain('沒辦法貼圖');

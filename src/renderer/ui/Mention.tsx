@@ -1,12 +1,11 @@
 import { useEffect, useRef } from 'react';
-import type { Bot } from '../../shared/secretary';
+import { foldersOf, whereOf, type Bot } from '../../shared/secretary';
 import { Icon } from './Icon';
 import './mention.css';
 import type { Mentions } from './useMention';
 
 const ABILITY: Record<Bot['ability'], string> = { think: '只靠想', web: '能上網查' };
-const last = (folder: string) => folder.split(/[\\/]/).filter(Boolean).at(-1) ?? folder;
-export const canDo = (b: Bot) => (b.folder ? `只做「${last(b.folder)}」` : ABILITY[b.ability]);
+export const canDo = (b: Bot) => (b.folder ? `只做${whereOf(foldersOf(b))}` : ABILITY[b.ability]);
 
 /** Who the words will go to, inside the field. */
 export function Chosen({ m }: { m: Mentions }) {

@@ -26,4 +26,29 @@ it('lets a helper have the skills in .claude, but not .claude itself', async () 
   expect(h.error).toHaveBeenCalledOnce();
   // the Mac hides .claude otherwise
   expect(h.open.mock.lastCall![0].properties).toContain('showHiddenFiles');
+
+  const have = () => [bot().folder, ...bot().more];
+  desk.do({ type: 'bot.set', id: bot().id, patch: { mode: 'edits' } });
+  const work = join(h.home, 'work');
+  mkdirSync(join(work, 'sub'), { recursive: true });
+  await pick(join(work, 'sub'));
+  // somewhere new it starts out careful again
+  expect([have(), bot().mode]).toEqual([[skills, join(work, 'sub')], 'plan']);
+  desk.do({ type: 'bot.set', id: bot().id, patch: { mode: 'edits' } });
+  await pick(skills);
+  await pick(join(work, 'sub', 'deep'));
+  expect(h.error).toHaveBeenCalledTimes(3);
+  expect(bot().mode).toBe('edits');
+  await pick(work);
+  expect(have()).toEqual([skills, work]);
+  desk.do({ type: 'bot.set', id: bot().id, patch: { mode: 'edits' } });
+  desk.do({ type: 'bot.folder.main', id: bot().id, folder: work });
+  desk.do({ type: 'bot.folder.main', id: bot().id, folder: '/etc' });
+  expect([have(), bot().mode]).toEqual([[work, skills], 'edits']);
+  desk.do({ type: 'bot.folder.remove', id: bot().id, folder: work });
+  expect([have(), bot().mode]).toEqual([[skills], 'edits']);
+  desk.do({ type: 'bot.folder.remove', id: bot().id, folder: skills });
+  expect([have(), bot().mode]).toEqual([[null], 'plan']);
+  for (let i = 0; i < 6; i++) await pick(join(h.home, `d${i}`));
+  expect(have()).toHaveLength(5);
 });

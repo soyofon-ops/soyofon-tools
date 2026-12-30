@@ -1,8 +1,9 @@
 import { createSdkMcpServer, tool, type McpServerConfig } from '@anthropic-ai/claude-agent-sdk';
 import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { z } from 'zod';
 import { git, gitPlaces } from '../github';
-import { within } from './folder';
+import { among, inside, within } from './folder';
 
 const LOOK = {
   what: z.enum(['status', 'log', 'diff', 'show', 'branches', 'blame']).describe('status 目前的分支和還沒提交的檔案、log 提交紀錄、diff 差異、show 一個提交的內容、branches 所有分支、blame 每一行是誰改的'),
@@ -47,8 +48,22 @@ export async function look(folder: string, l: Look): Promise<string> {
   return text.length > MOST ? `${text.slice(0, MOST)}\n（後面太長，省略了。用 path 或 count 縮小範圍）` : text || '（沒有內容）';
 }
 
+const WHERE = z.string().optional().describe('看哪一個工作目錄，寫完整路徑。不填就是主要的，或 path 所在的那個');
+/** The folder that is meant and what to look at there, or why not. */
+export function lookAt(folders: string[], { dir, ...l }: Look & { dir?: string }): { folder: string; look: Look } | string {
+  const found = dir !== undefined ? folders.find((f) => inside(f, resolve(folders[0]!, dir)) === '') : undefined;
+  if (dir !== undefined && !found) return `dir 只能是這些目錄：${folders.join('、')}`;
+  if (found || l.path === undefined) return { folder: found ?? folders[0]!, look: l };
+  const at = among(folders, l.path)[0];
+  // the main one is asked with the words as they are
+  return !at || at.folder === folders[0] ? { folder: folders[0]!, look: l } : { folder: at.folder, look: { ...l, path: at.way || '.' } };
+}
+
 /** The tool every helper with a working folder has. */
-export const gitServer = (folder: string): McpServerConfig => createSdkMcpServer({
+export const gitServer = (folders: string[]): McpServerConfig => createSdkMcpServer({
   name: 'folder', version: '1.0.0', alwaysLoad: true,
-  tools: [tool('git', '看工作目錄的 Git 狀態、紀錄、差異和分支。只能看，不會改任何東西，不用使用者同意。', LOOK, async (a) => ({ content: [{ type: 'text' as const, text: await look(folder, a) }] }))],
+  tools: [tool('git', '看工作目錄的 Git 狀態、紀錄、差異和分支。只能看，不會改任何東西，不用使用者同意。', folders.length > 1 ? { ...LOOK, dir: WHERE } : LOOK, async (a) => {
+    const at = lookAt(folders, a);
+    return { content: [{ type: 'text' as const, text: typeof at === 'string' ? at : await look(at.folder, at.look) }] };
+  })],
 });

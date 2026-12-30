@@ -4,7 +4,7 @@ import { chmodSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSy
 import { basename, join, relative, isAbsolute } from 'node:path';
 import { cleanFigureSettings, usualSettings, type Figure, type FigureSettings } from '../../shared/figure';
 import {
-  ALWAYS, askStep, NEVER, ONCE, botPrompt, cleanBot, cleanMessages, cleanPersona, cleanQuestions, cleanSettings, compose, doing, explain, greetingsOf, MAX_BOTS, EFFORTS, MODELS, newBot, onlyFor, readMood, ready, renewed, secretaryPrompt, strayed, waiting, withHistory,
+  ALWAYS, askStep, NEVER, ONCE, botPrompt, cleanBot, cleanMessages, cleanPersona, cleanQuestions, cleanSettings, compose, doing, explain, foldersOf, greetingsOf, MAX_BOTS, MAX_FOLDERS, nameOf, EFFORTS, MODELS, newBot, onlyFor, readMood, ready, renewed, secretaryPrompt, strayed, waiting, withHistory,
   type Answered, type Ask, type Bot, type Chat, type Cue, type Desk as DeskView, type DeskCommand, type Link, type Message, type Settings, type Work,
 } from '../../shared/secretary';
 import {
@@ -21,6 +21,7 @@ import { Agenda } from './agenda';
 import { askUsage, deskServer, forget, run, type Handed, type Job, type Seen, type Step, type Wish } from './claude';
 import { account, findClaude } from './cli';
 import { Crew } from './crew';
+import { within } from './folder';
 import * as figures from './figures';
 import { fromFolder, fromWeb, NoPicture, showServer, type ShowWish } from './show';
 import { Talks } from './talks';
@@ -57,7 +58,7 @@ const readJson = (p: string): unknown => { try { return JSON.parse(readFileSync(
 /** Everything in a message that is a file in the pictures' folder. */
 const picturesIn = (m: Message): Picture[] => [...(m.pictures ?? []), ...m.parts.flatMap((p) => (p.type === 'pictures' ? p.pictures : []))];
 /** Gets pictures and puts them into the answer. What comes back is how that went, for Claude. */
-type Show = (all: ShowWish[], folder: string | null, signal: AbortSignal) => Promise<string>;
+type Show = (all: ShowWish[], folders: string[], signal: AbortSignal) => Promise<string>;
 
 /** The secretary: who she is, what she wears, what was said, and the helpers she sends out. */
 export class Desk {
@@ -257,9 +258,11 @@ export class Desk {
       case 'persona': this.settings = { ...this.settings, persona: cleanPersona({ ...this.settings.persona, ...c.patch }, this.settings.persona) }; this.tell(); if (c.patch.style !== undefined) this.greetSoon(); break;
       case 'set': this.set(c.patch); break;
       case 'bot.add': if (this.settings.bots.length < MAX_BOTS) { this.bots([...this.settings.bots, newBot(randomUUID().slice(0, 8), this.settings.bots.map((b) => b.name))]); } break;
-      case 'bot.set': this.bots(this.settings.bots.map((b) => (b.id === c.id ? cleanBot({ ...b, ...c.patch, folder: b.folder }, b) : b))); break;
+      case 'bot.set': this.bots(this.settings.bots.map((b) => (b.id === c.id ? cleanBot({ ...b, ...c.patch, folder: b.folder, more: b.more }, b) : b))); break;
       case 'bot.remove': this.bots(this.settings.bots.filter((b) => b.id !== c.id)); this.plans(this.settings.plans.map((p) => (p.bot === c.id ? { ...p, on: false } : p))); break;
-      case 'bot.folder': if (c.clear) this.giveFolder(c.id, null); else void this.pickFolder('選這個子機器人的工作目錄', true).then((p) => { if (p) this.giveFolder(c.id, p); }); break;
+      case 'bot.folder': void this.pickFolder('選這個子機器人的工作目錄', true).then((p) => { if (p) this.addFolder(c.id, p); }); break;
+      case 'bot.folder.main': this.folders(c.id, (all) => (all.includes(c.folder) ? [c.folder, ...all.filter((f) => f !== c.folder)] : all)); break;
+      case 'bot.folder.remove': this.folders(c.id, (all) => all.filter((f) => f !== c.folder)); break;
       case 'look': { const f = this.figure(); if (f && this.look) { this.look = cleanFigureSettings({ ...this.look, ...c.patch }, f, this.look); this.tell(); } break; }
       case 'look.reset': { const f = this.figure(); if (f) { this.look = usualSettings(f); this.tell(); } break; }
       case 'shape': this.shape(c); break;
@@ -301,13 +304,31 @@ export class Desk {
   }
 
   /** Another folder starts with planning only: leave to do more was given for the one before. */
-  private giveFolder(id: string, folder: string | null): void {
+  /** What it may do stays, unless nothing is left to do it in. */
+  private folders(id: string, change: (all: string[]) => string[], careful = false): void {
+    this.bots(this.settings.bots.map((b) => {
+      if (b.id !== id) return b;
+      const [folder = null, ...more] = change(foldersOf(b));
+      return { ...b, folder, more, ...(careful || !folder ? { mode: 'plan' as const, write: false } : {}) };
+    }));
+  }
+
+  private addFolder(id: string, folder: string): void {
     const home = app.getPath('home');
-    if (folder && [home, join(home, '.claude'), join(home, '.ssh'), app.getPath('userData')].some((p) => { const r = relative(folder, p); return r === '' || (!r.startsWith('..') && !isAbsolute(r)); })) {
+    if ([home, join(home, '.claude'), join(home, '.ssh'), app.getPath('userData')].some((p) => { const r = relative(folder, p); return r === '' || (!r.startsWith('..') && !isAbsolute(r)); })) {
       dialog.showErrorBox('這個範圍太大了', '裡面有你的登入資料和其他程式的設定。請選裡面其中一個資料夾，例如某個專案。要檢查 Skill 的話，選 .claude 裡的 skills。');
       return;
     }
-    this.bots(this.settings.bots.map((b) => (b.id === id && b.folder !== folder ? { ...b, folder, mode: 'plan', write: false } : b)));
+    const bot = this.settings.bots.find((b) => b.id === id);
+    if (!bot) return;
+    const all = foldersOf(bot);
+    const over = all.find((f) => within(f, folder));
+    if (over) { dialog.showErrorBox('這個目錄已經有了', over === folder ? '它已經在工作目錄裡，不用再加。' : `它在「${nameOf(over)}」裡面，不用再加。`); return; }
+    // the ones inside the new one come with it
+    const rest = all.filter((f) => !within(folder, f));
+    if (rest.length >= MAX_FOLDERS) return;
+    // somewhere new it starts out careful again
+    this.folders(id, () => (rest[0] === all[0] && rest.length ? [...rest, folder] : [folder, ...rest]), true);
   }
 
   private plans(plans: Plan[]): void { this.settings = { ...this.settings, plans }; this.tell(); }
@@ -554,14 +575,14 @@ export class Desk {
   }
   private see(all: Picture[]): Seen[] { return all.map((p) => ({ type: mediaOf(p.file), data: readFileSync(join(this.pictureRoot, p.file)).toString('base64') })); }
   /** Gets the pictures that were asked for, one after the other, until the answer has as many as fit. `add` puts one into it. */
-  private async show(all: ShowWish[], folder: string | null, signal: AbortSignal, have: () => number, add: (p: Shown) => void): Promise<string> {
+  private async show(all: ShowWish[], folders: string[], signal: AbortSignal, have: () => number, add: (p: Shown) => void): Promise<string> {
     const lines: string[] = [];
     for (const w of all) {
       const what = w.what.replace(/\s+/g, ' ').trim().slice(0, 40) || '圖片';
       try {
         const full = () => { if (have() >= MAX_PICTURES) throw new NoPicture(`一次回覆最多 ${MAX_PICTURES} 張，放不下了。`); };
         full();
-        const { data, ...from } = folder ? fromFolder(folder, w.file ?? '') : await fromWeb(w, signal);
+        const { data, ...from } = folders.length ? fromFolder(folders, w.file ?? '') : await fromWeb(w, signal);
         // others may have been put in, or the answer stopped, while this one was on its way
         if (signal.aborted) throw new NoPicture('停下來了。');
         full();
@@ -680,7 +701,7 @@ export class Desk {
       const ask = (prompt: string, resume: string | null) => run({
         claude: this.claude!, prompt, pictures: seen, system: secretaryPrompt(this.settings, new Date(), this.agenda.runs, this.reminders), model: this.settings.model, effort: this.settings.effort, ability: this.settings.web ? 'web' : 'think', cwd: this.room, signal: stop.signal, resume, keep: true, onText, onTool, onAsk,
         servers: { desk: deskServer(names, {
-          ...(this.settings.web ? { show: (all: ShowWish[]) => showing(all, null, stop.signal) } : {}),
+          ...(this.settings.web ? { show: (all: ShowWish[]) => showing(all, [], stop.signal) } : {}),
           remind: (w) => {
             const r = this.newReminder(w, mine.at);
             if (typeof r === 'string') return r;
@@ -734,7 +755,7 @@ export class Desk {
     const free = new Set<Step['kind']>();
     return async (s, signal) => {
       if (free.has(s.kind)) return true;
-      const q = askStep(bot.name, bot.folder!, s.kind, s.input);
+      const q = askStep(bot.name, foldersOf(bot), s.kind, s.input);
       const line: Answered = { question: q.question, answer: null, code: q.code!, ...(q.note ? { note: q.note } : {}) };
       let at: ReturnType<Tell> | null = null;
       // several can come at once; by its turn the answer to one before may count for this one too
@@ -779,7 +800,7 @@ export class Desk {
     const team = ready(this.settings.bots);
     const works: Work[] = jobs.map((j) => {
       const b = this.helper(j.bot, only);
-      return { id: randomUUID(), bot: b?.id ?? '', name: b?.name ?? j.bot.slice(0, 12), task: j.task, state: b ? 'waiting' : 'failed', doing: '', report: b ? '' : '沒有這個子機器人', folder: b?.folder ?? null, changed: [] };
+      return { id: randomUUID(), bot: b?.id ?? '', name: b?.name ?? j.bot.slice(0, 12), task: j.task, state: b ? 'waiting' : 'failed', doing: '', report: b ? '' : '沒有這個子機器人', folder: (b && foldersOf(b).join('、')) || null, changed: [] };
     });
     const put = (w: Work, patch: Partial<Work>) => { Object.assign(w, patch); show(works.map((x) => ({ ...x }))); };
     show(works.map((x) => ({ ...x })));
@@ -789,8 +810,8 @@ export class Desk {
       const own = new AbortController();
       this.jobs.set(w.id, own);
       const off = AbortSignal.any([own.signal, signal]);
-      await this.labour(team.find((b) => b.id === w.bot)!, w.task, '', off, (p) => put(w, p), () => w, seen, this.permit(team.find((b) => b.id === w.bot)!, tell), async (all, folder) => {
-        const said = await showing(all, folder, off);
+      await this.labour(team.find((b) => b.id === w.bot)!, w.task, '', off, (p) => put(w, p), () => w, seen, this.permit(team.find((b) => b.id === w.bot)!, tell), async (all, folders) => {
+        const said = await showing(all, folders, off);
         given.set(w.id, [...(given.get(w.id) ?? []), said]);
         return said;
       });
@@ -801,21 +822,25 @@ export class Desk {
   }
 
   /** One piece of work by one helper, from waiting for its turn to the report. The words of a failure come back as well. */
-  private async labour(bot: Bot, task: string, rules: string, signal: AbortSignal, put: (p: Partial<Pick<Work, 'state' | 'doing' | 'report' | 'changed'>>) => void, now: () => Pick<Work, 'doing' | 'changed'>, seen: Seen[] = [], allow?: Job['onAllow'], showing?: (all: ShowWish[], folder: string | null) => Promise<string>): Promise<string> {
+  private async labour(bot: Bot, task: string, rules: string, signal: AbortSignal, put: (p: Partial<Pick<Work, 'state' | 'doing' | 'report' | 'changed'>>) => void, now: () => Pick<Work, 'doing' | 'changed'>, seen: Seen[] = [], allow?: Job['onAllow'], showing?: (all: ShowWish[], folders: string[]) => Promise<string>): Promise<string> {
     const { folder } = bot;
+    const all = foldersOf(bot);
     let why = '';
     await this.crew.send({
-      folder, writes: bot.mode !== 'plan', signal, dropped: () => put({ state: 'stopped' }), go: async () => {
+      folders: all, writes: bot.mode !== 'plan', signal, dropped: () => put({ state: 'stopped' }), go: async () => {
         if (folder && !existsSync(folder)) { why = '工作目錄找不到了'; put({ state: 'failed', report: `工作目錄找不到了：${folder}\n可能搬走或改名了，請到「設定 → 子機器人」重新選。` }); return; }
+        // one of the others may be on a disk that is not plugged in: the rest can still be worked on
+        const [there, gone] = [all.filter((f) => existsSync(f)), all.filter((f) => !existsSync(f))];
+        const lost = gone.length ? `\n- 這些工作目錄現在找不到，可能搬走了或磁碟沒接上，不要碰：${gone.join('、')}。工作和它們有關時，在報告裡說明。` : '';
         put({ state: 'working', doing: '正在想' });
         const land = this.launch(bot);
         let end: Ufo['state'] = 'failed';
         try {
           const r = await run({
-            claude: this.claude!, prompt: (seen.length ? withPictures(seen.length) : '') + task, pictures: seen, system: botPrompt(bot) + rules, model: bot.model === 'auto' ? this.settings.model : bot.model, effort: bot.effort === 'auto' ? this.settings.effort : bot.effort, ability: bot.ability,
+            claude: this.claude!, prompt: (seen.length ? withPictures(seen.length) : '') + task, pictures: seen, system: botPrompt({ ...bot, more: there.slice(1) }) + lost + rules, model: bot.model === 'auto' ? this.settings.model : bot.model, effort: bot.effort === 'auto' ? this.settings.effort : bot.effort, ability: bot.ability,
             // by the clock nobody is there to look, and there is no answer to put pictures in
-            ...(showing && (folder || bot.ability === 'web') ? { servers: { show: showServer(folder ? 'folder' : 'web', (all) => showing(all, folder)) } } : {}),
-            cwd: folder ?? this.room, ...(folder ? { folder: { mode: bot.mode }, ...(allow ? { onAllow: async (s: Step, off: AbortSignal) => { put({ doing: '等你決定' }); const said = await allow(s, AbortSignal.any([off, signal])); put({ doing: said === true ? doing(s.tool, s.input) : '正在想' }); return said; } } : {}), onChanged: (f: string) => { const { changed } = now(); if (!changed.includes(f)) put({ changed: [...changed, f] }); } } : {}), signal, onTool: (n, i) => put({ doing: doing(n, i) }), onText: () => { if (now().doing !== '正在寫報告') put({ doing: '正在寫報告' }); },
+            ...(showing && (folder || bot.ability === 'web') ? { servers: { show: showServer(folder ? 'folder' : 'web', (wishes) => showing(wishes, there)) } } : {}),
+            cwd: folder ?? this.room, ...(folder ? { folder: { mode: bot.mode, more: there.slice(1) }, ...(allow ? { onAllow: async (s: Step, off: AbortSignal) => { put({ doing: '等你決定' }); const said = await allow(s, AbortSignal.any([off, signal])); put({ doing: said === true ? doing(s.tool, s.input) : '正在想' }); return said; } } : {}), onChanged: (f: string) => { const { changed } = now(); if (!changed.includes(f)) put({ changed: [...changed, f] }); } } : {}), signal, onTool: (n, i) => put({ doing: doing(n, i) }), onText: () => { if (now().doing !== '正在寫報告') put({ doing: '正在寫報告' }); },
           });
           end = signal.aborted ? 'stopped' : r.problem ? 'failed' : 'done';
           if (signal.aborted) put({ state: 'stopped', doing: '', report: r.text });

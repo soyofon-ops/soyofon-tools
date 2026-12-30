@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Chat, Desk, Message, Work } from '../../shared/secretary';
-import { overflows, ready, wordsOf } from '../../shared/secretary';
+import { foldersOf, overflows, ready, wordsOf } from '../../shared/secretary';
 import { fullTime, nearDay, timeOf, type Card, type RunLine } from '../../shared/schedule';
 import { left, type Reminder } from '../../shared/remind';
 import { siteOf, type Picture, type Shown as ShownPicture } from '../../shared/pictures';
@@ -219,7 +219,7 @@ function Team({ desk, chat, chosen, pick, unread, history, show, talks, showTalk
               <button className="bot" disabled={off} data-live={live || undefined} aria-pressed={!off && chosen(b.id)} title={off ? undefined : chosen(b.id) ? `不交給${b.name}` : `交給${b.name}`} onClick={() => pick(b.id)}>
                 <b>{b.name}{!live && !off && chosen(b.id) ? <Icon name="check" size={16} /> : <span className="lamp" aria-hidden="true" />}</b>
                 <small>{live ? w.doing || '進行中' : off ? (b.on ? '還沒取名字' : '休息中') : b.skill || '還沒寫專長'}</small>
-                {!live && !off && <em title={b.folder ?? undefined}>{canDo(b)}</em>}
+                {!live && !off && <em title={foldersOf(b).join('\n') || undefined}>{canDo(b)}</em>}
               </button>
             </li>
           );

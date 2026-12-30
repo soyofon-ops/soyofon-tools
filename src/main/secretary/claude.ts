@@ -2,8 +2,8 @@ import type { RemindWish } from '../../shared/remind';
 import { createSdkMcpServer, deleteSession, query, tool, type McpServerConfig, type Options, type SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
 import { isAbsolute } from 'node:path';
 import { z } from 'zod';
-import { MAX_BOTS, type Ability, type Effort, type Mode, type Model } from '../../shared/secretary';
-import { inside } from './folder';
+import { MAX_BOTS, namesOf, type Ability, type Effort, type Mode, type Model } from '../../shared/secretary';
+import { among } from './folder';
 import { gitServer } from './git';
 import { showTool, type ShowWish } from './show';
 
@@ -20,10 +20,10 @@ export interface Job {
   /** Where it runs. */
   cwd: string;
   /** `cwd` is its working folder: its file tools reach nothing else. What it may do there without asking is up to the mode. */
-  folder?: { mode: Mode };
+  folder?: { mode: Mode; /** The ones besides `cwd`. */ more: string[] };
   /** Asks the user about one step. True is a yes, words are why not. Without it nobody is there to ask. */
   onAllow?: (step: Step, signal: AbortSignal) => Promise<true | string>;
-  /** A file in its folder was changed, told from there. */
+  /** A file in its folder was changed, told from there, with the folder in front when there are several. */
   onChanged?: (file: string) => void;
   signal: AbortSignal;
   servers?: Record<string, McpServerConfig>;
@@ -53,24 +53,24 @@ process.env['CLAUDE_CODE_STREAM_CLOSE_TIMEOUT'] ??= PATIENCE;
 const KEPT = ['.git', '.claude', '.vscode', '.idea', '.husky', '.mcp.json'];
 
 /** Why a tool may not be used like this in a working folder, or null if it may. */
-export function fence(folder: string, write: boolean, name: string, input: Record<string, unknown>): string | null {
+export function fence(folders: string[], write: boolean, name: string, input: Record<string, unknown>): string | null {
   const changes = WRITING.includes(name);
   if (!READING.includes(name) && !(changes && write)) return changes ? '這個工作目錄只能讀，不能修改。' : '這個動作沒有開放。';
   const outside = '這在工作目錄外面，不能碰。';
   const at = name === 'Glob' || name === 'Grep' ? input['path'] ?? '.' : input['file_path'];
   if (typeof at !== 'string' || at.startsWith('~')) return outside;
-  const way = inside(folder, at);
-  if (way === null) return outside;
+  const ways = among(folders, at);
+  if (!ways.length) return outside;
   const pattern = name === 'Glob' ? input['pattern'] : undefined;
   if (typeof pattern === 'string' && (isAbsolute(pattern) || pattern.startsWith('~') || pattern.split(/[\\/]/).includes('..'))) return outside;
   // Windows takes a name with dots or blanks after it for the same name
-  if (changes && way.split(/[\\/]/).some((x) => KEPT.includes(x.toLowerCase().replace(/[. ]+$/, '')))) return '這是別的程式的設定，不能修改。';
+  if (changes && ways.some(({ way }) => way.split(/[\\/]/).some((x) => KEPT.includes(x.toLowerCase().replace(/[. ]+$/, ''))))) return '這是別的程式的設定，不能修改。';
   return null;
 }
 
 const NOBODY = '現在沒有人能回答，所以沒有做。不要換方法繞過，把想做的事寫在報告裡。';
 /** What happens to a step before it is taken: it goes ahead, the user is asked, Claude Code's own check decides, or it is refused with a reason. */
-export function gate(folder: string, mode: Mode, name: string, input: Record<string, unknown>): 'go' | 'ask' | 'check' | { no: string } {
+export function gate(folders: string[], mode: Mode, name: string, input: Record<string, unknown>): 'go' | 'ask' | 'check' | { no: string } {
   if (name.startsWith('mcp__folder__') || name.startsWith('mcp__show__')) return 'go';
   if (RUNNING.includes(name)) {
     if (mode === 'plan') return { no: '現在只做計畫，不能執行指令。看 Git 紀錄用 git 工具，要執行的指令寫在計畫裡。' };
@@ -78,7 +78,7 @@ export function gate(folder: string, mode: Mode, name: string, input: Record<str
     if (input['run_in_background']) return { no: '不能在背景執行。直接執行，或寫在報告裡讓使用者自己做。' };
     return mode === 'auto' ? 'check' : 'ask';
   }
-  const why = fence(folder, mode !== 'plan', name, input);
+  const why = fence(folders, mode !== 'plan', name, input);
   return why ? { no: why } : mode === 'manual' && WRITING.includes(name) ? 'ask' : 'go';
 }
 
@@ -109,13 +109,15 @@ export async function run(job: Job): Promise<Outcome> {
   job.signal.addEventListener('abort', stop, { once: true });
   let stderr = '';
   const { folder } = job;
+  const folders = [job.cwd, ...(folder?.more ?? [])];
   const tools = folder ? [...READING, ...(folder.mode === 'plan' ? [] : [...WRITING, ...RUNNING])] : TOOLS[job.ability];
-  const servers = { ...job.servers, ...(folder ? { folder: gitServer(job.cwd) } : {}) };
+  const servers = { ...job.servers, ...(folder ? { folder: gitServer(folders) } : {}) };
   const own = Object.keys(servers).map((n) => `mcp__${n}__*`);
   const options: Options = {
     pathToClaudeCodeExecutable: job.claude,
     systemPrompt: job.system,
     cwd: job.cwd,
+    ...(folder?.more.length ? { additionalDirectories: folder.more } : {}),
     abortController,
     // nothing from the user's own Claude Code setup comes along: no hooks, no connectors, no CLAUDE.md
     settingSources: [],
@@ -130,14 +132,14 @@ export async function run(job: Job): Promise<Outcome> {
       PreToolUse: [{ hooks: [async (e) => {
         // a failure here would count as leave, so it is made a refusal
         let way: ReturnType<typeof gate> = { no: '檢查不了這個動作，所以沒有做。' };
-        try { if (e.hook_event_name === 'PreToolUse') way = gate(job.cwd, folder.mode, e.tool_name, (e.tool_input ?? {}) as Record<string, unknown>); } catch (x) { console.error(x); }
+        try { if (e.hook_event_name === 'PreToolUse') way = gate(folders, folder.mode, e.tool_name, (e.tool_input ?? {}) as Record<string, unknown>); } catch (x) { console.error(x); }
         if (typeof way === 'object') return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: way.no } };
         return way === 'ask' ? { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'ask' } } : {};
       }] }],
       PostToolUse: [{ hooks: [async (e) => {
         const at = e.hook_event_name === 'PostToolUse' && WRITING.includes(e.tool_name) ? (e.tool_input as Record<string, unknown> | null)?.['file_path'] : null;
-        const way = typeof at === 'string' ? inside(job.cwd, at) : null;
-        if (way) job.onChanged?.(way);
+        const found = typeof at === 'string' ? among(folders, at)[0] : undefined;
+        if (found?.way) job.onChanged?.(folders.length > 1 ? `${namesOf(folders)[folders.indexOf(found.folder)]}/${found.way}` : found.way);
         return {};
       }] }],
     } satisfies Options['hooks'] } : {}),
@@ -147,7 +149,7 @@ export async function run(job: Job): Promise<Outcome> {
         const answers = await job.onAsk(input['questions'], signal);
         return answers ? { behavior: 'allow', updatedInput: { questions: input['questions'], answers } } : { behavior: 'deny', message: '使用者沒有回答。' };
       }
-      const way = folder ? gate(job.cwd, folder.mode, name, input) : { no: '這個動作沒有開放。' };
+      const way = folder ? gate(folders, folder.mode, name, input) : { no: '這個動作沒有開放。' };
       if (typeof way === 'object') return { behavior: 'deny', message: way.no };
       // in this mode nobody is asked, so what the check does not let through stays undone
       if (way === 'check') return { behavior: 'deny', message: '安全檢查沒有放行，所以沒有做。不要換方法繞過，寫在報告裡。' };

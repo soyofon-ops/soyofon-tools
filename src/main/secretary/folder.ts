@@ -18,4 +18,9 @@ export function inside(folder: string, path: string): string | null {
   const r = relative(home, there);
   return r === '' || (r !== '..' && !/^\.\.[\\/]/.test(r) && !isAbsolute(r)) ? r : null;
 }
+/** Which of the folders a path is in, and the way from there. What is not a whole path starts from the first one. */
+export function among(folders: string[], path: string): { folder: string; way: string }[] {
+  const whole = resolve(folders[0]!, path);
+  return folders.flatMap((folder) => { const way = inside(folder, whole); return way === null ? [] : [{ folder, way }]; });
+}
 export const within = (folder: string, path: string): boolean => inside(folder, path) !== null;

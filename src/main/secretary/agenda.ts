@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { Bot } from '../../shared/secretary';
+import { foldersOf, type Bot } from '../../shared/secretary';
 import { dueSince, LATE, plannedTask, tidyRuns, type Plan, type Run } from '../../shared/schedule';
 
 interface Needs {
@@ -54,7 +54,7 @@ export class Agenda {
 
   private blank(p: Origin, due: number | null, now: number): Run {
     const bot = this.needs.bot(p.bot);
-    return { id: randomUUID(), plan: p.id, bot: p.bot, name: bot?.name.trim() || '子機器人', task: p.task, state: 'waiting', doing: '', report: '', folder: bot?.folder ?? null, changed: [], due, at: now, end: null, say: '', why: '', seen: false };
+    return { id: randomUUID(), plan: p.id, bot: p.bot, name: bot?.name.trim() || '子機器人', task: p.task, state: 'waiting', doing: '', report: '', folder: (bot && foldersOf(bot).join('、')) || null, changed: [], due, at: now, end: null, say: '', why: '', seen: false };
   }
   private add(run: Run): void { this.runs = tidyRuns([run, ...this.runs], run.at); this.needs.changed(true); }
 

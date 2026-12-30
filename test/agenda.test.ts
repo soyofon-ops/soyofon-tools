@@ -69,7 +69,7 @@ describe('sharing out the helpers', () => {
     mkdirSync(join(root, 'in'));
     const crew = new Crew(2);
     const log: string[] = [];
-    const send = (name: string, folder: string | null, writes: boolean, signal = new AbortController().signal) => { const l = later(); return { ...l, all: crew.send({ folder, writes, signal, go: () => { log.push(name); return l.p; }, dropped: () => log.push(`-${name}`) }) }; };
+    const send = (name: string, folder: string | null, writes: boolean, signal = new AbortController().signal) => { const l = later(); return { ...l, all: crew.send({ folders: folder ? [folder] : [], writes, signal, go: () => { log.push(name); return l.p; }, dropped: () => log.push(`-${name}`) }) }; };
     const a = send('a', root, true);
     const b = send('b', join(root, 'in'), true);
     const c = send('c', root, false);

@@ -78,4 +78,20 @@ describe('a step that needs a yes', () => {
     await until(() => !d.chat().busy);
     expect(d.ask).toBeNull();
   });
+  it('goes on with the folders that are there, and says which one is not', async () => {
+    const d = await desk([{ id: 'a', name: '小程', mode: 'edits' }]);
+    const [work, more, gone] = ['work', 'more', 'gone'].map((n) => join(h.root, n));
+    mkdirSync(more!);
+    d.settings = { ...d.settings, bots: d.settings.bots.map((b) => ({ ...b, more: [more!, gone!] })) };
+    const got: Job[] = [];
+    h.run = async (j) => {
+      const job = j as Job;
+      if (job.folder) { got.push(job); return said('好'); }
+      return said(await (job.servers!['desk'] as unknown as { assign: (x: Handed[]) => Promise<string> }).assign([{ bot: '小程', task: 't' }]));
+    };
+    d.do({ type: 'say', text: 'go' });
+    await until(() => got.length && !d.chat().busy);
+    expect(got[0]).toMatchObject({ cwd: work, folder: { mode: 'edits', more: [more] } });
+    expect(got[0]!.system).toContain(`現在找不到，可能搬走了或磁碟沒接上，不要碰：${gone}`);
+  });
 });

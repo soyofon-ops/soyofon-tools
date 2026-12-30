@@ -4,7 +4,7 @@ import { readFileSync, statSync } from 'node:fs';
 import { basename, join, sep } from 'node:path';
 import { z } from 'zod';
 import { MAX_PICTURES, measure, MOST_BYTES, pictureOf } from '../../shared/pictures';
-import { inside } from './folder';
+import { among } from './folder';
 
 /** One picture as it is asked for: from the web, or from a working folder. */
 export interface ShowWish { what: string; url?: string; page?: string; file?: string }
@@ -74,9 +74,10 @@ export async function fromWeb(w: ShowWish, signal: AbortSignal, fetch: typeof ge
 }
 
 /** A picture out of a working folder. */
-export function fromFolder(folder: string, file: string): Found {
-  const way = inside(folder, file);
-  if (!way) throw new NoPicture('這在工作目錄外面，不能拿。');
+export function fromFolder(folders: string[], file: string): Found {
+  const found = among(folders, file)[0];
+  if (!found?.way) throw new NoPicture('這在工作目錄外面，不能拿。');
+  const { folder, way } = found;
   const at = join(folder, way);
   let size = 0;
   try { const s = statSync(at); if (!s.isFile()) throw new Error('no file'); size = s.size; } catch { throw new NoPicture('沒有這個檔案。'); }
@@ -86,7 +87,7 @@ export function fromFolder(folder: string, file: string): Found {
 
 const WHAT = z.string().min(1).describe('這張圖是什麼，12 個字以內，會寫在圖下面');
 const WEB = z.object({ what: WHAT, url: z.string().describe('圖片本身的網址，https 開頭。只找得到網頁時就給網頁的網址，會用那一頁的代表圖'), page: z.string().optional().describe('圖片所在網頁的網址，當作出處') });
-const FILE = z.object({ what: WHAT, file: z.string().describe('工作目錄裡的圖檔，寫相對路徑') });
+const FILE = z.object({ what: WHAT, file: z.string().describe('工作目錄裡的圖檔，寫相對路徑；有好幾個目錄時，不在主要目錄的寫完整路徑') });
 
 /** The tool that puts pictures in front of the user. From a working folder nothing is fetched, so that nothing in there can leak through an address. */
 export const showTool = (kind: 'web' | 'folder', show: (all: ShowWish[]) => Promise<string>) => tool('show_picture',

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { MAX_BOTS, type Ability, type Bot, type Mode } from '../../shared/secretary';
+import { foldersOf, MAX_BOTS, MAX_FOLDERS, nameOf, whereOf, type Ability, type Bot, type Mode } from '../../shared/secretary';
 import { Icon } from '../ui/Icon';
 import { Segments, Switch } from '../ui/controls';
 import { EFFORT_NAMES, EFFORT_NOTES, FABLE_NOTE, MODEL_NAMES } from './SecretaryPage';
@@ -11,10 +11,8 @@ const NOTES: Record<Ability, string> = { think: '寫作、整理、比較、挑�
 const MODES: { id: Mode; name: string }[] = [{ id: 'manual', name: '每次先問' }, { id: 'edits', name: '直接改檔' }, { id: 'plan', name: '只做計畫' }, { id: 'auto', name: '自動判斷' }];
 const MODE_NOTES: Record<Mode, string> = { manual: '改檔案和執行指令前都先問你', edits: '直接改檔案，執行指令前先問你', plan: '只看不改，把要怎麼做寫成計畫', auto: 'Claude 自己判斷，擋下危險的' };
 
-const nameOf = (folder: string) => folder.split(/[\\/]/).filter(Boolean).at(-1) ?? folder;
-
 function Card({ b, open, toggle, same }: { b: Bot; open: boolean; toggle: () => void; same: boolean }) {
-  const set = (patch: Partial<Omit<Bot, 'id' | 'folder'>>) => act({ type: 'bot.set', id: b.id, patch });
+  const set = (patch: Partial<Omit<Bot, 'id' | 'folder' | 'more'>>) => act({ type: 'bot.set', id: b.id, patch });
   const [name, setName, nameDone] = useDraft(b.name, (v) => set({ name: v }));
   const [skill, setSkill, skillDone] = useDraft(b.skill, (v) => set({ skill: v }));
   const [style, setStyle, styleDone] = useDraft(b.style, (v) => set({ style: v }));
@@ -24,7 +22,7 @@ function Card({ b, open, toggle, same }: { b: Bot; open: boolean; toggle: () => 
   return (
     <li className="card" data-off={!b.on || undefined}>
       <div className="cardhead">
-        <button className="open" aria-expanded={open} onClick={toggle}><b>{b.name || '（沒有名字）'}</b><small className={problem ? 'bad' : ''}>{problem || `${b.folder ? `只做${[b.folder, ...b.more].map((f) => `「${nameOf(f)}」`).join('')}。` : ''}${b.skill || '還沒寫專長'}`}</small></button>
+        <button className="open" aria-expanded={open} onClick={toggle}><b>{b.name || '（沒有名字）'}</b><small className={problem ? 'bad' : ''}>{problem || `${b.folder ? `只做${whereOf(foldersOf(b))}。` : ''}${b.skill || '還沒寫專長'}`}</small></button>
         <Switch label={`使用${b.name}`} on={b.on} onChange={(on) => set({ on })} />
         <span className="turn" data-open={open || undefined}><Icon name="down" /></span>
       </div>
@@ -36,11 +34,11 @@ function Card({ b, open, toggle, same }: { b: Bot; open: boolean; toggle: () => 
           </div>
           <label className="long">做事方式和語氣<textarea rows={3} maxLength={2000} value={style} placeholder="例如：先列三個選項再推薦一個，價格用台幣" onChange={(e) => setStyle(e.target.value)} onBlur={styleDone} /></label>
           <div className="row"><div className="grow">工作目錄<small>{!b.folder ? '選了以後，它只做這些目錄裡的工作' : b.more.length ? '指令從主要目錄開始執行' : '可以再加，讓它同時看好幾個目錄'}</small></div>
-            <button className="line" disabled={b.more.length >= 4} onClick={() => act({ type: 'bot.folder', id: b.id })}>{!b.folder ? '選工作目錄' : b.more.length >= 4 ? '最多 5 個' : '加一個目錄'}</button></div>
-          {b.folder && <ul className="folders">{[b.folder, ...b.more].map((f, i) => (
+            <button className="line" disabled={foldersOf(b).length >= MAX_FOLDERS} onClick={() => act({ type: 'bot.folder', id: b.id })}>{!b.folder ? '選工作目錄' : foldersOf(b).length >= MAX_FOLDERS ? `最多 ${MAX_FOLDERS} 個` : '加一個目錄'}</button></div>
+          {b.folder && <ul className="folders">{foldersOf(b).map((f, i) => (
             <li key={f}><Icon name="folder" /><div className="grow"><b>{nameOf(f)}</b><small className="path">{f}</small></div>
-              {b.more.length > 0 && (i ? <button className="quiet">設為主要</button> : <span className="main">主要</span>)}
-              <button className="quiet" aria-label={`移除${nameOf(f)}`}>移除</button></li>))}</ul>}
+              {b.more.length > 0 && (i ? <button className="quiet" aria-label={`把${nameOf(f)}設為主要`} onClick={() => act({ type: 'bot.folder.main', id: b.id, folder: f })}>設為主要</button> : <span className="main">主要</span>)}
+              <button className="quiet" aria-label={`移除${nameOf(f)}`} onClick={() => act({ type: 'bot.folder.remove', id: b.id, folder: f })}>移除</button></li>))}</ul>}
           {b.folder ? <>
             <div className="row"><div className="grow">權限模式<small>{MODE_NOTES[b.mode]}</small></div><div className="pick four"><Segments label="權限模式" value={b.mode} options={MODES} onChange={(mode) => set({ mode })} /></div></div>
             <p className="hint under">{b.mode === 'plan' ? `只看${b.more.length ? '這些' : '這個'}目錄，也能看 Git 紀錄和分支，不會改任何東西。` : `讀檔和改檔只限${b.more.length ? '這些' : '這個'}目錄。指令能做的事比較多，也可能上網，重要的目錄先備份。`}</p>

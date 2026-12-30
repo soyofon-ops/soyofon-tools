@@ -1,6 +1,6 @@
 import { within } from './folder';
 
-interface Errand { folder: string | null; writes: boolean; signal: AbortSignal; go: () => Promise<void>; dropped: () => void; done: () => void }
+interface Errand { folders: string[]; writes: boolean; signal: AbortSignal; go: () => Promise<void>; dropped: () => void; done: () => void }
 
 /**
  * Lets the helpers work a few at a time, whoever sent them. Two that change files in the same place would write over
@@ -25,7 +25,7 @@ export class Crew {
   }
 
   private free(e: Errand): boolean {
-    return !e.folder || !e.writes || ![...this.busy].some((b) => b.folder && b.writes && (within(b.folder, e.folder!) || within(e.folder!, b.folder)));
+    return !e.writes || ![...this.busy].some((b) => b.writes && b.folders.some((x) => e.folders.some((y) => within(x, y) || within(y, x))));
   }
 
   private next(): void {
