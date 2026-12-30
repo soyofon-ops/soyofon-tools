@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Job } from '../src/main/secretary/claude';
-import { cleanReminders, left, momentOf, ring, spoken, tidy, type Reminder, type RemindWish } from '../src/shared/remind';
+import { changed, cleanReminder, cleanReminders, overOf, left, momentOf, ring, spoken, tidy, type Reminder, type RemindWish } from '../src/shared/remind';
 import { cleanMessages, compose, DEFAULT_SETTINGS, secretaryPrompt, wordsOf } from '../src/shared/secretary';
 import { cleanFigureWindow } from '../src/shared/settings';
 
@@ -52,6 +52,37 @@ describe('its time', () => {
     expect(cleanReminders([r({}), { id: 'x' }, null, 5, { ...r({}), at: 'soon' }, { ...r({}), state: 'gone' }])).toEqual([r({})]);
     expect(cleanReminders(null)).toEqual([]);
     expect(tidy([r({ state: 'told' }), r({ state: 'due' }), r({})], noon + 48 * 60 * MIN).map((x) => x.state)).toEqual(['due', 'set']);
+  });
+});
+
+describe('by hand', () => {
+  it('keeps her words only while they still fit', () => {
+    expect(changed(r({}), '關火', noon + MIN)).toMatchObject({ say: '該關火囉！', at: noon + MIN });
+    expect(changed(r({ say: '12:00 了，關火！' }), '關火', noon + MIN).say).toBe('');
+    expect(changed(r({}), '關瓦斯', noon)).toMatchObject({ what: '關瓦斯', say: '' });
+    expect(spoken(changed(r({}), '關瓦斯', noon), noon)).toBe('時間到了：關瓦斯');
+  });
+  it('lists what is over for a day from when it ended, whenever it was for', () => {
+    const off = r({ state: 'off', at: noon + 9000 * MIN, end: noon });
+    expect(overOf([r({ id: 'b', state: 'told', end: noon - MIN }), off, r({})], noon + MIN).map((x) => x.id)).toEqual(['a', 'b']);
+    expect(overOf([off], noon + 25 * 60 * MIN)).toEqual([]);
+    // written by an older version
+    expect(cleanReminder({ ...off, end: undefined }, noon)!.end).toBe(noon);
+  });
+  it('is added and changed without Claude, and the talk shows it', async () => {
+    const { d, say, cards, kept } = await desk();
+    await say((t) => t.remind({ what: '關火', say: '該關火囉！', minutes: 10 }));
+    const id = cards()[0]!.id;
+    const at = Date.now() + 20 * MIN;
+    d.do({ type: 'remind.set', id, what: ' 關瓦斯 ', at });
+    expect(cards()).toMatchObject([{ what: '關瓦斯', at, state: 'set' }]);
+    d.do({ type: 'remind.add', what: '拿外送', at: at + MIN });
+    expect(d.view().reminders.map((x) => x.what)).toEqual(['關瓦斯', '拿外送']);
+    for (const bad of [Date.now() - 1, NaN, Date.now() + 400 * 24 * 60 * MIN]) { d.do({ type: 'remind.add', what: 'x', at: bad }); d.do({ type: 'remind.set', id, what: 'x', at: bad }); }
+    d.do({ type: 'remind.add', what: '  ', at });
+    d.do({ type: 'remind.off', id });
+    d.do({ type: 'remind.set', id, what: 'x', at });
+    expect(kept().map((x) => [x.what, x.state])).toEqual([['關瓦斯', 'off'], ['拿外送', 'set']]);
   });
 });
 

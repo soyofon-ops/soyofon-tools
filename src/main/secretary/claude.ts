@@ -259,7 +259,7 @@ export type Wish = z.infer<z.ZodObject<typeof WISH>>;
 
 const REMIND = {
   what: z.string().min(1).describe('要提醒的事，幾個字，例如「關火」'),
-  say: z.string().min(1).describe('時間到時你要對使用者說的一句話，用你的語氣，30 個字以內、純文字、不加心情標記，例如「時間到了，該關火囉！」'),
+  say: z.string().min(1).describe('時間到時你要對使用者說的一句話，用你的語氣，30 個字以內、純文字、不加心情標記，也不要寫出幾點，因為使用者可能會改時間，例如「時間到了，該關火囉！」'),
   minutes: z.number().positive().optional().describe('幾分鐘後。使用者說多久以後時用，半分鐘是 0.5，兩小時是 120'),
   time: z.string().optional().describe('幾點，HH:MM，24 小時制。使用者說幾點時用'),
   date: z.string().optional().describe('哪一天，YYYY-MM-DD，和 time 一起用。沒給就是下一次到那個時間'),

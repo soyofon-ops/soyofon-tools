@@ -11,7 +11,7 @@ import {
   cleanPlan, cleanRuns, cleanWhen, fullTime, lacks, lineOf, MAX_PLANS, newPlan, nextTimes, plannedRules, readTime, sayWhen, splitSpoken, timeOf, timeText,
   type Card, type News, type Plan, type Run, type RunLine,
 } from '../../shared/schedule';
-import { cleanReminders, comingOf, cut, dueOf, LATER, MAX_REMINDERS, momentOf, ring, spoken, tidy, whenOf, type Reminder, type RemindWish } from '../../shared/remind';
+import { cleanReminders, comingOf, cut, dueOf, LATER, MAX_REMINDERS, momentOf, FAR, changed, ring, spoken, tidy, whenOf, type Reminder, type RemindWish } from '../../shared/remind';
 import { greetPrompt, GREET_RULES, pickGreet, readGreets } from '../../shared/greet';
 import { LEAVE, pickHue, type Ufo } from '../../shared/fleet';
 import { aboutPictures, cleanSent, MAX_PICTURES, measure, mediaOf, nameFor, NO_WORDS, withPictures, type Picture, type Shown } from '../../shared/pictures';
@@ -201,6 +201,12 @@ export class Desk {
     this.remind(this.reminders.map((r) => (r.id === id ? { ...r, ...patch } : r)));
     return true;
   }
+  private ahead(at: unknown): at is number { return typeof at === 'number' && at > Date.now() && at - Date.now() <= FAR; }
+  private addReminder(given: string, at: number): void {
+    const what = cut.what(given);
+    if (!what || !this.ahead(at) || comingOf(this.reminders).length >= MAX_REMINDERS) return;
+    this.remind([...this.reminders, { id: randomUUID().slice(0, 8), what, say: '', at, state: 'set', late: false }]);
+  }
   private newReminder(w: RemindWish, asked: number): Reminder | string {
     const now = Date.now();
     if (comingOf(this.reminders).length >= MAX_REMINDERS) return `最多 ${MAX_REMINDERS} 個提醒，請使用者先取消一些。`;
@@ -214,7 +220,7 @@ export class Desk {
   }
 
   /** Told in another way, so the bubble need not. It still counts as unread. */
-  passed(id: string): void { if (this.turn(id, ['due'], { state: 'told' })) return; this.untold = this.untold.filter((x) => x !== id); }
+  passed(id: string): void { if (this.turn(id, ['due'], { state: 'told', end: Date.now() })) return; this.untold = this.untold.filter((x) => x !== id); }
   private heard(id: string): void { this.untold = this.untold.filter((x) => x !== id); this.agenda.see(id); this.out.news(); }
 
   private tell(): void { this.save(); this.out.desk(this.view()); this.out.changed(); }
@@ -289,9 +295,11 @@ export class Desk {
       case 'run.stop': this.agenda.stop(c.id); break;
       case 'run.open': this.reading = c.id; this.heard(c.id); this.out.openChat(); this.tell(); break;
       case 'run.seen': this.heard(c.id); break;
-      case 'remind.seen': this.turn(c.id, ['due'], { state: 'told' }); break;
+      case 'remind.add': this.addReminder(c.what, c.at); break;
+      case 'remind.set': { const r = this.reminders.find((x) => x.id === c.id); const what = cut.what(c.what); if (r && what && this.ahead(c.at)) this.turn(c.id, ['set'], changed(r, what, c.at)); break; }
+      case 'remind.seen': this.turn(c.id, ['due'], { state: 'told', end: Date.now() }); break;
       case 'remind.later': this.turn(c.id, ['due'], { state: 'set', at: Date.now() + LATER, late: false }); break;
-      case 'remind.off': this.turn(c.id, ['set'], { state: 'off' }); break;
+      case 'remind.off': this.turn(c.id, ['set'], { state: 'off', end: Date.now() }); break;
       case 'run.opened': this.reading = null; this.tell(); break;
       case 'say': void this.say(c.text, c.about, c.to, c.pictures, c.talk); break;
       case 'stop': this.busy?.abort(); break;
@@ -710,7 +718,7 @@ export class Desk {
             show(true);
             return `設好了，時間是 ${fullTime(r.at)}。（id：${r.id}，只在取消時用，不用告訴使用者）`;
           },
-          unremind: (id) => (this.turn(id, ['set'], { state: 'off' }) ? '取消了。' : '沒有這個還沒到的提醒。'),
+          unremind: (id) => (this.turn(id, ['set'], { state: 'off', end: Date.now() }) ? '取消了。' : '沒有這個還沒到的提醒。'),
           assign: async (jobs) => {
             const no = only.length ? strayed(only, jobs.map((j) => this.helper(j.bot, only))) : null;
             if (no) return no;

@@ -11,6 +11,8 @@ export interface Reminder {
   state: 'set' | 'due' | 'told' | 'off';
   /** The computer slept or the program was closed when its time came. */
   late: boolean;
+  /** When it was heard or called off. */
+  end?: number;
 }
 export interface RemindWish { what: string; say: string; minutes?: number | undefined; time?: string | undefined; date?: string | undefined }
 
@@ -19,7 +21,8 @@ export const LATER = 5 * 60_000;
 /** More than this behind its time, she says that she is late. */
 export const BEHIND = 60_000;
 const DAY = 86_400_000;
-const FAR = 366 * DAY;
+/** The furthest ahead one can be set. */
+export const FAR = 366 * DAY;
 
 /** The moment that is meant, or why there is none. `asked` is when the user said it: "in ten minutes" counts from there. */
 export function momentOf(w: Pick<RemindWish, 'minutes' | 'time' | 'date'>, asked: number, now = asked): number | string {
@@ -70,14 +73,24 @@ export function ring(all: Reminder[], now: number): Reminder[] {
 export const dueOf = (all: Reminder[]): Reminder[] => all.filter((r) => r.state === 'due').sort((a, b) => a.at - b.at);
 export const comingOf = (all: Reminder[]): Reminder[] => all.filter((r) => r.state === 'set').sort((a, b) => a.at - b.at);
 /** What is over is kept for a day only. */
-export const tidy = (all: Reminder[], now: number): Reminder[] => all.filter((r) => r.state === 'set' || r.state === 'due' || now - r.at < DAY);
+export const tidy = (all: Reminder[], now: number): Reminder[] => all.filter((r) => r.state === 'set' || r.state === 'due' || now - endOf(r) < DAY);
+const endOf = (r: Reminder): number => r.end ?? r.at;
+/** What is over, the latest first. */
+export const overOf = (all: Reminder[], now: number): Reminder[] => tidy(all, now).filter((r) => r.state === 'told' || r.state === 'off').sort((a, b) => endOf(b) - endOf(a));
+/** Changed by hand. Her words go when they are about something else now, or may name the old time. */
+export function changed(r: Reminder, what: string, at: number): Reminder {
+  const fits = what === r.what && (at === r.at || !/[\d點分半]/.test(r.say));
+  return { ...r, what, at, say: fits ? r.say : '' };
+}
 
 const text = (v: unknown, max: number) => (typeof v === 'string' ? [...v.trim()].slice(0, max).join('') : '');
 export const cut = { what: (v: unknown) => text(v, 200), say: (v: unknown) => text(v, 200) };
-export function cleanReminder(v: unknown): Reminder | null {
+export function cleanReminder(v: unknown, now = Date.now()): Reminder | null {
   const r = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>;
   const state = (['set', 'due', 'told', 'off'] as const).find((s) => s === r['state']);
   if (typeof r['id'] !== 'string' || !r['id'] || typeof r['at'] !== 'number' || !Number.isFinite(r['at']) || !state || !cut.what(r['what'])) return null;
-  return { id: r['id'], what: cut.what(r['what']), say: cut.say(r['say']), at: r['at'], state, late: r['late'] === true };
+  return { id: r['id'], what: cut.what(r['what']), say: cut.say(r['say']), at: r['at'], state, late: r['late'] === true,
+    // 0.26 and before did not write down when it ended
+    ...(state === 'told' || state === 'off' ? { end: typeof r['end'] === 'number' && Number.isFinite(r['end']) ? r['end'] : Math.min(r['at'], now) } : {}) };
 }
 export const cleanReminders = (v: unknown): Reminder[] => (Array.isArray(v) ? v : []).flatMap((x) => cleanReminder(x) ?? []);

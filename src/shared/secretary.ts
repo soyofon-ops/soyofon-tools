@@ -118,6 +118,8 @@ export type DeskCommand =
   | { type: 'run.open'; id: string } | { type: 'run.seen'; id: string } | { type: 'run.opened' }
   /** Heard, once more in five minutes, or not at all. */
   | { type: 'remind.seen'; id: string } | { type: 'remind.later'; id: string } | { type: 'remind.off'; id: string }
+  /** Written by hand, without asking Claude. */
+  | { type: 'remind.add'; what: string; at: number } | { type: 'remind.set'; id: string; what: string; at: number }
   | { type: 'say'; text: string; /** The report it is about. */ about?: string; /** The talk with Claude Code it is about. */ talk?: string; /** Only these helpers get the work. */ to?: string[]; pictures?: Sent[] } | { type: 'stop' } | { type: 'stop.work'; id: string } | { type: 'fresh' }
   /** Keeps a picture she showed as a file of the user's own. */
   | { type: 'picture.save'; file: string }
@@ -272,7 +274,7 @@ export function renewed(m: Message, all: Reminder[]): Message {
   const parts = m.parts.map((p): Part => {
     if (p.type !== 'remind') return p;
     const now = all.find((r) => r.id === p.remind.id) ?? (p.remind.state === 'set' || p.remind.state === 'due' ? { ...p.remind, state: 'off' as const } : p.remind);
-    if (now === p.remind || (now.state === p.remind.state && now.at === p.remind.at)) return p;
+    if (now === p.remind || (now.state === p.remind.state && now.at === p.remind.at && now.what === p.remind.what)) return p;
     other = true;
     return { type: 'remind', remind: now };
   });

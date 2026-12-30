@@ -26,7 +26,7 @@
 - `src/main/secretary/show.ts`：秘書和子機器人貼圖給使用者的 `show_picture` 工具。能上網的從網路拿（只收 https，不連本機和家用網路，每次轉址都再檢查）；有工作目錄的只能拿目錄裡的檔案，不能連網。原檔存在 `secretary/pictures/`，按「新對話」時刪掉。排程執行時沒有這個工具
 - `src/shared/talks.ts`、`src/main/secretary/talks.ts`、`src/renderer/chat/Talks.tsx`：對話視窗的「最近項目」，用 SDK 的 `listSessions` 和 `getSessionMessages` 讀這台電腦上的 Claude Code 對話，只讀不改。「拿去問秘書」把那段對話的後面部分附在訊息裡；「在終端機繼續」開 `claude --resume`
 - `src/shared/schedule.ts`、`src/main/secretary/agenda.ts`、`crew.ts`：排程的時間計算、到點執行與紀錄、同時做幾個和同一目錄不同時改
-- `src/shared/remind.ts`：只提醒一次的提醒。秘書用 remind 工具設，存在 `secretary/reminders.json`，時間到不用問 Claude；`index.ts` 的 `tellDue` 決定用氣泡或系統通知，並響一聲
+- `src/shared/remind.ts`、`src/renderer/chat/Reminders.tsx`：只提醒一次的提醒，和對話視窗裡集中管理的頁面。秘書用 remind 工具設，存在 `secretary/reminders.json`，時間到不用問 Claude；`index.ts` 的 `tellDue` 決定用氣泡或系統通知，並響一聲
 - `src/shared/speaker.ts`、`bubble-layout.ts`、`src/main/secretary/bubble.ts`：氣泡的節奏、樣子與擺放；秘書用 AskUserQuestion 發問時，選項在 `src/renderer/bubble` 和 `chat` 都能點
 - `src/shared/fleet.ts`、`src/main/secretary/fleet.ts`、`src/renderer/fleet`：子機器人做事時在角色上方飛的飛碟，滑鼠一律穿透。`desk.ts` 的 `launch` 決定誰在飛，沒人做事時沒有這個視窗
 - 設定的「小工具」頁籤（`src/renderer/settings/ToolsPage.tsx`）決定用哪些小工具，存在設定檔的 `tools`。沒勾的不開視窗、不佔快捷鍵、不出現在選單，秘書的排程也不跑（`src/main/index.ts` 的 `setTool`）；各自的「顯示」開關只是暫時收起來
