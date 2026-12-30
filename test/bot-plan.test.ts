@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Job, NewBot, OtherBot, Outcome } from '../src/main/secretary/claude';
-import { askBot, cleanMessages, cleanTraits, DEFAULT_SETTINGS, MAX_BOTS, secretaryPrompt } from '../src/shared/secretary';
+import { askBot, cleanMessages, cleanTraits, DEFAULT_SETTINGS, MAX_BOTS, secretaryPrompt, wholeOf } from '../src/shared/secretary';
 
 const h = vi.hoisted(() => ({ root: '', run: null as unknown as (j: unknown) => Promise<unknown>, picks: [] as string[], told: [] as string[] }));
 vi.mock('electron', () => ({ app: { getPath: () => h.root }, net: { isOnline: () => true }, powerMonitor: { on: () => {} }, powerSaveBlocker: { start: () => 1, stop: () => {} }, dialog: { showOpenDialog: async () => ({ filePaths: h.picks.splice(0, 1) }), showErrorBox: (t: string) => h.told.push(t) }, shell: {} }));
@@ -11,7 +11,7 @@ vi.mock('../src/main/secretary/claude', () => ({ deskServer: (_: unknown, does: 
 vi.mock('../src/main/secretary/cli', () => ({ findClaude: () => '/claude', account: async () => ({ in: true, words: 'x' }) }));
 
 const until = async <T>(f: () => T | null | undefined | false): Promise<T> => { for (let i = 0; i < 400; i++) { const v = f(); if (v) return v; await new Promise((r) => setTimeout(r, 5)); } throw new Error('never came'); };
-type Does = { addBot: (w: NewBot) => Promise<string>; changeBot: (w: OtherBot) => Promise<string> };
+type Does = { remind: (w: { what: string; minutes: number }) => string; addBot: (w: NewBot) => Promise<string>; changeBot: (w: OtherBot) => Promise<string> };
 let opened = 0;
 beforeEach(() => { h.picks = []; h.told = []; opened = 0; });
 
@@ -25,10 +25,10 @@ async function desk(bots: Record<string, unknown>[] = [{ id: 'find', name: '小�
 }
 type D = Awaited<ReturnType<typeof desk>>;
 /** She uses the tool; the user gives the answer, if it is asked for. What the tool says comes back. */
-async function use(d: D, what: (does: Does) => Promise<string>, answer?: string, before?: () => void): Promise<string> {
+async function use(d: D, what: (does: Does) => Promise<string>, answer?: string, before?: () => void, to?: string[]): Promise<string> {
   let got = '';
   h.run = async (j): Promise<Outcome> => { got = await what((j as Job).servers!['desk'] as unknown as Does); return { text: got, session: null, problem: null }; };
-  d.do({ type: 'say', text: 'go' });
+  d.do({ type: 'say', text: 'go', ...(to ? { to } : {}) });
   if (answer) { const a = await until(() => d.ask); before?.(); d.do({ type: 'answer', id: a.id, answers: [answer] }); }
   await until(() => !d.chat().busy);
   return got;
@@ -52,6 +52,20 @@ describe('a helper she adds', () => {
     d.do({ type: 'stop' });
     await p;
     expect(d.settings.bots).toHaveLength(1);
+  });
+  it('can be answered with a reminder in the same reply, and each question knows its own card', async () => {
+    const d = await desk();
+    const parts = () => d.chat().messages.at(-1)!.parts;
+    const ids = () => parts().flatMap((p) => (p.type === 'ask' ? p.asks.map((x) => x.id) : []));
+    await use(d, async (x) => { x.remind({ what: '關火', minutes: 10 }); return (await Promise.all([x.addBot(trip), x.addBot({ ...trip, name: '小食' })])).join(); }, '就這樣新增', () => {
+      expect(parts().at(-1)!.type).toBe('remind');
+      expect(ids()).toHaveLength(2);
+      expect(ids()[0]).toBe(d.ask!.id);
+      const first = d.ask!.id;
+      void until(() => d.ask && d.ask.id !== first && d.ask).then((a) => { expect(ids()).toEqual([undefined, a.id]); d.do({ type: 'answer', id: a.id, answers: ['先不要'] }); });
+    });
+    expect(ids()).toEqual([undefined, undefined]);
+    expect(d.settings.bots.map((b) => b.name)).toEqual(['小研', '小遊']);
   });
   it('gets the folder the user picks, only looks, and is not added without one', async () => {
     const d = await desk();
@@ -94,6 +108,13 @@ describe('a helper she changes', () => {
     await use(d, (x) => x.changeBot({ bot: '小程', name: '小碼', ...({ mode: 'auto', folder: '/' }) }), '就這樣改');
     expect(d.settings.bots[0]).toMatchObject({ name: '小碼', folder: '/w', more: ['/v'], mode: 'edits' });
   });
+  it('is compared with how it is now, also when it was chosen with @ before the user changed it', async () => {
+    const d = await desk();
+    const change = async (x: Does) => { d.do({ type: 'bot.set', id: 'find', patch: { name: '小查', style: '我寫的' } }); return x.changeBot({ bot: '小研', style: '新的' }); };
+    expect(await use(d, change, '就這樣改', () => expect(d.ask!.bot).toMatchObject({ name: '小查', was: { style: '我寫的' } }), ['find'])).toContain('改好了');
+    expect(d.settings.bots[0]).toMatchObject({ name: '小查', style: '新的' });
+    expect(await use(d, async (x) => { d.do({ type: 'bot.remove', id: 'find' }); return x.changeBot({ bot: '小查', style: 'x' }); }, undefined, undefined, ['find'])).toContain('沒有這個');
+  });
   it('stays as it is after a no, without a difference, or when the user changed it first', async () => {
     const d = await desk();
     expect(await use(d, (x) => x.changeBot({ bot: '小研', name: '小查' }), '先不要')).toContain('沒有改');
@@ -108,6 +129,18 @@ describe('the words around it', () => {
   it('says all that changes, and ends with the question', () => {
     const c = { name: '小查', skill: 's', style: '', ability: 'web' as const, folder: false, was: { name: '小研', style: 'x', ability: 'think' as const } };
     expect(askBot(c)).toBe('小研要改成：\n名稱：小查\n做事方式：（沒有寫）\n能做什麼：能上網查\n這樣改可以嗎？');
+  });
+  it('shows all of it in the bubble, however long', () => {
+    const long = `第一段${'長'.repeat(1500)}\n\n最後一段`;
+    const bot = { name: '小遊', skill: '技'.repeat(300), style: long, ability: 'web' as const, folder: false };
+    expect(wholeOf({ bot })!.rows).toEqual([{ label: '專長', text: bot.skill }, { label: '做事方式', text: long }, { label: '能做什麼', text: '能上網查' }]);
+    expect(wholeOf({ bot: { ...bot, was: { style: '舊的' } } })).toEqual({ head: '小遊要改成：', rows: [{ label: '做事方式', text: long, was: '舊的' }] });
+    expect(wholeOf({ plan: { bot: '小遊', time: '08:00', when: '每天', task: long, first: 'x' } })!.rows[0]!.text).toBe(long);
+    expect(wholeOf({})).toBeNull();
+  });
+  it('tells her how a helper works with its lines as they are, since she writes all of it anew', () => {
+    const bots = [{ ...DEFAULT_SETTINGS.bots[0]!, style: '一\n\n- 二\n- 三' }];
+    expect(secretaryPrompt({ ...DEFAULT_SETTINGS, bots })).toContain('一\n\n- 二\n- 三');
   });
   it('leaves out what cannot be seen', () => expect(cleanTraits({ name: '小\u202e遊\n', style: 'a\r\nb\u200b' })).toEqual({ name: '小遊', style: 'a\nb' }));
   it('keeps the card in the talk, and reads talks from before', () => {

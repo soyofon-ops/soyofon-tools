@@ -16,6 +16,15 @@ button:focus-visible, input:focus-visible { outline: 2px solid #e2ff8c; outline-
 .words { position: relative; }
 .words p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .words pre { max-height: 104px; overflow: auto; margin: 8px 0 0; padding: 8px 11px; border-radius: 8px; background: #03161f; color: #f1fffb; font: 12.5px/1.55 Consolas, 'SF Mono', Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+/* leaves room for the choices below, also on a low screen */
+.whole { max-height: clamp(84px, calc(100vh - 440px), 200px); overflow: auto; box-sizing: border-box; margin: 8px 0 0; padding: 9px 12px; border-radius: 8px; background: #03161f; font-size: 14px; user-select: text; }
+.whole:focus-visible { outline: 2px solid #e2ff8c; outline-offset: 2px; }
+.whole div + div { margin-top: 8px; }
+.whole dt { font-size: 13px; color: #9fd0c9; }
+.whole dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; color: #f1fffb; }
+.whole .was { margin-top: 2px; font-size: 13px; color: #9fd0c9; }
+.game .whole { border-radius: 0; }
+.words .end { margin-top: 7px; }
 .words .note { margin-top: 6px; font-size: 13px; color: #b9ddd7; }
 .name { display: block; font-size: 13px; font-weight: 600; color: #3df0cb; }
 .more { display: flex; justify-content: flex-end; align-items: center; gap: 4px; margin: 2px -4px -6px 0; font-size: 13px; color: #a8ffe6; }

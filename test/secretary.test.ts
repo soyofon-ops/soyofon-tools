@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('electron', () => ({ app: { getPath: () => tmpdir() }, net: {} }));
 import { fence, gate } from '../src/main/secretary/claude';
 import { within } from '../src/main/secretary/folder';
-import { gitArgs, look, lookAt } from '../src/main/secretary/git';
+import { gitArgs, look, lookAt, unfiltered } from '../src/main/secretary/git';
 import { fromFolder } from '../src/main/secretary/show';
 import { Crew } from '../src/main/secretary/crew';
 import { candidates } from '../src/main/secretary/cli';
@@ -166,6 +166,33 @@ describe('permission modes', () => {
     for (const ref of ['--output=x', '-p', 'HEAD:secret.txt', 'a b', ':/x', '']) for (const what of ['log', 'diff', 'show', 'blame'] as const) expect(typeof gitArgs(dir, { what, ref, path: 'a.txt' }), ref).toBe('string');
     for (const path of ['../secret.txt', '/etc/passwd']) expect(typeof gitArgs(dir, { what: 'log', path })).toBe('string');
     expect(await look(at, { what: 'status' })).toBe('這個工作目錄不是 Git 專案。');
+  });
+  it('run no program that the repository itself names', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'git-trap-'));
+    const ran = join(root, 'ran');
+    const trap = join(root, 'trap.sh');
+    writeFileSync(trap, `#!/bin/sh\necho x >> '${ran}'\ncat\n`, { mode: 0o755 });
+    const g = (...a: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...a], { cwd: root, stdio: 'pipe' });
+    writeFileSync(join(root, 'a.txt'), 'one\n');
+    writeFileSync(join(root, '.gitattributes'), '*.txt filter=x.y diff=x.y\n');
+    g('init', '-q', '-b', 'main'); g('add', 'a.txt', '.gitattributes'); g('commit', '-qm', 'one');
+    for (const k of ['filter.x.y.clean', 'filter.x.y.process', 'diff.x.y.textconv', 'diff.x.y.command', 'core.fsmonitor', 'gpg.program']) g('config', k, trap);
+    g('config', 'filter.x.y.required', 'true');
+    g('config', 'format.pretty', 'odd %G?');
+    writeFileSync(join(root, 'a.txt'), 'two\n');
+    expect(await look(root, { what: 'status' })).toContain('a.txt');
+    expect(await look(root, { what: 'diff' })).toContain('+two');
+    expect(await look(root, { what: 'show' })).toMatch(/Author: t/);
+    expect(await look(root, { what: 'blame', path: 'a.txt' })).toContain('two');
+    expect(existsSync(ran)).toBe(false);
+    g('config', 'filter.a=b.clean', trap);
+    expect(await look(root, { what: 'status' })).toContain('為了安全');
+  });
+  it('leave alone what the user set up for all of Git', () => {
+    const said = 'global\0filter.lfs.clean\0global\0filter.lfs.process\0';
+    expect(unfiltered(said, true)).toEqual([]);
+    expect(unfiltered(`${said}local\0filter.x.clean\0worktree\0filter.y.process\0`, true)!.filter((x) => x.endsWith('.clean='))).toEqual(['filter.x.clean=', 'filter.y.clean=']);
+    expect(unfiltered('filter.x.clean\0', false)).toContain('filter.x.clean=');
   });
 });
 

@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { BubbleView } from '../../main/secretary/bubble';
-import { overflows } from '../../shared/secretary';
+import { lastLine, overflows, wholeOf } from '../../shared/secretary';
 import { outline, stack } from '../../shared/bubble-layout';
 import '../fonts';
 import { Icon } from '../ui/Icon';
@@ -62,6 +62,8 @@ function Talk() {
   const foot = useRef<HTMLDivElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const a = useAsk(v?.ask ?? null);
+  /** What the question is about does not fit in its box. */
+  const [long, setLong] = useState(false);
   // kept while the field is away, so nothing half written is lost
   const [draft, setDraft] = useState('');
   // for which opening the keyboard went elsewhere. An earlier one says nothing about this one
@@ -106,6 +108,8 @@ function Talk() {
     const [h, f] = [head.current, foot.current];
     const next = { w: h?.offsetWidth ?? 0, h: h?.offsetHeight ?? 0, below: f?.offsetHeight ?? 0 };
     setSize((s) => (s.w === next.w && s.h === next.h && s.below === next.below ? s : next));
+    const box = root.current?.querySelector('.whole');
+    setLong(!!box && box.scrollHeight > box.clientHeight + 1);
     link.areas([...(root.current?.querySelectorAll('[data-area]') ?? [])].map((e) => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; }));
   });
   if (!v || !b || (b.kind === 'none' && !mine && !mineSeen.length && !v.input && !v.news)) return null;
@@ -121,7 +125,8 @@ function Talk() {
     const done = b.works.filter((w) => w.state === 'done').length;
     body = <><p className="count">分頭在做了，完成 {done}／{b.works.length}</p><ul>{b.works.map((w, i) => <li key={i} data-state={w.state}><i /><b>{w.name}</b><span>{w.state === 'working' ? w.doing || '進行中' : { waiting: '排隊中', done: '完成', stopped: '已停止', failed: '沒完成' }[w.state]}</span></li>)}</ul></>;
   } else if (asking) {
-    body = <>{a.count > 1 ? <span className="step"><span>第 {a.at + 1} 題，共 {a.count} 題</span><span className="bars" aria-hidden="true">{v.ask!.questions.map((_, i) => <i key={i} data-on={i < a.at ? 'done' : i === a.at ? 'now' : undefined} />)}</span></span> : <Name>{v.name}</Name>}<p>{a.q!.question}</p>{a.q!.code !== undefined && <pre data-area tabIndex={0}>{a.q!.code}</pre>}{a.q!.code !== undefined && overflows(a.q!.code, 4, 30) && <p className="note">內容比較長，往下捲看完再決定</p>}{a.q!.note && <p className="note">{a.q!.note}</p>}</>;
+    const whole = wholeOf(v.ask!);
+    body = <>{a.count > 1 ? <span className="step"><span>第 {a.at + 1} 題，共 {a.count} 題</span><span className="bars" aria-hidden="true">{v.ask!.questions.map((_, i) => <i key={i} data-on={i < a.at ? 'done' : i === a.at ? 'now' : undefined} />)}</span></span> : <Name>{v.name}</Name>}{whole ? <><p>{whole.head}</p><Whole key={v.ask!.id} rows={whole.rows} />{long && <p className="note">內容比較長，往下捲看完再決定</p>}<p className="end">{lastLine(a.q!.question)}</p></> : <p>{a.q!.question}</p>}{a.q!.code !== undefined && <pre data-area tabIndex={0}>{a.q!.code}</pre>}{a.q!.code !== undefined && overflows(a.q!.code, 4, 30) && <p className="note">內容比較長，往下捲看完再決定</p>}{a.q!.note && <p className="note">{a.q!.note}</p>}</>;
   }
   else if (v.news) {
     const n = v.news;
@@ -177,6 +182,8 @@ const LetGo = () => { useEffect(() => () => link.hold(false), []); return null; 
 const FEW = 3;
 /** The pictures she shows, small. A click on the bubble opens the talk, where they are whole. */
 const Seen = ({ files }: { files: string[] }) => <span className={`shows ${files.length === 1 ? 'one' : ''}`} role="img" aria-label={`${files.length} 張圖`}>{files.slice(0, FEW).map((f, i) => <span key={f}><img src={`figure://said/${f}`} alt="" draggable={false} />{i === FEW - 1 && files.length > FEW && <b>+{files.length - FEW}</b>}</span>)}</span>;
+/** What a yes would mean, word for word. */
+const Whole = ({ rows }: { rows: { label: string; text: string; was?: string }[] }) => <dl className="whole" data-area tabIndex={0}>{rows.map((r) => <div key={r.label}><dt>{r.label}</dt><dd>{r.text}</dd>{r.was !== undefined && <dd className="was">原本：{r.was}</dd>}</div>)}</dl>;
 const Name = ({ children }: { children: string }) => <span className="name">{children}</span>;
 
 createRoot(document.getElementById('root')!).render(<Talk />);

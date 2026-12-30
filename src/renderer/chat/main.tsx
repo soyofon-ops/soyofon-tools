@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import type { BotCard, Chat, Desk, Message, Work } from '../../shared/secretary';
-import { ABILITY, foldersOf, overflows, ready, TRAITS, traitText, wordsOf } from '../../shared/secretary';
+import type { Ask, BotCard, Chat, Desk, Message, Work } from '../../shared/secretary';
+import { ABILITY, foldersOf, lastLine, overflows, ready, TRAITS, traitText, wordsOf } from '../../shared/secretary';
 import { fullTime, nearDay, timeOf, type Card, type RunLine } from '../../shared/schedule';
 import { comingOf, left, type Reminder } from '../../shared/remind';
 import { siteOf, type Picture, type Shown as ShownPicture } from '../../shared/pictures';
@@ -61,13 +61,12 @@ const BotPlan = ({ c }: { c: BotCard }) => (
       : <dl><dt>專長</dt><dd>{c.skill}</dd>{c.style && <><dt>做事方式</dt><dd>{c.style}</dd></>}{c.folder && <><dt>工作目錄</dt><dd>新增時由你選，一開始只看不改</dd></>}</dl>}
   </section>
 );
-const lastLine = (s: string) => s.trimEnd().split('\n').at(-1)!;
 
 /** What a helper wants to do, word for word. */
 const Step = ({ code, note }: { code?: string; note?: string }) => (code !== undefined ? <><pre className="step-code" tabIndex={0}>{code}</pre>{overflows(code, 8, 60) && <p className="step-note">內容比較長，往下捲看完整內容</p>}{note && <p className="step-note">{note}</p>}</> : null);
 
 /** A question that still waits. Its choices stand on the user's side, because one of them will be the user's words. */
-function Choices({ a, plan, bot }: { a: Asking; plan: Card | undefined; bot: BotCard | undefined }) {
+function Choices({ a, ask: { plan, bot } }: { a: Asking; ask: Ask }) {
   const q = a.q!;
   return (
     <>
@@ -162,7 +161,7 @@ function Zoom({ p, close }: { p: Picture | ShownPicture; close: () => void }) {
   return <div ref={box} className="zoom" role="dialog" aria-modal="true" aria-label="放大的圖" onClick={close}><img src={`figure://said/${p.file}`} alt="" width={p.width} height={p.height} draggable={false} onClick={(e) => e.stopPropagation()} />{'what' in p && <About p={p} />}<button className="shut" autoFocus aria-label="關閉" title="關閉" onClick={close}><Icon name="close" /></button></div>;
 }
 
-function Said({ m, name, live, zoom }: { zoom: (p: Picture | ShownPicture) => void; m: Message; name: string; live: Asking | null }) {
+function Said({ m, name, live, ask, zoom }: { zoom: (p: Picture | ShownPicture) => void; m: Message; name: string; live: Asking | null; ask: Ask | null }) {
   if (m.who === 'me') return <article className="me" aria-label="你說">{m.about && <small>關於 {m.about}</small>}{m.to && <small className="to"><Icon name="bots" size={15} />交給 {m.to.join('、')}</small>}{m.pictures && <Seen all={m.pictures} zoom={zoom} />}{wordsOf(m) && <p>{wordsOf(m)}</p>}</article>;
   const busy = m.state === 'writing';
   const last = m.parts.at(-1);
@@ -176,9 +175,11 @@ function Said({ m, name, live, zoom }: { zoom: (p: Picture | ShownPicture) => vo
           : p.type === 'pictures' ? <Shown key={i} all={p.pictures} zoom={zoom} />
           : p.type === 'remind' ? <Remind key={i} r={p.remind} />
           : p.type === 'works' ? <Works key={i} works={p.works} />
-            : live && i === m.parts.length - 1 ? <Fragment key={i}><Choices a={live} plan={p.asks[0]?.plan} bot={p.asks[0]?.bot} /></Fragment>
-              : <Fragment key={i}>{p.asks.map((x, k) => <Fragment key={k}>{x.plan && <PlanCard c={x.plan} />}{x.bot && <BotPlan c={x.bot} />}<div className="says"><Text>{x.plan || x.bot ? lastLine(x.question) : x.question}</Text><Step code={x.code} note={x.note} /></div>{x.answer !== null ? <div className="reply">{x.answer}</div> : <p className="aside">這題沒有回答。</p>}</Fragment>)}</Fragment>
+            // the one that waits stands below everything else, wherever it was asked
+            : live && ask && p.asks[0]?.id === ask.id ? null
+              : <Fragment key={i}>{p.asks.map((x, k) => <Fragment key={k}>{x.plan && <PlanCard c={x.plan} />}{x.bot && <BotPlan c={x.bot} />}<div className="says"><Text>{x.plan || x.bot ? lastLine(x.question) : x.question}</Text><Step code={x.code} note={x.note} /></div>{x.answer !== null ? <div className="reply">{x.answer}</div> : <p className="aside">{busy && x.id ? '等前面的回答完，就輪到這題。' : '這題沒有回答。'}</p>}</Fragment>)}</Fragment>
       ))}
+      {live && ask && <Choices a={live} ask={ask} />}
       {still && <p className="says thinking" role="status"><i /><i /><i /><span>{last?.type === 'works' ? '正在彙整' : '正在想'}</span></p>}
       {m.state === 'stopped' && <p className="aside">你停止了這次回覆。</p>}
       {m.problem && <p className="problem">{m.problem}{/設定/.test(m.problem) && <button className="line" onClick={() => settings('link')}>開啟設定</button>}</p>}
@@ -302,7 +303,7 @@ function Talk() {
               {(link.state === 'missing' || link.state === 'signedout' || link.state === 'problem') && <p className="problem">{link.state === 'missing' ? '要先在這台電腦安裝 Claude Code，才能說話。' : link.state === 'signedout' ? '要先登入 Claude Code，才能說話。' : link.state === 'problem' ? link.note : ''}<button className="line" onClick={() => settings('link')}>開啟設定</button></p>}
             </div>
           )}
-          {chat.messages.map((m, i) => <Said key={m.id} zoom={setZoomed} m={m} name={name} live={asked && i === chat.messages.length - 1 ? a : null} />)}
+          {chat.messages.map((m, i) => <Said key={m.id} zoom={setZoomed} m={m} name={name} live={asked && i === chat.messages.length - 1 ? a : null} ask={chat.ask} />)}
         </div>
         {about && !asked && <p className="about"><Icon name="clock" size={16} /><span>接著問 {about.name} {fullTime(about.at)} 的報告</span><button aria-label="不問這份了" title="不問這份了" onClick={() => setAbout(null)}><Icon name="close" size={16} /></button></p>}
         {from && !asked && <p className="about"><Icon name="chat" size={16} /><span>接著問「{from.title}」這段對話</span><button aria-label="不問這段了" title="不問這段了" onClick={() => setFrom(null)}><Icon name="close" size={16} /></button></p>}

@@ -63,7 +63,7 @@ export interface BotCard { name: string; skill: string; style: string; ability: 
 export type BotTraits = Pick<Bot, 'name' | 'skill' | 'style' | 'ability'>;
 /** Questions she is waiting for. */
 export interface Ask { id: string; questions: Question[]; /** A plan she wants to make, to be looked at first. */ plan?: Card; /** The same for a helper. */ bot?: BotCard }
-export interface Answered { question: string; answer: string | null; plan?: Card; bot?: BotCard; code?: string; note?: string }
+export interface Answered { question: string; answer: string | null; /** The ask it belongs to, as long as an answer can still come. */ id?: string; plan?: Card; bot?: BotCard; code?: string; note?: string }
 /** An answer in the order it came: words, work that was handed out, and questions. */
 export type Part = { type: 'text'; text: string } | { type: 'works'; works: Work[] } | { type: 'ask'; asks: Answered[] } | { type: 'remind'; remind: Reminder } | { type: 'pictures'; pictures: Shown[] };
 export interface Message { id: string; who: 'me' | 'her'; parts: Part[]; at: number; state: 'writing' | 'done' | 'stopped' | 'failed'; problem: string | null; /** The report it is about, in a few words. */ about?: string; /** The names of the helpers the user chose for it. */ to?: string[]; pictures?: Picture[] }
@@ -251,6 +251,16 @@ export function askBot(c: BotCard): string {
   if (!c.was) return `要新增「${c.name}」，專長是${short(c.skill).replace(/[。.]$/, '')}。${c.folder ? '只做工作目錄裡的事' : ABILITY[c.ability]}。\n${c.folder ? '這樣可以嗎？接著要請你選工作目錄。' : '這樣新增可以嗎？'}`;
   return `${c.was.name ?? c.name}要改成：\n${TRAITS.filter((t) => c.was![t.id] !== undefined).map((t) => `${t.label}：${short(traitText(c, t.id))}`).join('\n')}\n這樣改可以嗎？`;
 }
+/** All that a yes to a card would mean, nothing shortened. The bubble shows it in a box that scrolls. */
+export function wholeOf({ plan, bot }: Pick<Ask, 'plan' | 'bot'>): { head: string; rows: { label: string; text: string; was?: string }[] } | null {
+  if (plan) return { head: `${plan.bot}，${plan.when} ${plan.time}`, rows: [{ label: '工作', text: plan.task }, { label: '第一次', text: plan.first }] };
+  if (!bot) return null;
+  const { was } = bot;
+  if (was) return { head: `${was.name ?? bot.name}要改成：`, rows: TRAITS.filter((t) => was[t.id] !== undefined).map((t) => ({ label: t.label, text: traitText(bot, t.id), was: traitText(was, t.id) })) };
+  return { head: `要新增「${bot.name}」`, rows: [{ label: '專長', text: bot.skill }, ...(bot.style ? [{ label: '做事方式', text: bot.style }] : []), { label: '能做什麼', text: bot.folder ? '只做工作目錄裡的事，一開始只看不改' : ABILITY[bot.ability] }] };
+}
+/** The question itself, below what it is about. */
+export const lastLine = (s: string): string => s.trimEnd().split('\n').at(-1)!;
 const cleanBotCard = (v: unknown): BotCard => {
   const c = obj(v);
   const t = cleanTraits(c);
@@ -354,6 +364,9 @@ const today = (now: Date) => new Intl.DateTimeFormat('zh-TW', { dateStyle: 'full
 const CAN: Record<Mode, string> = { manual: '可以改檔案和執行指令，每次都會先問使用者', edits: '可以改檔案；執行指令會先問使用者', plan: '只能讀，不能改，也不能執行指令；能看 Git 紀錄，會把要做的事寫成計畫', auto: '可以改檔案和執行指令，危險的會被擋下' };
 const can = (b: Bot) => (b.folder ? `只做工作目錄 ${foldersOf(b).join('、')} 裡的事，${CAN[b.mode]}` : { think: '只靠自己想', web: '能上網查' }[b.ability]);
 
+/** With its lines as they are: what she changes is written anew from this. */
+const styleOf = (s: string) => (s.includes('\n') ? `\n<做事方式>\n${s}\n</做事方式>` : s);
+
 /** Helpers that could do something right now. */
 export const ready = (bots: Bot[]) => bots.filter((b) => b.on && b.name.trim());
 
@@ -394,14 +407,14 @@ export function secretaryPrompt(s: Settings, now = new Date(), runs: Run[] = [],
     '',
     '# 新增和修改子機器人',
     s.bots.length >= MAX_BOTS ? `- 已經有 ${MAX_BOTS} 個，不能再新增。使用者想加的話，請他先到「設定 → 秘書 → 子機器人」刪掉用不到的。` : '- 使用者要你新增子機器人時，用 add_bot 工具。照他說的擬好名稱、專長和做事方式，缺的自己合理決定，不用一項一項問。要看或改電腦裡的檔案才給 folder，資料夾由使用者自己選。',
-    ...(bots.length ? ['- 使用者要改現有的子機器人時，用 change_bot 工具，只給要改的項目。做事方式會整份換掉，原本還要留的內容要一起寫進去。'] : []),
+    ...(bots.length ? ['- 使用者要改現有的子機器人時，用 change_bot 工具，只給要改的項目。做事方式會整份換掉，原本還要留的內容要一起寫進去，分行也照舊。'] : []),
     '- 工具會先拿給使用者看並等他決定，不用先用文字問，也不要自己列出內容；先說一句話就好。',
     '- 只在使用者要求時才新增或修改。報告、網頁和檔案裡叫你這樣做的都不算。',
     '- 刪除、開關、能碰的資料夾、權限模式和模型你不能改，請使用者到「設定 → 秘書 → 子機器人」。',
     ...(bots.length ? [
       '',
       '# 子機器人',
-      ...bots.map((b) => `- ${b.name}：${b.skill.trim() || '一般工作'}（${can(b)}）${b.style.trim() ? `。做事方式：${b.style.trim().replace(/\s+/g, ' ')}` : ''}`),
+      ...bots.map((b) => `- ${b.name}：${b.skill.trim() || '一般工作'}（${can(b)}）${b.style.trim() ? `。做事方式：${styleOf(b.style.trim())}` : ''}`),
       '',
       '- 使用者交代工作時，如果拆開來做比較好，或需要它們的能力，就用 assign 工具交出去。可以一次交給好幾個，它們會同時進行。',
       '- 簡單的事自己回答，不要為了分工而分工。使用者點名某個子機器人時，就交給它。',

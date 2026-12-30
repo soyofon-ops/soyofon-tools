@@ -707,9 +707,10 @@ export class Desk {
       const onAsk = async (given: unknown, signal: AbortSignal): Promise<Record<string, string> | null> => {
         const questions = cleanQuestions(given);
         if (!questions.length) return null;
-        const mine = asks.push(questions.map((q) => ({ question: q.question, answer: null }))) - 1;
-        const answers = await this.wait({ id: randomUUID(), questions }, AbortSignal.any([signal, stop.signal]), show);
-        if (answers) asks[mine] = questions.map((q, i) => ({ question: q.question, answer: answers[i]! }));
+        const id = randomUUID();
+        const mine = asks.push(questions.map((q) => ({ question: q.question, answer: null, id }))) - 1;
+        const answers = await this.wait({ id, questions }, AbortSignal.any([signal, stop.signal]), show);
+        asks[mine] = questions.map((q, i) => ({ question: q.question, answer: answers?.[i] ?? null }));
         show(true);
         // Claude knows its questions by their full words, which may have been shortened to be shown
         const full = (given as { question: string }[]).filter((q) => typeof q?.question === 'string' && q.question.trim());
@@ -736,7 +737,7 @@ export class Desk {
             const reports = await this.assign(jobs, stop.signal, (w) => { works[mine] = w; show(); this.out.cue({ type: 'works', works: w.map((x) => ({ name: x.name, doing: x.doing, state: x.state })) }); }, only, seen, (line) => {
               marks.push({ kind: 'ask', at: raw.trimEnd().length });
               const at = asks.push([line]) - 1;
-              return { show, answered: (answer) => { asks[at] = [{ ...line, answer }]; show(true); } };
+              return { show, answered: (answer) => { const { id: _, ...rest } = line; asks[at] = [{ ...rest, answer }]; show(true); } };
             }, showing);
             return reports + waiting(only, had);
           },
@@ -776,10 +777,11 @@ export class Desk {
     return async (s, signal) => {
       if (free.has(s.kind)) return true;
       const q = askStep(bot.name, foldersOf(bot), s.kind, s.input);
-      const line: Answered = { question: q.question, answer: null, code: q.code!, ...(q.note ? { note: q.note } : {}) };
+      const id = randomUUID();
+      const line: Answered = { id, question: q.question, answer: null, code: q.code!, ...(q.note ? { note: q.note } : {}) };
       let at: ReturnType<Tell> | null = null;
       // several can come at once; by its turn the answer to one before may count for this one too
-      const said = (await this.wait({ id: randomUUID(), questions: [q] }, signal, (now) => at?.show(now), () => { if (free.has(s.kind)) return false; at = tell(line); return true; }))?.[0];
+      const said = (await this.wait({ id, questions: [q] }, signal, (now) => at?.show(now), () => { if (free.has(s.kind)) return false; at = tell(line); return true; }))?.[0];
       if (free.has(s.kind)) return true;
       (at as ReturnType<Tell> | null)?.answered(said ?? null);
       if (said === q.options[ALWAYS]!.label) free.add(s.kind);
@@ -812,8 +814,13 @@ export class Desk {
     });
   }
 
-  /** The helper she means. Of two with the same name, the one the user chose. */
-  private helper(name: string, only: Bot[] = []): Bot | undefined { const team = [...only, ...ready(this.settings.bots)]; return team.find((b) => b.name === name.trim()) ?? team.find((b) => name.includes(b.name)); }
+  /** The helper she means, as it is now. Of two with the same name, the one the user chose. She may still call that one by the name it had when the answer began. */
+  private helper(name: string, only: Bot[] = []): Bot | undefined {
+    const now = ready(this.settings.bots);
+    const team = [...only, ...now];
+    const meant = team.find((b) => b.name === name.trim()) ?? team.find((b) => name.includes(b.name));
+    return meant && now.find((b) => b.id === meant.id);
+  }
 
   /** Sends the helpers out, a few at a time, and comes back with all their reports. */
   private async assign(jobs: Handed[], signal: AbortSignal, show: (w: Work[]) => void, only: Bot[], seen: Seen[], tell: Tell, showing: Show): Promise<string> {
@@ -900,10 +907,11 @@ export class Desk {
   private async showBot(card: BotCard, yes: string, signal: AbortSignal, asks: Answered[][], show: (now?: boolean) => void): Promise<'yes' | 'edit' | string | null> {
     const [edit, never] = ['我要改一下', '先不要'];
     const question = askBot(card);
-    const mine = asks.push([{ question, answer: null, bot: card }]) - 1;
+    const id = randomUUID();
+    const mine = asks.push([{ question, answer: null, bot: card, id }]) - 1;
     const option = (label: string, description = '') => ({ label, description });
-    const said = (await this.wait({ id: randomUUID(), bot: card, questions: [{ question, header: '子機器人', multi: false, options: [option(yes), option(edit, card.was ? '先改成這樣，再打開設定給你調' : '先新增，再打開設定給你改'), option(never)] }] }, signal, show))?.[0];
-    if (said) asks[mine] = [{ question, answer: said, bot: card }];
+    const said = (await this.wait({ id, bot: card, questions: [{ question, header: '子機器人', multi: false, options: [option(yes), option(edit, card.was ? '先改成這樣，再打開設定給你調' : '先新增，再打開設定給你改'), option(never)] }] }, signal, show))?.[0];
+    asks[mine] = [{ question, answer: said ?? null, bot: card }];
     show(true);
     return !said || said === never ? null : said === yes ? 'yes' : said === edit ? 'edit' : `還沒有${card.was ? '改' : '新增'}。使用者說：「${said}」。如果是要調整，照他的意思改好再用一次這個工具。`;
   }
@@ -982,9 +990,10 @@ export class Desk {
     const card: Card = { bot: bot.name, time: timeText(p.when), when: p.when.repeat === 'hours' ? `${sayWhen(p.when)}，到 ${p.when.to}` : sayWhen(p.when), task: p.task, first: fullTime(nextTimes(p.when, now, 1)[0]!) };
     const question = `${card.bot}，${card.when} ${card.time}：\n${[...p.task].length > 90 ? `${[...p.task].slice(0, 90).join('')}…` : p.task}\n${old ? '改成這樣可以嗎？' : '這樣排可以嗎？'}`;
     const [yes, edit, never] = [old ? '就這樣改' : '就這樣排', '我要改一下', '先不要'];
-    const mine = asks.push([{ question, answer: null, plan: card }]) - 1;
-    const said = (await this.wait({ id: randomUUID(), plan: card, questions: [{ question, header: '排程', multi: false, options: [yes, edit, never].map((label) => ({ label, description: '' })) }] }, signal, show))?.[0];
-    if (said) asks[mine] = [{ question, answer: said, plan: card }];
+    const id = randomUUID();
+    const mine = asks.push([{ question, answer: null, plan: card, id }]) - 1;
+    const said = (await this.wait({ id, plan: card, questions: [{ question, header: '排程', multi: false, options: [yes, edit, never].map((label) => ({ label, description: '' })) }] }, signal, show))?.[0];
+    asks[mine] = [{ question, answer: said ?? null, plan: card }];
     show(true);
     if (!said || said === never) return '使用者決定先不要，沒有排。';
     if (said !== yes && said !== edit) return `還沒有排。使用者說：「${said}」。如果是要調整，照他的意思改好再用一次這個工具。`;
