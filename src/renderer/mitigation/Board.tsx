@@ -1,4 +1,5 @@
 import { useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as Press } from 'react';
+import { attackName } from '../../shared/mitigation/attacks';
 import { clock, coverOf, FEW, leftAfter, LOW, placeBefore, stack, tenThousands, whyNot } from '../../shared/mitigation/calc';
 import { LEAST_ZOOM, MOST_ZOOM } from '../../shared/mitigation/file';
 import { mitigationsOf, type Mitigation } from '../../shared/mitigation/skills';
@@ -8,7 +9,9 @@ import { HitSheet } from './HitSheet';
 import { Back, JobIcon, jobName, Shared } from './parts';
 
 const GUTTER = 176;
-const CARD = { width: 84, height: 74, gap: 4 };
+const CARD = { width: 116, height: 26, gap: 4 };
+/** With more rows than this the attacks scroll away with the rest, or they would leave no room for the people. */
+const PINNED = 3;
 const LANE = 30;
 const ROW = 37;
 /** Pointer travel that makes a press a drag. */
@@ -35,8 +38,7 @@ export function Board({ timeline: tl, level, zoom, setZoom, change, undo, back, 
 
   const hit = tl.hits.find((h) => h.id === hitId) ?? tl.hits[0];
   const use = tl.uses.find((u) => u.id === useId);
-  const covers = useMemo(() => new Map(tl.hits.map((h) => [h.id, coverOf(tl, h, kits)])), [tl, kits]);
-  const cover = hit ? covers.get(hit.id)! : [];
+  const cover = useMemo(() => (hit ? coverOf(tl, hit, kits) : []), [tl, hit, kits]);
   const lit = new Set(cover.map((c) => c.use.id));
   // room behind the end, to drag something there
   const span = Math.max(180, tl.length) + 15;
@@ -44,7 +46,7 @@ export function Board({ timeline: tl, level, zoom, setZoom, change, undo, back, 
 
   const left = tl.hits.map((h) => Math.max(2, h.t * zoom - CARD.width / 2));
   const rows = stack(left, CARD.width + CARD.gap);
-  const deep = Math.max(1, ...rows.map((r) => r + 1)) * (CARD.height + CARD.gap) + 6;
+  const deep = Math.max(1, ...rows.map((r) => r + 1));
 
   const setUses = (uses: Use[], tag?: string) => change({ uses, length: Math.max(tl.length, ...uses.map((u) => u.t)) }, tag);
   const add = (n: number, skill: string, t: number) => { const id = newId('u'); setUses([...tl.uses, { id, who: n, skill, t }]); setUseId(id); setSay(''); };
@@ -126,15 +128,14 @@ export function Board({ timeline: tl, level, zoom, setZoom, change, undo, back, 
       </div>
       <div className="board" ref={board}>
         <div className="inside" style={{ width: GUTTER + wide }}>
-          <div className="heads">
-            <div className="ruler"><span className="gutter">時間</span>{ticks.map((t) => <span key={t} className="num" style={{ left: GUTTER + t * zoom }}>{clock(t)}</span>)}</div>
-            <div className="bosses" style={{ height: deep }}><span className="gutter">王的招式和傷害</span>
-              {tl.hits.map((h, i) => {
-                const n = covers.get(h.id)!.length;
-                return <button key={h.id} className="card" data-kind={h.kind} aria-pressed={h === hit} aria-label={`${clock(h.t)}，${h.name}，${h.damage === null ? '沒填傷害' : tenThousands(h.damage)}，${n} 個減傷`} data-tip={`${h.name}\n${clock(h.t)}，${h.kind === 'tank' ? '打坦克' : '打全隊'}`} style={{ left: GUTTER + left[i]!, top: 4 + rows[i]! * (CARD.height + CARD.gap), width: CARD.width, height: CARD.height }} onClick={() => { setHitId(h.id); setUseId(null); }}>
-                  <b>{h.name}</b><span className="num">{h.damage === null ? '沒填' : tenThousands(h.damage)}</span><small data-few={n < FEW || undefined}>{n} 個減傷</small></button>;
-              })}
-            </div>
+          <div className="ruler"><span className="gutter">時間</span>{ticks.map((t) => <span key={t} className="num" style={{ left: GUTTER + t * zoom }}>{clock(t)}</span>)}</div>
+          <div className="bosses" data-pinned={deep <= PINNED || undefined} style={{ height: deep * (CARD.height + CARD.gap) + 6 }}><span className="gutter">王的招式和傷害</span>
+            {tl.hits.map((h, i) => {
+              const name = attackName(h.name);
+              const damage = h.damage === null ? null : tenThousands(h.damage);
+              return <button key={h.id} className="card" data-kind={h.kind} aria-pressed={h === hit} aria-label={`${clock(h.t)}，${name}，${damage ?? '沒填傷害'}`} data-tip={`${name}\n${clock(h.t)}，${h.kind === 'tank' ? '打坦克' : '打全隊'}`} style={{ left: GUTTER + left[i]!, top: 4 + rows[i]! * (CARD.height + CARD.gap), width: CARD.width, height: CARD.height }} onClick={() => { setHitId(h.id); setUseId(null); }}>
+                <b>{name}</b><span className="num">{damage ?? '沒填'}</span></button>;
+            })}
           </div>
           <div className="people">
             <div className="grid" aria-hidden="true" style={{ left: GUTTER }}>{ticks.map((t) => <i key={t} style={{ left: t * zoom }} />)}{tl.hits.map((h) => <i key={h.id} className={h === hit ? 'at' : 'hit'} style={{ left: h.t * zoom }} />)}</div>
@@ -179,7 +180,7 @@ export function Board({ timeline: tl, level, zoom, setZoom, change, undo, back, 
           <div className="line1"><b className="num">{clock(use.t)}</b><span className="pic"><JobIcon job={tl.team[use.who]!.job!} skill={use.skill} /></span><b>{useSkill.name}</b><span>{jobName(tl.team[use.who]!.job)}，{useSkill.lasts} 秒，冷卻 {useSkill.recast} 秒</span><span className="grow" />
             <button className="line" onClick={() => move(use, use.t - 0.5, `move-${use.id}`)}>早 0.5 秒</button><button className="line" onClick={() => move(use, use.t + 0.5, `move-${use.id}`)}>晚 0.5 秒</button><button className="line danger" onClick={() => removeUse(use.id)}>拿掉</button><button className="icon" aria-label="回到王的招式" onClick={() => setUseId(null)}><Icon name="close" size={16} /></button></div>
         ) : hit ? (
-          <div className="line1"><b className="num">{clock(hit.t)}</b><b>{hit.name}</b><span>{hit.kind === 'tank' ? '打坦克' : '打全隊'}</span><span className="grow" /><button className="line" onClick={() => setSheet({ hit, fresh: false })}>編輯這一招</button></div>
+          <div className="line1"><b className="num">{clock(hit.t)}</b><b>{attackName(hit.name)}</b><span>{hit.kind === 'tank' ? '打坦克' : '打全隊'}</span><span className="grow" /><button className="line" onClick={() => setSheet({ hit: { ...hit, name: attackName(hit.name) }, fresh: false })}>編輯這一招</button></div>
         ) : <div className="line1"><span>還沒有王的招式。先按「新增王的招式」，再把減傷排上去。</span></div>}
         {hit && !use && <div className="covers">
           {cover.map(({ use: u, skill }) => <button key={u.id} data-reach={skill.reach === 'party' ? 'party' : 'single'} onClick={() => { setUseId(u.id); setWho(u.who); }}><span className="pic"><JobIcon job={tl.team[u.who]!.job!} skill={u.skill} /></span>{skill.name}<small>{jobName(tl.team[u.who]!.job)}</small></button>)}

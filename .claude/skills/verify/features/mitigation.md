@@ -1,12 +1,13 @@
 # 減傷軸
 
-使用者替一個關卡排全隊的減傷，看每一招有幾個減傷、打完剩多少血。可以從空白開始排，也可以貼 FFLogs 網址匯入一場。每個關卡能存很多份，改了就自動存檔。
+使用者替一個關卡排全隊的減傷，看每一招有哪些減傷、打完剩多少血。可以從空白開始排，也可以貼 FFLogs 網址匯入一場。每個關卡能存很多份，改了就自動存檔。
 
 ## Sub-features
 
 - `mitigation-connect` 第一次匯入前填金鑰，填錯會說明。
 - `mitigation-import` 讀報告、選一場、選人、改滿血量，存成新的一份。
-- `mitigation-board` 點招式和職業，血量和減傷數跟著變；低於四成變黃色。
+- `mitigation-board` 點招式和職業，血量和下方的減傷跟著變；低於四成變黃色。英文招式名稱換成繁中服的，查不到的保留原文。
+- `mitigation-crowded` 招式很密時，往下捲還是看得到每個人。
 - `mitigation-place` 點技能或拖曳來放，冷卻還沒好會擋下來；拿掉、復原。
 - `mitigation-edit` 改職業、滿血量、王的招式。
 - `mitigation-records` 新增空白、複製、改名、刪除，關卡分開放。
@@ -38,6 +39,18 @@ d fill mitigation textbox 'Client Secret' right-secret
 d click mitigation button 連接
 d click mitigation button 繼續
 d text settings 已連接
+# mitigation-crowded：每秒都有招式的一場，最後一個人也點得到；查不到的名稱保留原文
+d fill mitigation textbox 報告網址 'https://www.fflogs.com/reports/aBcD1234eFgH5678#fight=8'
+d click mitigation button 讀取
+d click mitigation button 匯入並打開
+d see mitigation button '0:03，風之魔技，9.0 萬' pressed=true
+d see mitigation button '0:08，Made Up Attack，9.3 萬'
+d click mitigation button '繪靈法師，剩 12.0 萬'
+d shot mitigation crowded
+d click mitigation button 'M8S 的紀錄'
+d click mitigation button "刪除：$(TZ=${TZ:-Asia/Taipei} date +%-m/%-d) 匯入"
+d click mitigation button 刪除
+d click mitigation button '匯入 FFLogs 網址'
 # mitigation-import：看不到的報告、對的報告、少選一個人
 d fill mitigation textbox 報告網址 'https://www.fflogs.com/reports/zzzzzzzzzzzzzzzz'
 d click mitigation button 讀取
@@ -53,7 +66,7 @@ d shot mitigation import
 d click mitigation button 匯入並打開
 # mitigation-board：打坦克的那一招只扣被打的人，剩不到四成
 d see mitigation button 空著
-d click mitigation button '0:27，Great Divide，19.7 萬，9 個減傷'
+d click mitigation button '0:27，一刀兩斷，19.7 萬'
 d see mitigation button '戰士，剩 0.3 萬，血很低'
 d see mitigation button '騎士，剩 30.6 萬'
 d click mitigation button '戰士，剩 0.3 萬，血很低'
@@ -79,7 +92,7 @@ d fill mitigation textbox 名稱 死刑
 d fill mitigation textbox 傷害 100000
 d shot mitigation hit
 d click mitigation button 儲存
-d see mitigation button '0:27，死刑，10.0 萬，9 個減傷'
+d see mitigation button '0:27，死刑，10.0 萬'
 d see mitigation button '戰士，剩 10.0 萬' pressed=true
 d click mitigation button 編輯職業和資訊
 d choose mitigation '坦克 2的職業' 暗黑騎士
@@ -117,7 +130,7 @@ d fill mitigation textbox 時間（分:秒） 0:20
 d fill mitigation textbox 傷害 90000
 d click mitigation button 新增
 d click mitigation button 放上光之心
-d see mitigation button '0:20，全體攻擊，9.0 萬，1 個減傷' pressed=true
+d see mitigation button '0:20，全體攻擊，9.0 萬' pressed=true
 d text settings '上次看 極佐拉加，新的減傷軸'
 # mitigation-keep：重開後還在，檔案裡沒有名字
 d saved mitigations | grep '"name": "固定隊"'
@@ -135,7 +148,7 @@ d shot mitigation kept
 ## Gotchas
 
 - 這份假報告是編的，招式名稱、傷害和真的 M8S 無關。真的紀錄長什麼樣子這裡測不到。
-- 招式按鈕的名稱包含時間、傷害和減傷數，職業按鈕包含選中那一招打完剩的血，前面一改就跟著變。
+- 招式按鈕的名稱包含時間、繁中招式名稱和傷害，職業按鈕包含選中那一招打完剩的血，前面一改就跟著變。
 - 時間顯示到秒，實際存到 0.1 秒。
 - 拖曳用真的滑鼠座標，視窗要在一開始的位置和大小。
 - 這裡沒有系統的加密功能，所以連接後會多一頁說明，重開後要再填一次金鑰。Windows 和 Mac 不會這樣。

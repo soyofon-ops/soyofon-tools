@@ -15,7 +15,7 @@
 
 - `src/shared`：不碰畫面的計算（時鐘尺寸、遊戲時間、設定檔、看轉圈）
 - `src/shared/rotation`：排軸計算；技能資料在 `jobs/`，遊戲改版只要改這裡
-- `src/shared/mitigation`：減傷軸。`skills.ts` 列出哪些技能算減傷、保護誰，時間和冷卻直接用排軸器的技能資料；`calc.ts` 算冷卻、哪些減傷蓋到、剩多少血；`file.ts` 整理存檔；`fflogs.ts` 讀懂網址和 FFLogs 的回答
+- `src/shared/mitigation`：減傷軸。`skills.ts` 列出哪些技能算減傷、保護誰，時間和冷卻直接用排軸器的技能資料；`calc.ts` 算冷卻、哪些減傷蓋到、剩多少血；`file.ts` 整理存檔；`fflogs.ts` 讀懂網址和 FFLogs 的回答；`attack-names.json` 是王的招式的繁中服名稱，繁中服改版後執行 `python3 scripts/attack-names.py` 重新產生
 - `src/main/fflogs.ts`：向 FFLogs 拿公開紀錄。使用者自己申請的金鑰用系統的加密存在 `fflogs.json`，只送給 `www.fflogs.com`；不能加密時只留到程式關閉。玩家名字只在匯入時顯示，不存
 - `src/main/mitigations.ts`：減傷軸的存檔 `mitigations.json`，和排軸、設定分開
 - `src/shared/gcd.ts`、`watcher.ts`：從畫面看出 GCD 轉圈、能不能按、圖示在不在

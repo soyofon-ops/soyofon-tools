@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { attackName } from '../src/shared/mitigation/attacks';
 import { changeJob, coverOf, leftAfter, placeBefore, readClock, stack, whyNot } from '../src/shared/mitigation/calc';
 import { cleanFile, emptyTeam, kindOf, lastOf, levelFor } from '../src/shared/mitigation/file';
 import { readAddress, readFight, readFights, seats } from '../src/shared/mitigation/fflogs';
@@ -186,5 +187,18 @@ describe('FFLogs', () => {
     expect(seats(JOB)).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
     expect(seats(['monk', 'whitemage', 'warrior'])).toEqual([2, null, 1, null, 0, null, null, null]);
     expect(seats(['warrior', 'paladin', 'gunbreaker'])).toEqual([0, 1, null, null, null, null, null, null].map((x, i) => (i === 2 ? 2 : x)));
+  });
+});
+
+describe('names of attacks', () => {
+  it('are those of the Traditional Chinese server', () => {
+    expect(attackName('Great Divide')).toBe('一刀兩斷');
+    // its game files leave this one blank, so it comes from somewhere else
+    expect(attackName('Windfang')).toBe('風之魔技');
+  });
+  it('stay as they are when they are not known, or already changed by the user', () => {
+    expect(attackName('Made Up Attack')).toBe('Made Up Attack');
+    expect(attackName('死刑')).toBe('死刑');
+    expect(attackName('constructor')).toBe('constructor');
   });
 });

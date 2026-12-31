@@ -7,7 +7,7 @@ import { join } from 'node:path';
 const SECRET = 'right-secret';
 const PLAYERS = [['PlayerH', 'Pictomancer', 202_000], ['PlayerA', 'Warrior', 312_000], ['PlayerC', 'WhiteMage', 204_000], ['PlayerB', 'Paladin', 306_000], ['PlayerD', 'Scholar', 201_000], ['PlayerE', 'Samurai', 213_000], ['PlayerF', 'Monk', 215_000], ['PlayerG', 'Dancer', 208_000]];
 const idOf = (job) => PLAYERS.findIndex((p) => p[1] === job) + 1;
-const NAMES = ['Attack', 'Extraplanar Pursuit', 'Great Divide', 'Millennial Decay', 'Reprisal', 'Shake It Off', 'Damnation', 'Bloodwhetting', 'Divine Veil', 'Guardian', 'Holy Sheltron', 'Temperance', 'Divine Caress', 'Divine Benison', 'Aquaveil', 'Sacred Soil', 'Fey Illumination', 'Expedient', 'Feint', 'Shield Samba', 'Addle', 'Tempera Coat', 'Tempera Grassa', 'Heavy Swing'];
+const NAMES = ['Attack', 'Extraplanar Pursuit', 'Great Divide', 'Millennial Decay', 'Reprisal', 'Shake It Off', 'Damnation', 'Bloodwhetting', 'Divine Veil', 'Guardian', 'Holy Sheltron', 'Temperance', 'Divine Caress', 'Divine Benison', 'Aquaveil', 'Sacred Soil', 'Fey Illumination', 'Expedient', 'Feint', 'Shield Samba', 'Addle', 'Tempera Coat', 'Tempera Grassa', 'Heavy Swing', 'Windfang', 'Stonefang', 'Weal of Stone', 'Ultraviolent Ray', 'Gleaming Beam', 'Made Up Attack'];
 const ability = (name) => NAMES.indexOf(name) + 1;
 const LENGTH = 422;
 const START = 60_000;
@@ -28,15 +28,21 @@ const DAMAGE = Array.from({ length: 26 }, (_, i) => i).flatMap((i) => {
   });
 }).concat(Array.from({ length: 120 }, (_, i) => ({ timestamp: at(3 + i * 3.2), type: 'damage', sourceID: 50, targetID: 2, abilityGameID: ability('Attack'), amount: 21_000 }))).sort((a, b) => a.timestamp - b.timestamp);
 
+// a fight as crowded as real ones are: something hits every second
+const CROWDED = 60;
+const CROWDED_START = 500_000;
+const CROWD = Array.from({ length: CROWDED - 5 }, (_, i) => ({ timestamp: CROWDED_START + 3000 + i * 1000, type: 'damage', sourceID: 50, targetID: 1 + (i % 8), abilityGameID: ability(['Windfang', 'Stonefang', 'Weal of Stone', 'Ultraviolent Ray', 'Gleaming Beam', 'Made Up Attack', 'Great Divide'][i % 7]), amount: 90_000 + i * 700, targetResources: { hitPoints: 1, maxHitPoints: 210_000 } }));
+
 const fight = (id, start, seconds, kill, left) => ({ id, name: 'Howling Blade', encounterID: 100, difficulty: 101, kill, bossPercentage: left, startTime: start, endTime: start + seconds * 1000, friendlyPlayers: PLAYERS.map((_, i) => i + 1) });
 const REPORT = {
   title: 'made up', startTime: Date.parse('2026-12-28T21:00:00+08:00'),
-  fights: [fight(3, 10_000, 40, false, 71.2), { ...fight(4, 52_000, 5, null, null), encounterID: 0 }, fight(7, START, LENGTH, true, 0.01)],
+  fights: [fight(3, 10_000, 40, false, 71.2), { ...fight(4, 52_000, 5, null, null), encounterID: 0 }, fight(7, START, LENGTH, true, 0.01), fight(8, CROWDED_START, CROWDED, false, 88)],
   masterData: { actors: [...PLAYERS.map(([name, subType], i) => ({ id: i + 1, name, type: 'Player', subType, petOwner: null })), { id: 50, name: 'Howling Blade', type: 'NPC', subType: 'Boss', petOwner: null }], abilities: NAMES.map((name, i) => ({ gameID: i + 1, name })) },
 };
 
-function events(query, { start }) {
-  const all = (query.includes('dataType: Casts') ? CASTS : DAMAGE).filter((e) => e.timestamp >= start);
+function events(query, { start, fight: id }) {
+  const casts = query.includes('dataType: Casts');
+  const all = (id === 8 ? (casts ? [] : CROWD) : casts ? CASTS : DAMAGE).filter((e) => e.timestamp >= start);
   // small pages, so that going on to the next one is tried too
   const next = all[100]?.timestamp ?? null;
   return { data: next === null ? all : all.filter((e) => e.timestamp < next), nextPageTimestamp: next };

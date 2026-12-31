@@ -112,20 +112,17 @@ fieldset label { display: flex; align-items: center; gap: 8px; font-size: 14px; 
 .legend input { width: 110px; margin: 0; accent-color: #3df0cb; }
 .page > .board { flex: 1 1 0; min-height: 0; margin: 0 24px; overflow: auto; border-radius: 10px; background: #06303b; scrollbar-width: thin; scrollbar-color: #2c6f7a #03161f; }
 .inside { position: relative; min-height: 100%; }
-.heads { position: sticky; top: 0; z-index: 3; background: #06303b; }
 .gutter { position: sticky; left: 0; z-index: 2; box-sizing: border-box; width: 176px; padding: 0 12px; background: #0a3a47; font-size: 13px; color: #9fd0c9; }
-.ruler { position: relative; height: 34px; line-height: 34px; }
+.ruler { position: sticky; top: 0; z-index: 4; height: 34px; line-height: 34px; background: #06303b; }
 .ruler .gutter { display: block; }
 .ruler .num { position: absolute; top: 0; padding-left: 5px; border-left: 1px solid #12424f; font-size: 13px; color: #9fd0c9; }
-.bosses { position: relative; border-bottom: 1px solid #0f4452; }
-.bosses .gutter { display: block; height: 100%; padding-top: 26px; }
-.bosses .card { position: absolute; box-sizing: border-box; padding: 5px 4px 0; border: 2px solid transparent; border-radius: 8px; background: #8c4630; color: #fff4ee; text-align: center; font-size: 13px; line-height: 19px; }
+.bosses { position: relative; z-index: 3; background: #06303b; border-bottom: 1px solid #0f4452; }
+.bosses[data-pinned] { position: sticky; top: 34px; }
+.bosses .gutter { display: block; height: 100%; line-height: 34px; }
+.bosses .card { position: absolute; box-sizing: border-box; display: flex; align-items: center; gap: 6px; padding: 0 7px; border: 0; border-radius: 6px; background: #8c4630; color: #fff4ee; font-size: 12px; white-space: nowrap; }
 .bosses .card[data-kind='tank'] { background: #8a3a5c; }
-.bosses .card[aria-pressed='true'] { border-color: #e2ff8c; }
-.card b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.bosses .card .num { display: block; font-size: 15px; line-height: 20px; }
-.bosses .card small { display: block; font-size: 12px; color: #ffe3d6; }
-.bosses .card small[data-few] { color: #ffe08a; }
+.bosses .card[aria-pressed='true'] { box-shadow: 0 0 0 2px #e2ff8c; }
+.bosses .card b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: left; }
 .board .people { position: relative; }
 .grid { position: absolute; top: 0; bottom: 0; }
 .grid i { position: absolute; top: 0; bottom: 0; width: 1px; background: #12424f; pointer-events: none; }
