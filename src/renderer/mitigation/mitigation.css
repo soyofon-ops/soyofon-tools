@@ -116,9 +116,14 @@ fieldset label { display: flex; align-items: center; gap: 8px; font-size: 14px; 
 .ruler { position: sticky; top: 0; z-index: 4; height: 34px; line-height: 34px; background: #06303b; }
 .ruler .gutter { display: block; }
 .ruler .num { position: absolute; top: 0; padding-left: 5px; border-left: 1px solid #12424f; font-size: 13px; color: #9fd0c9; }
-.bosses { position: relative; z-index: 3; background: #06303b; border-bottom: 1px solid #0f4452; }
-.bosses[data-pinned] { position: sticky; top: 34px; }
-.bosses .gutter { display: block; height: 100%; line-height: 34px; }
+.bosses { position: sticky; top: 34px; z-index: 3; display: flex; justify-content: space-between; overflow: clip; background: #06303b; border-bottom: 1px solid #0f4452; }
+.bosses .gutter { height: 100%; line-height: 34px; }
+.bosses .cards { position: absolute; inset: 0; }
+.bosses .bar { position: sticky; right: 0; z-index: 2; width: 13px; height: 100%; overflow: hidden scroll; scrollbar-color: auto; outline: none; background: #03161f; }
+/* Always there, also on a Mac that hides scrollbars. One pixel is left for the content: without any there is nothing to scroll. */
+.bosses .bar::-webkit-scrollbar { width: 12px; }
+.bosses .bar::-webkit-scrollbar-thumb { border: 2px solid #03161f; border-radius: 6px; background: #3b8b98; min-height: 26px; }
+.bosses .bar i { display: block; }
 .bosses .card { position: absolute; box-sizing: border-box; display: flex; align-items: center; gap: 6px; padding: 0 7px; border: 0; border-radius: 6px; background: #8c4630; color: #fff4ee; font-size: 12px; white-space: nowrap; }
 .bosses .card[data-kind='tank'] { background: #8a3a5c; }
 .bosses .card[aria-pressed='true'] { box-shadow: 0 0 0 2px #e2ff8c; }
@@ -132,6 +137,7 @@ fieldset label { display: flex; align-items: center; gap: 8px; font-size: 14px; 
 .person .gutter { display: flex; align-items: flex-start; gap: 6px; height: 100%; white-space: nowrap; border: 0; text-align: left; font-size: 14px; line-height: 36px; color: #e4fff8; }
 .person .gutter:hover { background: #0d4854; }
 .person .gutter[aria-pressed='true'] { background: #0f5460; color: #a8ffe6; }
+.person .gutter[data-given] { box-shadow: inset 0 0 0 2px #b9a8ff; }
 .person .gutter[data-empty] { color: #9fd0c9; }
 .person .gutter:focus-visible { outline-offset: -2px; }
 .person .num { width: 58px; font-size: 13px; text-align: right; color: #8ff0d8; }
@@ -158,6 +164,12 @@ fieldset label { display: flex; align-items: center; gap: 8px; font-size: 14px; 
 .line1 > b:not(.num) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .line1 > b.num { font-size: 17px; color: #e2ff8c; }
 .line1 .pic { width: 32px; height: 32px; }
+.given { display: flex; align-items: center; gap: 8px; overflow-x: auto; scrollbar-width: none; white-space: nowrap; }
+.given b { margin-right: 4px; color: #a8ffe6; }
+.given button { flex: none; height: 32px; padding: 0 12px; border: 1px solid #2c6f7a; border-radius: 7px; background: transparent; }
+.given button:hover { background: #0d4854; }
+.given button[aria-pressed='true'] { border-color: #b9a8ff; background: var(--single); color: #fff; }
+.given button:focus-visible { outline-offset: -2px; }
 .covers { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; max-height: 72px; overflow-y: auto; }
 .covers button { display: flex; align-items: center; gap: 7px; height: 32px; padding: 0 11px 0 0; border: 0; border-radius: 7px; background: #06303b; }
 .covers button:hover { background: #0d4854; }

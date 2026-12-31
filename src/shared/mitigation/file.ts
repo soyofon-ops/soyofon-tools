@@ -1,5 +1,5 @@
 import { JOBS } from '../rotation/jobs';
-import { isMitigation } from './skills';
+import { isGiven, isMitigation } from './skills';
 import type { Hit, Level, LevelKind, Member, MitigationFile, Timeline } from './types';
 
 export const KINDS: { id: LevelKind; name: string }[] = [{ id: 'savage', name: '零式' }, { id: 'ultimate', name: '絕境戰' }, { id: 'extreme', name: '極' }, { id: 'other', name: '其他' }];
@@ -58,7 +58,9 @@ function cleanTimeline(v: unknown, levels: Level[]): Timeline[] {
   const uses = list(t['uses']).slice(0, 2000).map(obj).filter(fresh).flatMap((u) => {
     const who = u['who'];
     const job = typeof who === 'number' ? team[who]?.job : null;
-    return job && typeof u['skill'] === 'string' && isMitigation(job, u['skill']) ? [{ id: u.id, who: who as number, skill: u['skill'], t: num(u.t, 0, 0, 3600) }] : [];
+    if (!job || typeof u['skill'] !== 'string' || !isMitigation(job, u['skill'])) return [];
+    const to = isGiven(job, u['skill']) ? team.findIndex((_, i) => i === u['to']) : -1;
+    return [{ id: u.id, who: who as number, skill: u['skill'], t: num(u.t, 0, 0, 3600), ...(to < 0 ? {} : { to }) }];
   });
   const end = Math.max(0, ...hits.map((h) => h.t), ...uses.map((u) => u.t));
   return [{

@@ -14,7 +14,7 @@ const START = 60_000;
 const at = (t) => START + Math.round(t * 1000);
 
 const CASTS = [['Warrior', 'Reprisal', 60], ['Warrior', 'Shake It Off', 100], ['Warrior', 'Damnation', 130], ['Warrior', 'Heavy Swing', 2.5], ['Paladin', 'Reprisal', 90], ['Paladin', 'Divine Veil', 95], ['Paladin', 'Guardian', 140], ['WhiteMage', 'Temperance', 120], ['WhiteMage', 'Divine Caress', 120, 8], ['WhiteMage', 'Divine Benison', 60], ['Scholar', 'Sacred Soil', 45], ['Scholar', 'Fey Illumination', 120], ['Scholar', 'Expedient', 180], ['Samurai', 'Feint', 90], ['Monk', 'Feint', 100], ['Dancer', 'Shield Samba', 90], ['Pictomancer', 'Addle', 90], ['Pictomancer', 'Tempera Coat', 120], ['Pictomancer', 'Tempera Grassa', 120, 1]]
-  .flatMap(([job, name, every, late = 0], i) => Array.from({ length: Math.floor((LENGTH - 9) / every) }, (_, n) => ({ timestamp: at(9 + (i % 5) + n * every + late), type: 'cast', sourceID: idOf(job), targetID: 50, abilityGameID: ability(name) }))).sort((a, b) => a.timestamp - b.timestamp);
+  .flatMap(([job, name, every, late = 0], i) => Array.from({ length: Math.floor((LENGTH - 9) / every) }, (_, n) => ({ timestamp: at(9 + (i % 5) + n * every + late), type: 'cast', sourceID: idOf(job), targetID: name === 'Divine Benison' ? idOf(n % 2 ? 'Paladin' : 'Warrior') : 50, abilityGameID: ability(name) }))).sort((a, b) => a.timestamp - b.timestamp);
 
 const DAMAGE = Array.from({ length: 26 }, (_, i) => i).flatMap((i) => {
   const t = 12 + i * 15.7;

@@ -62,6 +62,9 @@ export function skillsFor(job: string, edits?: Record<string, JobEdits>): SkillS
   return skills;
 }
 
+/** Whether somebody is chosen to receive it. */
+export const isGiven = (job: string, skill: string): boolean => MITIGATIONS[job]?.[skill]?.reach === 'one';
+
 export const isMitigation = (job: string, skill: string): boolean => !!MITIGATIONS[job] && Object.hasOwn(MITIGATIONS[job], skill);
 
 /** The mitigation of a job, with the values the user changed in the planner. */

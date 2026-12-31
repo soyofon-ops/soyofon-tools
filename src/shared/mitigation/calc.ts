@@ -32,6 +32,7 @@ export function coverOf(tl: Timeline, hit: Hit, kits: Kits): { use: Use; skill: 
     if (!skill || use.t > hit.t || hit.t >= use.t + skill.lasts) return [];
     if (skill.reach !== 'party' && hit.kind === 'aoe') return [];
     if (skill.reach === 'self' && hit.taken[use.who] == null) return [];
+    if (use.to !== undefined && hit.kind === 'tank' && hit.taken[use.to] == null) return [];
     if (seen.has(skill.group)) return [];
     seen.add(skill.group);
     return [{ use, skill }];

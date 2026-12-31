@@ -1,5 +1,5 @@
 import { JOBS, ROLES } from '../rotation/jobs';
-import { mitigationNamed } from './skills';
+import { isGiven, mitigationNamed } from './skills';
 import type { Fight, Hit, Pulled } from './types';
 
 type Raw = Record<string, unknown>;
@@ -75,7 +75,7 @@ export function readFight(report: unknown, id: number, casts: unknown[], damage:
   const there = new Set(Array.isArray(fight['friendlyPlayers']) ? fight['friendlyPlayers'] : []);
   const people = actors.filter((a) => !there.size || there.has(a['id'])).flatMap((a) => {
     const job = str(a['subType']).toLowerCase().replace(/[^a-z]/g, '');
-    return Object.hasOwn(JOBS, job) ? [{ id: num(a['id']), name: str(a['name']), job, uses: [] as { skill: string; t: number }[], full: [] as number[] }] : [];
+    return Object.hasOwn(JOBS, job) ? [{ id: num(a['id']), name: str(a['name']), job, uses: [] as Pulled['people'][number]['uses'], full: [] as number[] }] : [];
   }).sort((a, b) => ORDER.indexOf(a.job) - ORDER.indexOf(b.job));
   const place = new Map(people.map((p, i) => [p.id, i]));
   const owner = new Map(actors.filter((a) => typeof a['petOwner'] === 'number').map((a) => [num(a['id']), num(a['petOwner'])]));
@@ -89,7 +89,10 @@ export function readFight(report: unknown, id: number, casts: unknown[], damage:
     const skill = p && mitigationNamed(p.job, abilityOf(e, names).name);
     if (!skill) continue;
     const t = tenth(at(e));
-    if (!p.uses.some((u) => u.skill === skill && Math.abs(u.t - t) < (own ? 0.5 : 5))) p.uses.push({ skill, t });
+    if (!p.uses.some((u) => u.skill === skill && Math.abs(u.t - t) < (own ? 0.5 : 5))) {
+      const to = isGiven(p.job, skill) ? place.get(num(e['targetID'])) : undefined;
+      p.uses.push({ skill, t, ...(to === undefined ? {} : { to }) });
+    }
   }
 
   // an attack is there twice: when it is worked out, which is when mitigation counts, and when it lands

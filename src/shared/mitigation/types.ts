@@ -23,7 +23,8 @@ export interface Hit {
   taken: (number | null)[];
 }
 
-export interface Use { id: string; who: number; skill: string; t: number }
+/** `to` is the place of the one it was given to, only for skills that protect one chosen person. Without it nobody was chosen, as in every file from before 0.31. */
+export interface Use { id: string; who: number; skill: string; t: number; to?: number }
 
 export interface Timeline {
   id: string;
@@ -56,7 +57,7 @@ export interface Report { code: string; title: string; fights: Fight[]; /** The 
 /** A fight as it was read. The names are only shown while choosing, and never saved. */
 export interface Pulled {
   length: number;
-  people: { name: string; job: string; hp: number; uses: { skill: string; t: number }[] }[];
+  people: { name: string; job: string; hp: number; uses: { skill: string; t: number; /** Follows the order of `people`. */ to?: number }[] }[];
   /** `taken` follows the order of `people`. */
   hits: Omit<Hit, 'id'>[];
 }

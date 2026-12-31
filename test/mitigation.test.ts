@@ -45,6 +45,11 @@ describe('what covers a hit', () => {
     expect(names(tl, hit(5))).toEqual(['temperance']);
     expect(names(tl, hit(5, 'tank', [190_000, ...Array(7).fill(null)]))).toEqual(['damnation', 'temperance', 'benison']);
   });
+  it('counts what one person was given only when that one is hit', () => {
+    const buster = hit(5, 'tank', [190_000, ...Array(7).fill(null)]);
+    const given = (to?: number) => { const tl = timeline([[2, 'benison', 0]]); return names({ ...tl, uses: tl.uses.map((u) => ({ ...u, ...(to === undefined ? {} : { to }) })) }, buster); };
+    expect([given(0), given(1), given()]).toEqual([['benison'], [], ['benison']]);
+  });
   it('counts an effect that does not add up only once', () => {
     expect(names(timeline([[4, 'feint', 0], [5, 'feint', 3]]), hit(5))).toEqual(['feint']);
   });
@@ -120,6 +125,11 @@ describe('the file', () => {
     expect(cleanFile(JSON.parse(JSON.stringify(f)))).toEqual(f);
     expect(lastOf(f)).toBe('M5S，測試');
   });
+  it('keeps whom a skill was given to, and reads files that do not say', () => {
+    const { uses, ...t } = timeline([[2, 'benison', 1], [2, 'benison', 40], [2, 'benison', 80], [0, 'reprisal', 10]]);
+    const f = cleanFile({ timelines: [{ ...t, uses: [{ ...uses[0]!, to: 1 }, uses[1], { ...uses[2]!, to: 8 }, { ...uses[3]!, to: 1 }] }] });
+    expect(f.timelines[0]!.uses).toEqual([{ ...uses[0]!, to: 1 }, uses[1], uses[2], uses[3]]);
+  });
   it('drops what makes no sense and keeps the rest', () => {
     const t = { ...timeline([[0, 'reprisal', 10], [0, 'veil', 10], [9, 'reprisal', 10]], [hit(1)]), team: [{ job: 'warrior', hp: -5 }, { job: 'nobody' }] };
     const f = cleanFile({ levels: [{ id: 'a', name: 'M8S', kind: '?' }, { id: 'a', name: '又一個' }, 3], timelines: [{ ...t, level: 'a' }, { ...t, level: 'a' }, { ...t, id: 'x', level: 'gone' }, null], last: 'gone', zoom: 900 });
@@ -167,6 +177,12 @@ describe('FFLogs', () => {
     expect(p.length).toBe(60);
     expect(p.people.map((x) => [x.name, x.job])).toEqual([['A', 'warrior'], ['B', 'whitemage'], ['C', 'scholar']]);
     expect(p.people.map((x) => x.uses)).toEqual([[{ skill: 'reprisal', t: 5 }], [{ skill: 'temperance', t: 6 }], [{ skill: 'illumination', t: 7 }, { skill: 'illumination', t: 40 }]]);
+  });
+  it('reads whom a skill for one person was given to', () => {
+    const more = { ...report, masterData: { ...report.masterData, abilities: [...report.masterData.abilities, { gameID: 105, name: 'Divine Benison' }] } };
+    const at = (timestamp: number, ability: number, targetID?: number) => ({ ...cast(timestamp, 2, ability), targetID });
+    const p = readFight(more, 2, [at(15_000, 105, 1), at(35_000, 105, 2), at(55_000, 105, 50), at(60_000, 105), at(16_000, 102, 2)], []);
+    expect(p.people[1]!.uses.map((u) => u.to)).toEqual([0, undefined, 1, undefined, undefined]);
   });
   it('makes one card of everyone an attack hits, at the moment the damage is worked out', () => {
     const p = readFight(report, 2, [], [

@@ -21,7 +21,10 @@ function build(p: Pulled, on: number[], hp: (number | null)[], name: string): Im
     name, from: 'log', source: '', length: p.length,
     team: emptyTeam().map((none, s) => { const i = at[s]; return i == null ? none : { job: on.includes(i) ? p.people[i]!.job : null, hp: hp[i] ?? 0 }; }),
     hits: p.hits.map((h) => ({ ...h, id: `h${++n}`, taken: at.map((i) => (i === null ? null : h.taken[i] ?? null)) })),
-    uses: at.flatMap((i, who) => (i === null || !on.includes(i) ? [] : p.people[i]!.uses.map((u) => ({ id: `u${++n}`, who, skill: u.skill, t: u.t })))),
+    uses: at.flatMap((i, who) => (i === null || !on.includes(i) ? [] : p.people[i]!.uses.map(({ to, ...u }) => {
+      const seat = to === undefined ? -1 : at.indexOf(to);
+      return { id: `u${++n}`, who, ...u, ...(seat < 0 ? {} : { to: seat }) };
+    }))),
   };
 }
 

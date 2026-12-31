@@ -7,7 +7,8 @@
 - `mitigation-connect` 第一次匯入前填金鑰，填錯會說明。
 - `mitigation-import` 讀報告、選一場、選人、改滿血量，存成新的一份。
 - `mitigation-board` 點招式和職業，血量和下方的減傷跟著變；低於四成變黃色。英文招式名稱換成繁中服的，查不到的保留原文。
-- `mitigation-crowded` 招式很密時，往下捲還是看得到每個人。
+- `mitigation-crowded` 招式超過 3 行時有自己的捲軸，下面每個人都看得到。
+- `mitigation-given` 單體減傷寫著給誰，點技能可以改，打坦克的招式只算給到那位坦克的。
 - `mitigation-place` 點技能或拖曳來放，冷卻還沒好會擋下來；拿掉、復原。
 - `mitigation-edit` 改職業、滿血量、王的招式。
 - `mitigation-records` 新增空白、複製、改名、刪除，關卡分開放。
@@ -47,6 +48,9 @@ d see mitigation button '0:03，風之魔技，9.0 萬' pressed=true
 d see mitigation button '0:08，Made Up Attack，9.3 萬'
 d click mitigation button '繪靈法師，剩 12.0 萬'
 d shot mitigation crowded
+d x mousemove 700 220
+d x click 5
+d shot mitigation crowded-scrolled
 d click mitigation button 'M8S 的紀錄'
 d click mitigation button "刪除：$(TZ=${TZ:-Asia/Taipei} date +%-m/%-d) 匯入"
 d click mitigation button 刪除
@@ -71,6 +75,19 @@ d see mitigation button '戰士，剩 0.3 萬，血很低'
 d see mitigation button '騎士，剩 30.6 萬'
 d click mitigation button '戰士，剩 0.3 萬，血很低'
 d shot mitigation board
+# mitigation-given：匯入時帶入對象、改成別人、重開後還在
+d click mitigation button '白魔道士，剩 20.4 萬'
+d click mitigation button '神祝禱，白魔道士給戰士，0:13'
+d see mitigation button 戰士 pressed=true
+d shot mitigation given
+d click mitigation button '0:27，一刀兩斷，19.7 萬'
+d text mitigation '白魔道士 → 戰士'
+d click mitigation button '神祝禱，白魔道士給戰士，0:13'
+d click mitigation button 騎士
+d see mitigation button '神祝禱，白魔道士給騎士，0:13' pressed=true
+d click mitigation button '0:27，一刀兩斷，19.7 萬'
+d notext mitigation '白魔道士 → '
+d click mitigation button '戰士，剩 0.3 萬，血很低'
 # mitigation-place：點、擋下來、復原；拖過去、拿掉
 d click mitigation button 放上鐵壁
 d see mitigation button '鐵壁，戰士，0:25' pressed=true
