@@ -15,7 +15,7 @@ export type Verdict = 'pass' | 'fail' | null;
 export type ToolId = 'clock' | 'secretary' | 'ff14';
 /** Which tools are used at all. One that is not has no window, no shortcut and no place in the menus, but keeps its settings. */
 export type Tools = Record<ToolId, boolean>;
-export type SettingsPage = 'general' | 'tools' | 'update' | 'clock' | 'clockGame' | 'clockWindow' | 'secretary' | 'bots' | 'plans' | 'figure' | 'figureWindow' | 'link' | 'track' | 'monitor' | 'record';
+export type SettingsPage = 'general' | 'tools' | 'update' | 'clock' | 'clockGame' | 'clockWindow' | 'secretary' | 'bots' | 'plans' | 'figure' | 'figureWindow' | 'link' | 'extras' | 'track' | 'monitor' | 'record';
 export type CheckId = 'resize' | 'lock' | 'top' | 'watch';
 
 export interface GameClock {

@@ -1,6 +1,7 @@
 import { cleanPlans, fullTime, outcome, sayFully, type Card, type Plan, type Run, type When } from './schedule';
 import { cleanReminder, comingOf, type Reminder } from './remind';
 import type { Usage } from './usage';
+import type { Extras } from './extras';
 import type { WorkLine } from './speaker';
 import { cleanPictures, cleanShown, type Picture, type Sent, type Shown } from './pictures';
 import { cleanGreets, GREETINGS, PLAIN, type Greets } from './greet';
@@ -80,6 +81,7 @@ export interface Desk {
   settings: Settings;
   link: Link;
   usage: Usage;
+  extras: Extras;
   figures: Figure[];
   /** Of the model she wears. */
   look: FigureSettings | null;

@@ -15,6 +15,7 @@ import { cleanReminders, comingOf, cut, dueOf, LATER, MAX_REMINDERS, momentOf, F
 import { greetPrompt, GREET_RULES, pickGreet, readGreets } from '../../shared/greet';
 import { LEAVE, pickHue, type Ufo } from '../../shared/fleet';
 import { aboutPictures, cleanSent, MAX_PICTURES, measure, mediaOf, nameFor, NO_WORDS, withPictures, type Picture, type Shown } from '../../shared/pictures';
+import { NO_EXTRAS } from '../../shared/extras';
 import { NO_USAGE, readUsage, type Usage } from '../../shared/usage';
 import { writeJson } from '../store';
 import { Agenda } from './agenda';
@@ -169,7 +170,7 @@ export class Desk {
 
   // ---- what the windows see
 
-  view(): DeskView { return { settings: this.settings, link: this.link, usage: this.usage, figures: this.figures, look: this.look, core: existsSync(this.core), loading: this.loading, problem: this.problem, editing: this.editing, reading: this.reading, opening: this.opening, reminders: this.reminders }; }
+  view(): DeskView { return { settings: this.settings, link: this.link, usage: this.usage, extras: NO_EXTRAS, figures: this.figures, look: this.look, core: existsSync(this.core), loading: this.loading, problem: this.problem, editing: this.editing, reading: this.reading, opening: this.opening, reminders: this.reminders }; }
   chat(): Chat { return { messages: this.messages, busy: !!this.busy, ask: this.asking?.ask ?? null }; }
   get ask(): Ask | null { return this.asking?.ask ?? null; }
   get working(): boolean { return !!this.busy; }
