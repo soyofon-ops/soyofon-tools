@@ -30,6 +30,13 @@ describe('reading the answer', () => {
     expect(read({ utilization: 0, resets_at: null })).toMatchObject({ used: 0, resets: null });
     expect(read({ utilization: null, resets_at: '2027-01-01T06:00:00Z' })).toMatchObject({ used: null, resets: Date.parse('2027-01-01T06:00:00Z') });
   });
+  it('knows the plan without a limit for 5 hours', () => {
+    const read = (subscription_type: string, five_hour: unknown) => readUsage({ subscription_type, rate_limits: { five_hour, seven_day: { utilization: 63, resets_at: null } } }, 0)!;
+    expect(read('max', null)).toMatchObject({ plan: 'Ultra', meters: [{ id: 'five', used: null, free: true }, { id: 'week', used: 63 }] });
+    // a plan that has the limit, or an answer that only lacks the number
+    for (const u of [read('pro', null), read('max', { utilization: null, resets_at: null }), read('max', { utilization: 5, resets_at: null })]) expect(u.meters[0]!.free).toBeUndefined();
+    expect(read('max', { utilization: 5, resets_at: null }).plan).toBe('Max');
+  });
   it('names a model once', () => {
     const a = answer(1);
     expect(readUsage({ ...a, rate_limits: { ...a.rate_limits, seven_day_opus: { utilization: 9, resets_at: null } } }, 0)!.meters.filter((m) => m.name.includes('Opus')).map((m) => m.used)).toEqual([9]);

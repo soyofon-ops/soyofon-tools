@@ -1,5 +1,5 @@
 /** How much of the Claude plan is used, as Claude Code tells it. */
-export interface Meter { id: string; name: string; /** 0 to 100. Null: Claude Code gave no number. */ used: number | null; /** When it starts over, in milliseconds. */ resets: number | null }
+export interface Meter { id: string; name: string; /** 0 to 100. Null: Claude Code gave no number. */ used: number | null; /** When it starts over, in milliseconds. */ resets: number | null; /** The plan has no such limit. */ free?: true }
 export interface Usage {
   busy: boolean;
   /** When these numbers came. Null: there are none yet. */
@@ -48,9 +48,12 @@ export function readUsage(v: unknown, at: number): Usage | null {
     ...models.filter((m, i) => models.findIndex((x) => x.name === m.name) === i),
   ];
   if (!five.length && !others.length) return null;
-  // the row people look for first stays even without a number, and no number is not taken for 0
-  const meters = [...(five.length ? five : [{ id: 'five', name: FIVE, used: null, resets: resetOf(obj(r['five_hour'])) }]), ...others];
-  const plan = a['subscription_type'];
+  const said = a['subscription_type'];
+  // Ultra, which Claude Code still calls max, has no limit for 5 hours once the account is verified: the week is told and the 5 hours are null.
+  // Every other plan has one, so there it only means that no number came. No number is never taken for 0.
+  const free = said === 'max' && r['five_hour'] == null && others.some((m) => m.id === 'week');
+  const meters = [...(five.length ? five : [{ id: 'five', name: FIVE, used: null, resets: resetOf(obj(r['five_hour'])), ...(free ? { free: true as const } : {}) }]), ...others];
+  const plan = free ? 'ultra' : said;
   return { ...NO_USAGE, at, meters, plan: typeof plan === 'string' && /^[a-z]{1,20}$/i.test(plan) ? plan[0]!.toUpperCase() + plan.slice(1) : null };
 }
 
