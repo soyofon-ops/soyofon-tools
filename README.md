@@ -21,7 +21,6 @@
 - `src/shared/secretary.ts`：秘書與子機器人的設定、給 Claude 的說明、錯誤的說法
 - `src/shared/greet.ts`：點秘書時說的話。語氣範本的台詞寫在這裡；自己寫的個性由 `desk.ts` 的 `writeGreets` 請 Claude 想一次，存在設定的 `greets`，還沒有時用一般的
 - `src/shared/usage.ts`、`src/renderer/settings/Usage.tsx`：連線頁籤的 Claude 用量。`claude.ts` 的 `askUsage` 問 Claude Code，不送訊息。SDK 把這個功能標為實驗中，拿不到時只有這一區會說明
-- `src/shared/extras.ts`、`src/main/secretary/extras.ts`、`src/renderer/settings/ExtrasPage.tsx`：「擴充功能」頁籤，列出使用者的 Claude Code 設定的 MCP、Skill、Plugin，只讀不改。讀的時候用使用者的設定開一次 Claude Code（不送訊息、不跑 hooks），MCP 程式會短暫啟動；子機器人的工作目錄各讀一次。只顯示網站或程式名稱，不顯示參數和金鑰。秘書說話時仍然不載入這些
 - `src/shared/mention.ts`、`src/renderer/ui/Mention.tsx`：輸入 @ 選子機器人。選了之後，`desk.ts` 只讓秘書交給選到的
 - `src/shared/pictures.ts`、`src/renderer/ui/usePictures.ts`、`Pictures.tsx`：對話附圖。視窗先把圖重畫、縮小（順便去掉拍攝地點等資料），`desk.ts` 存在使用者資料夾的 `secretary/pictures/`，連同訊息交給秘書和分到工作的子機器人；按「新對話」時刪掉，Claude Code 那邊有圖的對話紀錄也一起刪
 - `src/main/secretary/show.ts`：秘書和子機器人貼圖給使用者的 `show_picture` 工具。能上網的從網路拿（只收 https，不連本機和家用網路，每次轉址都再檢查）；有工作目錄的只能拿目錄裡的檔案，不能連網。原檔存在 `secretary/pictures/`，按「新對話」時刪掉。排程執行時沒有這個工具

@@ -259,19 +259,3 @@ small.path { overflow-wrap: anywhere; }
 .folders .main { flex: none; padding: 0 12px; font-size: 14px; color: #3df0cb; }
 .quiet { flex: none; height: 40px; padding: 0 12px; border: 0; border-radius: 8px; background: transparent; font-size: 14px; color: #a8ffe6; }
 .quiet:hover { background: #0a3f49; }
-.extrahint { margin: 14px 0 8px; font-size: 14px; }
-.extra { display: flex; align-items: center; gap: 14px; width: 100%; padding: 0 6px 0 2px; border: 0; border-radius: 6px; background: transparent; text-align: left; }
-.extra:hover { background: #08303c; }
-.extra .turn { flex: none; display: flex; color: #9fd0c9; }
-.extra .turn[data-open] { transform: rotate(180deg); }
-.extra .word { flex: none; display: flex; align-items: center; gap: 7px; font-size: 13px; color: #9fd0c9; }
-.extra .word[data-state]::before { content: ''; width: 8px; height: 8px; border-radius: 4px; background: #7fa9a8; }
-.extra .word[data-state='on']::before { background: #3df0cb; }
-.extra .word[data-state='login'] { color: #ffd27a; }
-.extra .word[data-state='login']::before { background: #ffd27a; }
-.extra .word[data-state='failed'] { color: #ffb8a7; }
-.extra .word[data-state='failed']::before { background: #ff9f8a; }
-.extrabody { padding: 0 6px 14px; font-size: 14px; line-height: 1.65; color: #cfeee7; }
-.extrabody p { margin: 0 0 8px; }
-.tooltags { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.tooltags li { padding: 2px 9px; border-radius: 6px; background: #0a3a47; font-size: 13px; overflow-wrap: anywhere; }
