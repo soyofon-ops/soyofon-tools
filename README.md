@@ -4,6 +4,7 @@
 
 - `npm install`，再 `npm run dev`：開發時執行
 - `npm test`、`npm run check`：測試與型別檢查
+- `.claude/skills/verify`：給 Claude 用的實機檢查，在 Linux 的虛擬螢幕裡打開真的程式操作和截圖，設定和使用者的分開。`scripts/recipes.sh` 一次跑完主要功能
 - 發新版：改 `package.json` 的版本，把 `src/shared/notes.ts` 的 `NOTES_OF` 改成同一版、整份清單換成這次的項目（不要接在舊的後面），推到 `main`。GitHub Actions（`.github/workflows/update.yml`）會測試、做更新檔、放到 `updates` 分支，程式一小時內會自己下載好
 - `npm run dist:update -- <私鑰>`：手動做更新檔 `dist/DesktopTools-update.zip`。沒有私鑰也能做；從「下載」資料夾自動找到的檔案要有簽章，從這個 repo 拿的不用
 - `npm run dist:win`：打包 Windows 版到 `dist/`。在 Linux 或 macOS 上打包前，先執行 `npm i --no-save --force @koromix/koffi-win32-x64@3.5.1`
