@@ -12,7 +12,7 @@
 ## How to get to it (user POV)
 
 - 排軸器右上角的「浮到遊戲上」，打開後變成「收起浮動軸」。
-- 設定「FF14 排軸」右上角的「顯示浮動軸」。
+- 設定「FF14」右上角的「顯示浮動軸」。
 - 打開後的快捷鍵：Ctrl+Alt+S 開始或暫停，Ctrl+Alt+F 從頭開始，Ctrl+Alt+A 對齊，Ctrl+Alt+D 退一個 GCD。
 - 系統匣面板和選單（這裡測不到）。
 
@@ -22,7 +22,7 @@ Preconditions: 開始的狀態。
 
 ```sh
 # track-show：從設定打開，停在倒數 5 秒
-d click settings button 'FF14 排軸'
+d click settings button FF14
 d click settings switch 顯示浮動軸
 d window track shown
 d see track img 浮動軸，-5
@@ -39,6 +39,7 @@ d x key ctrl+alt+f
 d notext track 暫停中
 d see track img 浮動軸，-3
 # 從排軸器收起，設定裡的開關跟著變
+d click settings tab 總覽
 d click settings button 打開排軸器
 d click rotation button 收起浮動軸
 d window track closed

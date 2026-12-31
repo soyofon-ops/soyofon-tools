@@ -36,6 +36,8 @@ const SHAPES = {
   stop: <rect x="5.500" y="5.500" width="9" height="9" rx="1" fill="currentColor" />,
   folder: <path d="M2.500 5h5l1.500 2h8.500v8.500h-15z" />,
   warn: <path d="M10 3.500l7.500 13h-15zM10 8.500v3.500M10 14.300v.1" />,
+  shield: <path d="M10 2.500l6.500 2.300v4.700c0 4-2.600 6.700-6.500 8-3.900-1.300-6.500-4-6.500-8V4.800z" />,
+  copy: <path d="M7 7h9v9H7zM13 7V4H4v9h3" />,
   check: <path d="M4 10.500l4 4 8-9" />,
 };
 

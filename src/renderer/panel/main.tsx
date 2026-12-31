@@ -53,7 +53,7 @@ function Panel() {
       {app.tools.ff14 && <>
       <div className="tool">
         <div className="badge"><Icon name="plan" size={24} /></div>
-        <div className="grow"><h1>FF14 排軸</h1><p>{app.plan.job}，{app.plan.name}</p></div>
+        <div className="grow"><h1>FF14</h1><p>{app.plan.job}，{app.plan.name}</p></div>
         {app.trackOffered && <Switch label="顯示浮動軸" on={t.visible} onChange={(visible) => setTrack({ visible })} />}
       </div>
       {t.visible && <>
@@ -61,7 +61,7 @@ function Panel() {
         <Row icon={<Icon name="eye" />} label="GCD 監控" note="慢了就警告，只看螢幕畫面" on={app.monitor.on} onChange={(on) => window.api.send({ type: 'monitor.set', patch: { on } })} />
         <Row icon={<Icon name="locked" />} label="鎖定浮動軸" note="滑鼠會穿透，用快捷鍵操作" on={t.locked} onChange={(locked) => setTrack({ locked })} />
       </>}
-      <button className="line" onClick={() => window.api.send({ type: 'rotation.open' })}>開始排軸</button>
+      <div className="pair"><button className="line" onClick={() => window.api.send({ type: 'rotation.open' })}>排軸器</button><button className="line" onClick={() => window.api.send({ type: 'mitigation.open' })}>減傷軸</button></div>
       </>}
       {!app.tools.clock && !app.tools.secretary && !app.tools.ff14 && <button className="line" onClick={() => window.api.send({ type: 'settings.open', page: 'tools' })}>選要用的小工具</button>}
       <footer>

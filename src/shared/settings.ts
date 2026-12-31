@@ -66,7 +66,7 @@ export function cleanTools(v: unknown, d: Tools = DEFAULTS.tools): Tools {
 export function toolOf(command: string): ToolId | null {
   const [kind] = command.split('.');
   if (kind === 'clock' || kind === 'secretary') return kind;
-  return ['track', 'rotation', 'monitor', 'region', 'watch', 'record'].includes(kind!) ? 'ff14' : null;
+  return ['track', 'rotation', 'mitigation', 'fflogs', 'monitor', 'region', 'watch', 'record'].includes(kind!) ? 'ff14' : null;
 }
 
 export function cleanClock(v: unknown, d: ClockSettings = DEFAULTS.clock): ClockSettings {

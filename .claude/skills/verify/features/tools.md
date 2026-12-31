@@ -36,11 +36,11 @@ d window clock shown
 d click settings button 時鐘
 d see settings button 晶劍 pressed=true
 # tools-none：排軸器開著時關掉 FF14，視窗跟著關
-d click settings button 'FF14 排軸'
+d click settings button FF14
 d click settings button 打開排軸器
 d window rotation shown
 d click settings button 小工具
-d click settings checkbox 'FF14 排軸'
+d click settings checkbox FF14
 d window rotation closed
 d click settings checkbox 小秘書
 d click settings checkbox 時鐘
@@ -55,7 +55,7 @@ d window settings shown
 d click settings button 小工具
 d see settings checkbox 時鐘 checked=false
 d see settings checkbox 小秘書 checked=false
-d see settings checkbox 'FF14 排軸' checked=false
+d see settings checkbox FF14 checked=false
 ```
 
 ## Gotchas

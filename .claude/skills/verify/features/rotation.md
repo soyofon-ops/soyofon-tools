@@ -14,16 +14,16 @@
 
 ## How to get to it (user POV)
 
-- 設定視窗「FF14 排軸」的「打開排軸器」。
+- 設定視窗「FF14」的「打開排軸器」。
 - 同一頁的「職業與技能」，直接到選職業的頁面。
-- 系統匣面板的「開始排軸」和選單（這裡測不到）。
+- 系統匣面板的「排軸器」和選單（這裡測不到）。
 
 ## Driving it with drive.mjs
 
 Preconditions: 開始的狀態。白魔道士有一份 63 個 GCD 的範例「木人兩分半」。
 
 ```sh
-d click settings button 'FF14 排軸'
+d click settings button FF14
 d click settings button 打開排軸器
 d window rotation shown
 d text rotation '63 個 GCD，共 2:30'
@@ -78,7 +78,7 @@ d doctor
 # rotation-keep：重開後停在同一個職業、同一份
 d restart
 d again
-d click settings button 'FF14 排軸'
+d click settings button FF14
 d click settings button 打開排軸器
 d see rotation textbox 這份軸的名稱 value=檢查用
 d text rotation '2 個 GCD，共 0:05'

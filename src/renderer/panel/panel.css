@@ -16,3 +16,5 @@ footer { display: flex; justify-content: space-between; padding-top: 10px; borde
 footer button { display: flex; align-items: center; gap: 8px; height: 40px; margin: 0 -10px; padding: 0 10px; border: 0; border-radius: 8px; background: transparent; color: #a8ffe6; }
 footer button:hover { background: #0a3a47; }
 footer .quiet { color: #cfeee7; }
+.pair { display: flex; gap: 8px; }
+.pair button { flex: 1; }

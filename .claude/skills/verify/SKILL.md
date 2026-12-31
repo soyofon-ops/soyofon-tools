@@ -53,10 +53,10 @@ d doctor
 | 操作 | `d click settings button 時鐘`、`d fill chat textbox 提醒什麼 關火`、`d press rotation Control+z` |
 | 確認結果 | `d see settings switch 鎖定 checked=true`、`d gone …`、`d text …`、`d notext …` |
 | 真的滑鼠和全域快捷鍵 | `d x mousemove 700 480`、`d x key ctrl+alt+l` |
-| 看寫進檔案的內容 | `d saved settings`、`d saved rotations`、`d saved reminders` |
+| 看寫進檔案的內容 | `d saved settings`、`d saved rotations`、`d saved mitigations`、`d saved reminders` |
 | 關掉再打開、再點一次程式 | `d restart`、`d again` |
 
-- 視窗名稱是 `src/renderer` 底下的資料夾名稱：`settings`、`clock`、`rotation`、`track`、`chat`、`figure`、`bubble`。
+- 視窗名稱是 `src/renderer` 底下的資料夾名稱：`settings`、`clock`、`rotation`、`track`、`chat`、`figure`、`bubble`、`mitigation`。
 - 角色和名稱用 `d tree` 印出來的，名稱要完全相同。`text` 只要包含就算符合，所以要寫長一點：`1 個 GCD` 也會對到 `61 個 GCD`。
 - 設定視窗關著時，用 `d again` 打開。使用者再點一次程式也是這樣。
 
@@ -77,6 +77,7 @@ d doctor
 | 秘書的回答、子機器人、排程執行、Claude 用量 | 刻意不給它 Claude Code，避免送出訊息、用掉額度。畫面固定是「還沒裝 Claude Code」 |
 | Live2D 角色的樣子和動作 | 模型和 Cubism Core 由使用者匯入，不在專案裡 |
 | 程式內更新、開機啟動 | 只有打包好的程式才有 |
+| 真的 FFLogs 紀錄、金鑰加密保存 | 沒有使用者的金鑰。這裡沒有系統的加密功能，金鑰只留到程式關閉 |
 | GCD 監控對遊戲畫面的判斷 | 沒有遊戲畫面。判斷的部分由 `npm test` 的 `gcd`、`watcher`、`monitor` 測試負責 |
 | 透明視窗疊在別的視窗上、永遠置頂 | 虛擬螢幕沒有視窗管理員，透明處是黑的，後開的視窗會蓋住時鐘。單看一個視窗用 `d shot clock <名稱>` |
 
@@ -91,4 +92,5 @@ d stop
 ## Helpers
 
 - `scripts/drive.mjs`：上面所有指令。
+- `scripts/fake-fflogs.mjs`：假的 www.fflogs.com，每次啟動都會用它，不需要金鑰，也不會連到外面。報告代碼是 `aBcD1234eFgH5678`，Client Secret 是 `right-secret`，其他的都會被拒絕。
 - `scripts/recipes.sh [功能…]`：把 `features/` 裡的步驟照順序各跑一次，每個功能用自己的一份程式，同時進行。例如 `.claude/skills/verify/scripts/recipes.sh clock track`；不加名稱就全部跑。任何一步失敗，結束代碼是 1。不要和 `npm test` 同時跑，電腦太忙時 `gcd`、`watcher`、`rotation` 裡計時的測試會失敗。

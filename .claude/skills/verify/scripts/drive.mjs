@@ -8,12 +8,13 @@ import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { stripVTControlCharacters } from 'node:util';
+import { fakeFFLogs } from './fake-fflogs.mjs';
 
 const ROOT = resolve(import.meta.dirname, '../../../..');
 const OUT = join(ROOT, 'artifacts/verify');
 const PREFIX = 'desktop-tools-verify-';
 const PATIENCE = 5000;
-const SAVED = { settings: 'settings.json', rotations: 'rotations.json', reminders: 'secretary/reminders.json' };
+const SAVED = { settings: 'settings.json', rotations: 'rotations.json', mitigations: 'mitigations.json', reminders: 'secretary/reminders.json' };
 const USAGE = `drive.mjs [--run <id>] <command>
   launch                               build this checkout and start it with nothing saved
   doctor                               is this run worth driving? changes nothing
@@ -26,10 +27,11 @@ const USAGE = `drive.mjs [--run <id>] <command>
   notext <page> <words>                wait until they are not
   click <page> <role> <name>           a click; the name must match exactly
   fill <page> <role> <name> <value>    empty a field and type into it
+  choose <page> <name> <option>        an option of a list that folds out
   press <page> <key>                   a key in that window, such as Escape or Control+z
   x <xdotool words...>                 the real mouse and keyboard of this screen
   shot <page|desktop> <name>           a picture into the evidence folder
-  saved settings|rotations|reminders   the file the program wrote
+  saved settings|rotations|mitigations|reminders  the file the program wrote
   again                                start the program a second time, as a user does
   restart                              quit it and start it again with what it saved
   log                                  what the program printed
@@ -57,7 +59,9 @@ async function keep(dir) {
   // the user's Claude Code and Git sign-in are left out, so every run starts the same and no message is ever sent
   const env = { PATH: '/usr/bin:/bin', HOME: join(dir, 'home'), XDG_CONFIG_HOME: join(dir, 'home/.config'), LANG: 'C.UTF-8', TZ: process.env.TZ ?? 'Asia/Taipei', DISPLAY: info.display };
   const program = createRequire(join(ROOT, 'package.json'))('electron');
-  const args = ['--no-sandbox', join(dir, 'app')];
+  // FFLogs is played by a server of this run: nobody's key is needed, and nothing goes out
+  const port = await fakeFFLogs(dir);
+  const args = ['--no-sandbox', `--host-resolver-rules=MAP www.fflogs.com:443 127.0.0.1:${port}`, '--ignore-certificate-errors', join(dir, 'app')];
   let app;
   let printed = '';
   const hear = (d) => { printed += d; appendFileSync(join(info.evidence, 'program.log'), d); };
@@ -125,6 +129,7 @@ async function keep(dir) {
     notext: async (name, words) => { await (await page(name)).getByText(words).first().waitFor({ state: 'hidden', timeout: PATIENCE }); return `does not read: ${words}`; },
     click: async (name, role, label) => { await (await named(name, role, label)).click({ timeout: PATIENCE }); return `clicked ${role} ${label}`; },
     fill: async (name, role, label, value) => { await (await named(name, role, label)).fill(value, { timeout: PATIENCE }); return `filled ${role} ${label}: ${value}`; },
+    choose: async (name, label, option) => { await (await named(name, 'combobox', label)).selectOption({ label: option }, { timeout: PATIENCE }); return `chose ${option} in ${label}`; },
     press: async (name, key) => { await (await page(name)).keyboard.press(key); return `pressed ${key}`; },
     x: async (...words) => execFileSync('xdotool', words, { env, encoding: 'utf8', timeout: 20_000 }).trim() || 'done',
     shot: async (name, label) => {

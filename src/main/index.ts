@@ -15,7 +15,7 @@ import { ready, type Cue, type DeskCommand } from '../shared/secretary';
 import { spoken } from '../shared/remind';
 import { timeOf } from '../shared/schedule';
 import { pulledTrack, trackLayout, Transport, tuneOf } from '../shared/track';
-import type { AppState, CheckId, ClockSettings, Command, FigureWindow, MonitorSettings, Rect, Region, SettingsPage, ToolId, TrackKey, TrackSettings } from '../shared/types';
+import type { AppState, CheckId, ClockSettings, Command, FigureWindow, MitigationPage, MonitorSettings, Rect, Region, SettingsPage, ToolId, TrackKey, TrackSettings } from '../shared/types';
 import type { Moment, Shown } from '../preload';
 import trayIcon from '../../resources/tray.png?asset';
 import menuIcon from '../../resources/trayTemplate.png?asset';
@@ -23,6 +23,9 @@ import winIcon from '../../resources/icon.ico?asset';
 import { Floating, type Place } from './floating';
 import { isFullscreen, prepare } from './fullscreen';
 import { Recorder } from './recorder';
+import { lastOf } from '../shared/mitigation/file';
+import * as fflogs from './fflogs';
+import * as mitigations from './mitigations';
 import * as plans from './plans';
 import { BubbleWindow } from './secretary/bubble';
 import { FleetWindow } from './secretary/fleet';
@@ -31,7 +34,7 @@ import { version } from './build';
 import { Updates } from './update';
 import { flush, load, save } from './store';
 
-type Page = 'clock' | 'panel' | 'settings' | 'rotation' | 'track' | 'select' | 'watch' | 'figure' | 'chat' | 'bubble' | 'fleet';
+type Page = 'clock' | 'panel' | 'settings' | 'rotation' | 'mitigation' | 'track' | 'select' | 'watch' | 'figure' | 'chat' | 'bubble' | 'fleet';
 const LOCK_KEY = 'Control+Alt+L';
 const RECORD_KEY = 'Control+Alt+R';
 const PANEL_WIDTH = 332;
@@ -55,6 +58,7 @@ let updates: Updates;
 let panel: BrowserWindow | null = null;
 let settings: BrowserWindow | null = null;
 let rotation: BrowserWindow | null = null;
+let mitigation: BrowserWindow | null = null;
 let watch: BrowserWindow | null = null;
 let selectors: { win: BrowserWindow; display: Electron.Display }[] = [];
 const recorder = new Recorder();
@@ -91,21 +95,34 @@ function openSettings(page?: SettingsPage): void {
   if (page) settings.webContents.send(CH.page, page);
 }
 
-function openRotation(page?: 'plan' | 'skills'): void {
-  if (!state.tools.ff14) return;
+/** The planner and the mitigation timeline: big windows of the same size, one of each. */
+function openTool(page: 'rotation' | 'mitigation', title: string, now: BrowserWindow | null, tell?: (w: BrowserWindow) => void): BrowserWindow {
   hidePanel();
-  if (rotation) {
-    if (rotation.isMinimized()) rotation.restore();
-    rotation.show();
-    rotation.focus();
-    if (page) rotation.webContents.send(CH.rotationPage, page);
-    return;
+  if (now) {
+    if (now.isMinimized()) now.restore();
+    now.show();
+    now.focus();
+    tell?.(now);
+    return now;
   }
   const a = screen.getPrimaryDisplay().workAreaSize;
-  rotation = open('rotation', { width: Math.min(1280, a.width), height: Math.min(892, a.height), minWidth: 1000, minHeight: 680, useContentSize: true, backgroundColor: '#052430', autoHideMenuBar: true, title: '排軸器', icon: process.platform === 'win32' ? winIcon : trayIcon });
-  const w = rotation;
-  w.once('ready-to-show', () => { w.show(); if (page) w.webContents.send(CH.rotationPage, page); });
-  w.on('closed', () => { rotation = null; });
+  const w = open(page, { width: Math.min(1280, a.width), height: Math.min(892, a.height), minWidth: 1000, minHeight: 680, useContentSize: true, backgroundColor: '#052430', autoHideMenuBar: true, title, icon: process.platform === 'win32' ? winIcon : trayIcon });
+  w.once('ready-to-show', () => { w.show(); tell?.(w); });
+  return w;
+}
+
+function openRotation(page?: 'plan' | 'skills'): void {
+  if (!state.tools.ff14) return;
+  const fresh = !rotation;
+  rotation = openTool('rotation', '排軸器', rotation, page && ((w) => w.webContents.send(CH.rotationPage, page)));
+  if (fresh) rotation.on('closed', () => { rotation = null; });
+}
+
+function openMitigation(page?: MitigationPage): void {
+  if (!state.tools.ff14) return;
+  const fresh = !mitigation;
+  mitigation = openTool('mitigation', '減傷軸', mitigation, page && ((w) => w.webContents.send(CH.mitigationPage, page)));
+  if (fresh) mitigation.on('closed', () => { mitigation = null; });
 }
 
 function openChat(): void {
@@ -176,6 +193,7 @@ function setTool(id: ToolId, on: boolean): void {
       if (state.recording) stopRecording();
       set({ watching: false });
       rotation?.close();
+      mitigation?.close();
     }
     set({ tools });
   } else {
@@ -710,7 +728,7 @@ function stopRecording(): void {
 // ---- state
 
 function broadcast(channel: string, value: unknown): void {
-  for (const w of [clock.win, track.win, figure.win, panel, settings, rotation, chat]) if (w && !w.isDestroyed()) w.webContents.send(channel, value);
+  for (const w of [clock.win, track.win, figure.win, panel, settings, rotation, mitigation, chat]) if (w && !w.isDestroyed()) w.webContents.send(channel, value);
 }
 
 function remember(): void {
@@ -780,6 +798,9 @@ function run(c: Command): void {
     case 'app.set': setApp(c.patch); break;
     case 'settings.open': openSettings(c.page); break;
     case 'rotation.open': openRotation(c.page); break;
+    case 'mitigation.open': openMitigation(c.page); break;
+    case 'fflogs.page': void shell.openExternal(fflogs.KEY_PAGE); break;
+    case 'fflogs.forget': fflogs.forget(); set({ fflogs: false }); break;
     case 'quit': app.quit(); break;
     case 'region.pick': pickRegion(); break;
     case 'watch.set': set({ watching: c.value && !!state.region }); syncWatch(); break;
@@ -812,12 +833,13 @@ function buildMenu(): void {
       tick('顯示', f.visible, (visible) => setSecretary({ visible })), tick('固定位置', f.locked, (locked) => setSecretary({ locked })), tick('滑鼠穿透', f.through, (through) => setSecretary({ through })), tick('永遠置頂', f.pinned, (pinned) => setSecretary({ pinned })),
       { type: 'separator' as const }, { label: '秘書設定', click: () => openSettings('secretary') },
     ] }] : []),
-    ...(tools.ff14 ? [{ label: 'FF14 排軸', submenu: [
+    ...(tools.ff14 ? [{ label: 'FF14', submenu: [
       { label: '打開排軸器', click: () => openRotation() },
+      { label: '打開減傷軸', click: () => openMitigation() },
       ...(state.trackOffered ? [
         { type: 'separator' as const },
         tick('顯示浮動軸', t.visible, (visible) => setTrack({ visible })), tick('鎖定浮動軸', t.locked, (locked) => setTrack({ locked }), t.visible), tick('GCD 監控', state.monitor.on, (on) => setMonitor({ on })),
-        { type: 'separator' as const }, { label: '排軸設定', click: () => openSettings('track') },
+        { type: 'separator' as const }, { label: 'FF14 設定', click: () => openSettings('ff14') },
       ] : []),
     ] }] : []),
     ...(tools.clock || tools.secretary || tools.ff14 ? [{ type: 'separator' as const }] : []),
@@ -836,7 +858,7 @@ const sendPictures = () => track.win?.webContents.send(CH.trackPictures, plans.p
 
 function wire(): void {
   ipcMain.handle(CH.getState, () => state);
-  ipcMain.on(CH.command, (e, c: Command) => { if ([panel, settings, rotation, chat, clock.win, track.win, figure.win, bubble.win].some((w) => from(e, w))) run(c); });
+  ipcMain.on(CH.command, (e, c: Command) => { if ([panel, settings, rotation, mitigation, chat, clock.win, track.win, figure.win, bubble.win].some((w) => from(e, w))) run(c); });
   ipcMain.on(CH.drag, (e, kind: unknown) => { if (kind === 'move' || kind === 'resize') floats().find((f) => from(e, f.win))?.startDrag(kind); });
   ipcMain.on(CH.drop, (e) => floats().find((f) => from(e, f.win))?.endDrag());
   ipcMain.handle(CH.deskGet, (e) => ([settings, chat, figure.win].some((w) => from(e, w)) ? desk.view() : null));
@@ -867,6 +889,20 @@ function wire(): void {
   ipcMain.on(CH.rotationSave, (e, f: unknown) => { if (from(e, rotation)) planChanged(f); });
   ipcMain.handle(CH.pictureSave, (e, job: unknown, skill: unknown, data: unknown) => { const done = from(e, rotation) && plans.savePicture(job, skill, data); if (done) sendPictures(); return done; });
   ipcMain.handle(CH.pictureClear, (e, job: unknown) => { if (from(e, rotation)) { plans.clearPictures(job); sendPictures(); } });
+  ipcMain.handle(CH.mitigationGet, (e) => (from(e, mitigation) ? { file: mitigations.current(), pictures: plans.pictures(), edits: plans.current().edits } : null));
+  ipcMain.on(CH.mitigationSave, (e, f: unknown) => {
+    if (!from(e, mitigation)) return;
+    const last = lastOf(mitigations.save(f));
+    if (last !== state.mitigation) set({ mitigation: last });
+  });
+  ipcMain.handle(CH.logsConnect, async (e, id: unknown, secret: unknown) => {
+    if (!from(e, mitigation)) return null;
+    const done = await fflogs.connect(id, secret);
+    if (done.ok) set({ fflogs: true });
+    return done;
+  });
+  ipcMain.handle(CH.logsRead, (e, address: unknown) => (from(e, mitigation) ? fflogs.read(address) : null));
+  ipcMain.handle(CH.logsPull, (e, code: unknown, fight: unknown) => (from(e, mitigation) ? fflogs.pull(code, fight) : null));
   ipcMain.on(CH.selectCancel, (e) => { if (selectors.some((s) => from(e, s.win))) closeSelectors(); });
   ipcMain.on(CH.picked, (e, r: Rect) => {
     const hit = selectors.find((s) => from(e, s.win));
@@ -895,7 +931,7 @@ if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on('second-instance', () => openSettings());
   app.on('window-all-closed', () => { /* lives in the tray */ });
-  app.on('before-quit', () => { flush(); plans.flush(); desk?.do({ type: 'stop' }); desk?.agenda.stopAll(); desk?.flush(); });
+  app.on('before-quit', () => { flush(); plans.flush(); mitigations.flush(); desk?.do({ type: 'stop' }); desk?.agenda.stopAll(); desk?.flush(); });
   app.on('will-quit', () => globalShortcut.unregisterAll());
   void app.whenReady().then(() => {
     app.setAppUserModelId('tw.soyofon.desktop-tools');
@@ -911,7 +947,7 @@ else {
     updates = new Updates({ version, own: join(app.getPath('userData'), 'updates'), // a Mac asks the user before a program may look into these
       folders: () => (process.platform === 'darwin' ? [] : [app.getPath('downloads'), state.resultFolder]), changed: () => { if (state) set({ update: updates.view }); }, open: () => openSettings('update') });
     state = {
-      tools: saved.tools, secretary: saved.secretary, helper: helper(), figureHeight: FIGURE_USUAL, clock: saved.clock, track: saved.track, monitor: saved.monitor, regionProblem: regionProblem(saved.region), trackOffered: process.platform !== 'darwin', oddPath: process.platform === 'darwin' && /[^\x20-\x7e]/.test(app.getPath('exe')), plan: planName(), openAtLogin: saved.openAtLogin, hideInFullscreen: saved.hideInFullscreen && !fullscreenProblem, fullscreenProblem,
+      tools: saved.tools, secretary: saved.secretary, helper: helper(), figureHeight: FIGURE_USUAL, clock: saved.clock, track: saved.track, monitor: saved.monitor, regionProblem: regionProblem(saved.region), trackOffered: process.platform !== 'darwin', oddPath: process.platform === 'darwin' && /[^\x20-\x7e]/.test(app.getPath('exe')), plan: planName(), mitigation: lastOf(mitigations.current()), fflogs: fflogs.connected(), openAtLogin: saved.openAtLogin, hideInFullscreen: saved.hideInFullscreen && !fullscreenProblem, fullscreenProblem,
       resizeMode: saved.resizeMode, region: saved.region, watching: false, recording: null, checks: saved.checks, shortcutsTaken: [],
       resultFolder: join(app.getPath('documents'), '桌面小工具測試'), version, update: updates.view,
     };

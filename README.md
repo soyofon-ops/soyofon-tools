@@ -1,6 +1,6 @@
 # 桌面小工具
 
-目前有：桌面時鐘（光帶、翅脈、晶劍）、FF14 排軸器（青魔道士以外的 21 個戰鬥職業）、浮在遊戲上的滾動軸（Windows）、GCD 監控（Windows）、Claude 秘書（Live2D 角色、子機器人分工與排程）、系統匣面板與設定。
+目前有：桌面時鐘（光帶、翅脈、晶劍）、FF14 排軸器（青魔道士以外的 21 個戰鬥職業）、FF14 減傷軸（可以從 FFLogs 匯入）、浮在遊戲上的滾動軸（Windows）、GCD 監控（Windows）、Claude 秘書（Live2D 角色、子機器人分工與排程）、系統匣面板與設定。
 
 - `npm install`，再 `npm run dev`：開發時執行
 - `npm test`、`npm run check`：測試與型別檢查
@@ -15,6 +15,9 @@
 
 - `src/shared`：不碰畫面的計算（時鐘尺寸、遊戲時間、設定檔、看轉圈）
 - `src/shared/rotation`：排軸計算；技能資料在 `jobs/`，遊戲改版只要改這裡
+- `src/shared/mitigation`：減傷軸。`skills.ts` 列出哪些技能算減傷、保護誰，時間和冷卻直接用排軸器的技能資料；`calc.ts` 算冷卻、哪些減傷蓋到、剩多少血；`file.ts` 整理存檔；`fflogs.ts` 讀懂網址和 FFLogs 的回答
+- `src/main/fflogs.ts`：向 FFLogs 拿公開紀錄。使用者自己申請的金鑰用系統的加密存在 `fflogs.json`，只送給 `www.fflogs.com`；不能加密時只留到程式關閉。玩家名字只在匯入時顯示，不存
+- `src/main/mitigations.ts`：減傷軸的存檔 `mitigations.json`，和排軸、設定分開
 - `src/shared/gcd.ts`、`watcher.ts`：從畫面看出 GCD 轉圈、能不能按、圖示在不在
 - `src/shared/monitor.ts`：決定什麼時候算慢
 - `src/shared/track.ts`：浮動軸的計時與版面
@@ -36,7 +39,7 @@
 - `src/main/secretary`：`desk.ts` 對話與分工、`claude.ts` 透過 Claude Agent SDK 使用這台電腦上的 Claude Code、`cli.ts` 找執行檔與確認登入、`figures.ts` 匯入模型
 - `src/main/boot.ts`、`update.ts`、`src/shared/update.ts`：啟動時挑最新的版本；更新放在使用者資料夾的 `versions/`，開不起來會退回。`src/main/github.ts` 用電腦上的 Git 和它記住的登入去拿更新，程式不碰密碼或權杖。換 Electron 大版本、改 `boot.ts` 或加有編譯部分的套件時，把 `SHELL` 加一，並給完整的程式
 - `src/main`：視窗、系統匣、存檔
-- `src/renderer`：`clock` 時鐘、`panel` 系統匣面板、`settings` 設定、`rotation` 排軸器、`track` 浮動軸、`figure` 秘書角色、`bubble` 角色旁邊的氣泡、`fleet` 角色上方的飛碟、`chat` 對話視窗、`select` 框選、`watch` 看轉圈
+- `src/renderer`：`clock` 時鐘、`panel` 系統匣面板、`settings` 設定、`rotation` 排軸器、`mitigation` 減傷軸、`track` 浮動軸、`figure` 秘書角色、`bubble` 角色旁邊的氣泡、`fleet` 角色上方的飛碟、`chat` 對話視窗、`select` 框選、`watch` 看轉圈
 
 只看螢幕畫面。不讀遊戲記憶體、不攔封包、不改遊戲檔、不送按鍵。
 

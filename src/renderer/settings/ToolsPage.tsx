@@ -15,7 +15,7 @@ export function ToolsPage({ app }: { app: AppState }) {
   const list: { id: ToolId; name: string; icon: 'clock' | 'person' | 'plan'; what: string; now: string }[] = [
     { id: 'clock', name: '時鐘', icon: 'clock', what: '浮在桌面上的時鐘，可以加上遊戲時間', now: app.clock.visible ? '顯示中' : '已隱藏' },
     { id: 'secretary', name, icon: 'person', what: 'Live2D 角色、對話、子機器人和排程。關著時排程不會執行', now: atWork.length ? '正在做事' : app.secretary.visible ? '顯示中' : '已隱藏' },
-    { id: 'ff14', name: 'FF14 排軸', icon: 'plan', what: app.trackOffered ? '排軸器、浮動軸和 GCD 監控' : '排軸器', now: '已開啟' },
+    { id: 'ff14', name: 'FF14', icon: 'plan', what: app.trackOffered ? '排軸器、減傷軸、浮動軸和 GCD 監控' : '排軸器和減傷軸', now: '已開啟' },
   ];
   return (
     <section>

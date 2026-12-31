@@ -15,7 +15,9 @@ export type Verdict = 'pass' | 'fail' | null;
 export type ToolId = 'clock' | 'secretary' | 'ff14';
 /** Which tools are used at all. One that is not has no window, no shortcut and no place in the menus, but keeps its settings. */
 export type Tools = Record<ToolId, boolean>;
-export type SettingsPage = 'general' | 'tools' | 'update' | 'clock' | 'clockGame' | 'clockWindow' | 'secretary' | 'bots' | 'plans' | 'figure' | 'figureWindow' | 'link' | 'track' | 'monitor' | 'record';
+export type SettingsPage = 'general' | 'tools' | 'update' | 'clock' | 'clockGame' | 'clockWindow' | 'secretary' | 'bots' | 'plans' | 'figure' | 'figureWindow' | 'link' | 'ff14' | 'track' | 'monitor' | 'record';
+/** `home` picks a level, `connect` asks for the key of FFLogs. */
+export type MitigationPage = 'home' | 'connect';
 export type CheckId = 'resize' | 'lock' | 'top' | 'watch';
 
 export interface GameClock {
@@ -105,6 +107,10 @@ export interface AppState {
   trackOffered: boolean; /** a Mac program under a path with Chinese in it, which gets no WebGL */ oddPath: boolean;
   /** What the track plays: the plan open in the planner. */
   plan: { job: string; name: string };
+  /** The mitigation timeline that was open last, in words. */
+  mitigation: string | null;
+  /** There is a key for FFLogs. */
+  fflogs: boolean;
   openAtLogin: boolean;
   hideInFullscreen: boolean;
   /** Why hiding in full screen does not work here, or null when it does. */
@@ -141,6 +147,10 @@ export type Command =
   | { type: 'app.set'; patch: Partial<Pick<AppState, 'openAtLogin' | 'hideInFullscreen' | 'resizeMode'>> }
   | { type: 'settings.open'; page?: SettingsPage }
   | { type: 'rotation.open'; page?: 'plan' | 'skills' }
+  | { type: 'mitigation.open'; page?: MitigationPage }
+  /** The page of FFLogs where a key is made. */
+  | { type: 'fflogs.page' }
+  | { type: 'fflogs.forget' }
   | { type: 'quit' }
   | { type: 'region.pick' }
   | { type: 'watch.set'; value: boolean }

@@ -6,6 +6,7 @@ import type { JobEdits, Plan, RotationFile } from '../../shared/rotation/types';
 import type { AppState } from '../../shared/types';
 import '@fontsource/oxanium/latin-600.css';
 import '../ui/ui.css';
+import '../ui/tool.css';
 import { Editor } from './Editor';
 import { SkillPage } from './SkillPage';
 import { Skills, Tooltip } from './SkillIcon';

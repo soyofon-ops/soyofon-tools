@@ -8,8 +8,9 @@ import type { BubbleView } from '../main/secretary/bubble';
 import type { FleetView } from '../main/secretary/fleet';
 import type { RunLine } from '../shared/schedule';
 import type { Bubble } from '../shared/speaker';
-import type { RotationFile } from '../shared/rotation/types';
-import type { AppState, Command, Rect, Region, SettingsPage, WatchReading } from '../shared/types';
+import type { Answer, MitigationFile, Pulled, Report } from '../shared/mitigation/types';
+import type { JobEdits, RotationFile } from '../shared/rotation/types';
+import type { AppState, Command, MitigationPage, Rect, Region, SettingsPage, WatchReading } from '../shared/types';
 
 export interface WatchConfig { region: Region; sourceId: string }
 export interface Moment { t: number; running: boolean; /** The track waits here for a press. */ gate: number | null }
@@ -55,6 +56,17 @@ const api = {
     savePicture: (job: string, skill: string, data: string): Promise<boolean> => ipcRenderer.invoke(CH.pictureSave, job, skill, data),
     clearPictures: (job: string): Promise<void> => ipcRenderer.invoke(CH.pictureClear, job),
     onPage: (fn: (page: 'plan' | 'skills') => void) => on(CH.rotationPage, fn),
+  },
+  mitigation: {
+    /** The pictures and the changed skills are those of the planner. */
+    load: (): Promise<{ file: MitigationFile; pictures: Record<string, Record<string, string>>; edits: Record<string, JobEdits> }> => ipcRenderer.invoke(CH.mitigationGet),
+    save: (f: MitigationFile) => ipcRenderer.send(CH.mitigationSave, f),
+    onPage: (fn: (page: MitigationPage) => void) => on(CH.mitigationPage, fn),
+  },
+  logs: {
+    connect: (id: string, secret: string): Promise<Answer<{ kept: boolean }>> => ipcRenderer.invoke(CH.logsConnect, id, secret),
+    read: (address: string): Promise<Answer<Report>> => ipcRenderer.invoke(CH.logsRead, address),
+    pull: (code: string, fight: number): Promise<Answer<Pulled>> => ipcRenderer.invoke(CH.logsPull, code, fight),
   },
   talks: {
     list: (): Promise<TalkLine[]> => ipcRenderer.invoke(CH.talksList),
