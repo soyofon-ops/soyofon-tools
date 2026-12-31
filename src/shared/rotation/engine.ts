@@ -139,7 +139,7 @@ export function calculate(steps: Step[], gcd: number, skills: SkillSet, rules: J
     t: at, first: i === 0, ...(by ? { by } : {}),
     n: (id) => levels[id]!.count,
     left: (id) => (levels[id]!.count ? levels[id]!.until - at : 0),
-    set: (id, n) => { const l = levels[id]!; l.count = 0; l.until = Infinity; if (n) l.give(n, at); },
+    set: (id, n) => { const l = levels[id]!; l.count = 0; l.until = Infinity; if (n > 0) l.give(n, at); },
     add: (id, n) => { if (n < 0) use(id, -n, at); else levels[id]!.give(n, at); },
     hold: (id, seconds) => { const u = { t: at, from: at, end: at + seconds, i }; (timers[skills[id]!.pool ?? id] ??= []).push(u); },
   });

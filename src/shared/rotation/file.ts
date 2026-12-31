@@ -3,6 +3,8 @@ import type { Hit, JobData, JobEdits, Plan, RotationFile, Skill, SkillEdit, Skil
 
 export const MIN_GCD = 1.5;
 export const MAX_GCD = 3.5;
+/** After one GCD. */
+export const MOST_ABILITIES = 5;
 const MAX_STEPS = 600;
 /** 2: every 印 of a ninja is a GCD of its own. */
 const VERSION = 2;
@@ -57,7 +59,7 @@ export function cleanSteps(v: unknown, skills: SkillSet): Step[] {
   return list(v).slice(0, MAX_STEPS).flatMap((x) => {
     const g = obj(x)['g'];
     if (typeof g !== 'string' || skills[g]?.kind !== 'gcd') return [];
-    return [{ g, o: list(obj(x)['o']).filter((id): id is string => typeof id === 'string' && skills[id]?.kind === 'ability').slice(0, 5) }];
+    return [{ g, o: list(obj(x)['o']).filter((id): id is string => typeof id === 'string' && skills[id]?.kind === 'ability').slice(0, MOST_ABILITIES) }];
   });
 }
 
@@ -82,6 +84,14 @@ function cleanHit(v: unknown): Hit[] {
 }
 
 export const firstGcd = (skills: SkillSet) => Object.keys(skills).find((k) => skills[k]!.kind === 'gcd')!;
+
+/** A plan from before a skill was deleted, without that skill. */
+export function fitPlan(plan: Plan, skills: SkillSet): Plan {
+  const steps = cleanSteps(plan.steps, skills);
+  if (!steps.length) steps.push({ g: firstGcd(skills), o: [] });
+  const last = steps.length - 1;
+  return { ...plan, steps, loop: [Math.min(plan.loop[0], last), Math.min(plan.loop[1], last)] };
+}
 
 export function samplePlan(job: JobData, id: string): Plan {
   return { ...structuredClone(job.sample), id, job: job.id };

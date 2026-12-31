@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { calculate, clock, pushLater } from '../src/shared/rotation/engine';
-import { cleanFile, isSkillId, matchPicture, skillsOf } from '../src/shared/rotation/file';
+import { cleanFile, fitPlan, isSkillId, matchPicture, skillsOf } from '../src/shared/rotation/file';
 import { groupsOf, withLead } from '../src/shared/rotation/groups';
 import { JOBS, ROLES } from '../src/shared/rotation/jobs';
 import type { Step } from '../src/shared/rotation/types';
@@ -401,6 +401,16 @@ describe('ranged jobs and casters', () => {
     expect(kinds(blm('fire3, blizzard4'))).toEqual(['gauge']);
     expect(kinds(blm('fire3, flarestar'))).toEqual(['gauge']);
   });
+  it('asks 800 MP for 崩潰 in fire and in ice alike', () => {
+    const blm = at('blackmage');
+    const empty = blm('fire3, despair, blizzard3, scathe');
+    expect(empty.problems.map((x) => x.text)).toEqual(['@scathe MP 不夠，要 800']);
+    expect(empty.rows.at(-1)!.gauges['mp']).toBe(0);
+    const fire = blm('fire3, fire4, fire4, fire4, scathe, scathe');
+    expect(fire.problems).toEqual([]);
+    expect(fire.rows.at(-1)!.gauges['mp']).toBe(1600);
+    expect(blm('fire3, blizzard3, blizzard4, scathe').rows.at(-1)!.gauges['mp']).toBe(9200);
+  });
   it('calls the great summons in their order', () => {
     const smn = at('summoner');
     expect(smn('ruin3, solar enksolar, uimpulse').problems).toEqual([]);
@@ -468,5 +478,10 @@ describe('saved file', () => {
     expect(s['assize']!.recast).toBe(45);
     expect(s['own-1']).toMatchObject({ name: '爆發藥', mark: '爆', recast: 270 });
     expect(Object.keys(f.edits['whitemage']!.own)).toEqual(['own-1']);
+  });
+  it('takes skills that are gone out of an older state of a plan', () => {
+    const p = { ...whm.sample, id: 'a', job: 'whitemage', steps: plan('dia own-1, own-2, glare3 assize'), loop: [1, 2] as [number, number] };
+    expect(fitPlan(p, whm.skills)).toEqual({ ...p, steps: plan('dia, glare3 assize'), loop: [1, 1] });
+    expect(fitPlan({ ...p, steps: plan('own-2') }, whm.skills).steps).toEqual(plan('glare3'));
   });
 });

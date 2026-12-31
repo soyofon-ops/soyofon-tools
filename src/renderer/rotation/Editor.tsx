@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as RPointer, type ReactNode } from 'react';
 import { MAC } from '../../shared/keys';
 import { calculate, clock, CLOSE, copySteps, LOCK, pushLater, RAID, type Problem, type Row } from '../../shared/rotation/engine';
-import { MAX_GCD, MIN_GCD } from '../../shared/rotation/file';
+import { MAX_GCD, MIN_GCD, MOST_ABILITIES } from '../../shared/rotation/file';
 import { groupAt, groupsOf, withLead } from '../../shared/rotation/groups';
 import type { Gauge, Hit, HitKind, JobData, Plan, RotationFile, SkillSet } from '../../shared/rotation/types';
 import { Icon } from '../ui/Icon';
@@ -53,18 +53,18 @@ export function Editor(p: Props) {
 
   // ---- editing
   const select = (i: number) => { setHitSel(null); p.onSelect(i); };
-  const edit = (next: typeof steps, at: number, loop = plan.loop) => { setNote(''); setHitSel(null); const last = next.length - 1; change({ steps: next, loop: [Math.min(loop[0], last), Math.min(loop[1], last)] }, Math.min(at, last)); };
-  const shift = (i: number, d: number): [number, number] => plan.loop.map((x) => (x >= i ? Math.max(0, x + d) : x)) as [number, number];
+  const edit = (next: typeof steps, at: number, loop: [number, number] = plan.loop) => { setNote(''); setHitSel(null); const last = next.length - 1; change({ steps: next, loop: [Math.min(loop[0], last), Math.min(loop[1], last)] }, Math.min(at, last)); };
+  const loopBy = (move: (x: number) => number): [number, number] => [move(plan.loop[0]), move(plan.loop[1])];
   /** A 忍術 stays in one piece: nothing but another 印 goes in between. */
   const after = (id: string) => (skills[id]!.part ? sel : groupAt(groups, sel)[1]) + 1;
   const between = (id: string, at: number) => { if (skills[id]!.part) return at; const [a, b] = groupAt(groups, at); return at === a ? a : at - a < (b - a + 1) / 2 ? a : b + 1; };
-  const addGcd = (id: string, at = after(id)) => { const q = copySteps(steps); const all = withLead(q.slice(0, at), id, skills); q.splice(at, 0, ...all.map((g) => ({ g, o: [] }))); edit(q, at + all.length - 1, shift(at, all.length)); };
+  const addGcd = (id: string, at = after(id)) => { const q = copySteps(steps); const all = withLead(q.slice(0, at), id, skills); q.splice(at, 0, ...all.map((g) => ({ g, o: [] }))); edit(q, at + all.length - 1, loopBy((x) => (x >= at ? x + all.length : x))); };
   /** An ability the chosen GCD is waiting for goes before it, any other one after it. */
-  const place = (id: string): number => { const [a, b] = groupAt(groups, sel); return a && steps[a - 1]!.o.length < 5 && problems.some((x) => x.i >= a && x.i <= b && !x.hint && x.j === undefined && x.by === id) ? a - 1 : b; };
+  const place = (id: string): number => { const [a, b] = groupAt(groups, sel); return a && steps[a - 1]!.o.length < MOST_ABILITIES && problems.some((x) => x.i >= a && x.i <= b && !x.hint && x.j === undefined && x.by === id) ? a - 1 : b; };
   const addAbility = (id: string, into?: number) => {
     const at = into === undefined ? place(id) : groupAt(groups, into)[1];
     const q = copySteps(steps);
-    if (!q[at] || q[at]!.o.length >= 5) return;
+    if (!q[at] || q[at]!.o.length >= MOST_ABILITIES) return;
     q[at]!.o.push(id);
     const ahead = into === undefined && at < groupAt(groups, sel)[0];
     edit(q, ahead ? sel : at);
@@ -73,7 +73,7 @@ export function Editor(p: Props) {
   /** What moves or goes together with a GCD: a 忍術 takes its 印 along, a 印 only itself. */
   const whole = (i: number): [number, number] => (skills[steps[i]!.g]!.part ? [i, i] : [groupAt(groups, i)[0], i]);
   const [first, final] = whole(Math.min(sel, steps.length - 1));
-  const removeGcd = () => { const n = final - first + 1; if (steps.length <= n) return; const q = copySteps(steps); q.splice(first, n); edit(q, first, shift(first + 1, -n)); };
+  const removeGcd = () => { const n = final - first + 1; if (steps.length <= n) return; const q = copySteps(steps); q.splice(first, n); edit(q, first, loopBy((x) => (x > final ? x - n : Math.min(x, first)))); };
   /** Puts it before the GCD that is number `to` now. */
   const moveGcd = (from: number, to: number) => { const [a, b] = whole(from); if (to < 0 || to > steps.length || (to >= a && to <= b + 1)) return; const q = copySteps(steps); const n = b - a + 1; const taken = q.splice(a, n); const at = to > a ? to - n : to; q.splice(at, 0, ...taken); edit(q, at + n - 1); };
   const stepBack = () => { if (first) moveGcd(sel, skills[steps[sel]!.g]!.part ? first - 1 : groupAt(groups, first - 1)[0]); };
@@ -136,6 +136,7 @@ export function Editor(p: Props) {
     if (at < 0) return;
     if (skills[id]!.kind === 'gcd') { if (from === undefined) addGcd(id, at); else moveGcd(from, at); return; }
     if (from === undefined) { addAbility(id, at); return; }
+    if (at !== from && steps[at]!.o.length >= MOST_ABILITIES) { setNote(`第 ${at + 1} 個 GCD 已經有 ${MOST_ABILITIES} 個能力技，放不下了`); return; }
     const q = copySteps(steps);
     q[from]!.o.splice(j!, 1);
     q[at]!.o.push(id);

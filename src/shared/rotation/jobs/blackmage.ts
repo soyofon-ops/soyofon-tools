@@ -66,7 +66,7 @@ export const blackmage: JobData = {
     foul: { name: '穢濁', en: 'Foul', cn: '秽浊', mark: '穢', kind: 'gcd', tone: 'third', cost: { poly: 1 } },
     thunder2: { name: '高階中雷電', en: 'High Thunder II', cn: '高阶中雷电', mark: '電', kind: 'gcd', tone: 'third', lasts: 24, cost: { thunder: 1 } },
     soul: { name: '靈極魂', en: 'Umbral Soul', cn: '灵极魂', mark: '魂', kind: 'gcd', tone: 'second', want: { ice: 1 }, effect: (g) => { g.add('ice', 1); g.add('heart', 1); regain(g); } },
-    scathe: { name: '崩潰', en: 'Scathe', cn: '崩溃', mark: '崩', kind: 'gcd', tone: 'third', when: enough(800), effect: (g) => { g.set('mp', g.n('mp') - 800); } },
+    scathe: { name: '崩潰', en: 'Scathe', cn: '崩溃', mark: '崩', kind: 'gcd', tone: 'third', when: (g) => (g.n('mp') >= 800 ? null : 'MP 不夠，要 800'), effect: (g) => { g.set('mp', g.n('mp') - 800); }, note: '用 800 MP' },
     ...casterSpells,
 
     transpose: { name: '星靈移位', en: 'Transpose', cn: '星灵移位', mark: '移', kind: 'ability', recast: 5, when: (g) => (g.n('fire') || g.n('ice') ? null : '要先有星極火或靈極冰'), effect: (g) => { if (g.n('fire')) toIce(g, 1); else toFire(g, 1); } },

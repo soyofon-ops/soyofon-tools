@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { firstGcd, matchPicture, noEdits, samplePlan, skillsOf } from '../../shared/rotation/file';
+import { firstGcd, fitPlan, matchPicture, noEdits, samplePlan, skillsOf } from '../../shared/rotation/file';
 import { JOBS } from '../../shared/rotation/jobs';
 import type { JobEdits, Plan, RotationFile } from '../../shared/rotation/types';
 import type { AppState } from '../../shared/types';
@@ -81,7 +81,7 @@ function App() {
     h[from] = h[from].slice(0, -1);
     h[to] = [...h[to], { plan, sel: selected }];
     h.tag = '';
-    put(s.plan);
+    put(fitPlan(s.plan, skills));
     setSel(s.sel);
   };
 

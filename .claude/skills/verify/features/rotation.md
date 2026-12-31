@@ -9,6 +9,7 @@
 - `rotation-warn` 技能還不能用時說明原因。
 - `rotation-plans` 新增一份空白的、改名、在幾份之間切換。
 - `rotation-job` 換職業，各職業的軸分開。
+- `rotation-own` 刪掉自訂技能後復原，視窗還在，那個技能不會回到軸上。
 - `rotation-keep` 重開程式後內容都在。
 
 ## How to get to it (user POV)
@@ -61,6 +62,19 @@ d click rotation button 騎士
 d click rotation button 白魔道士
 d click rotation button 開始排軸
 d see rotation textbox 這份軸的名稱 value=檢查用
+# rotation-own：加入又拿掉自訂技能，刪除它，再復原到還有它的時候
+d click rotation button 白魔道士
+d click rotation button 新增技能
+d click rotation button 開始排軸
+d click rotation button 新技能，可以用
+d click rotation button 拿掉新技能
+d click rotation button 白魔道士
+d click rotation button 刪除新技能
+d click rotation button 開始排軸
+d click rotation button 復原上一步
+d text rotation '2 個 GCD，共 0:05'
+d gone rotation button 拿掉新技能
+d doctor
 # rotation-keep：重開後停在同一個職業、同一份
 d restart
 d again
