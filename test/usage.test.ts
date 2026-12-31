@@ -32,9 +32,10 @@ describe('reading the answer', () => {
   });
   it('knows the plan without a limit for 5 hours', () => {
     const read = (subscription_type: string, five_hour: unknown) => readUsage({ subscription_type, rate_limits: { five_hour, seven_day: { utilization: 63, resets_at: null } } }, 0)!;
-    expect(read('max', null)).toMatchObject({ plan: 'Ultra', meters: [{ id: 'five', used: null, free: true }, { id: 'week', used: 63 }] });
+    expect(read('max', null)).toMatchObject({ plan: 'Ultra', meters: [{ id: 'week', used: 63 }] });
+    expect(read('max', null).meters).toHaveLength(1);
     // a plan that has the limit, or an answer that only lacks the number
-    for (const u of [read('pro', null), read('max', { utilization: null, resets_at: null }), read('max', { utilization: 5, resets_at: null })]) expect(u.meters[0]!.free).toBeUndefined();
+    for (const u of [read('pro', null), read('max', { utilization: null, resets_at: null }), read('max', { utilization: 5, resets_at: null })]) expect(u.meters.map((m) => m.id)).toEqual(['five', 'week']);
     expect(read('max', { utilization: 5, resets_at: null }).plan).toBe('Max');
   });
   it('names a model once', () => {

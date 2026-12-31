@@ -34,7 +34,7 @@ export function UsageSection({ desk }: { desk: Desk }) {
         const level = levelOf(m.used);
         return (
           <div className="meter" key={m.id} data-level={level}>
-            <div><b>{m.name}</b><small>{sayReset(m.resets, now) || (m.free ? 'Ultra 方案沒有 5 小時限制，只看每週用量' : m.used === null ? 'Claude 這次沒有回報' : '')}</small>{level !== 'fine' && <em><Icon name="warn" size={15} />{level === 'full' ? '用完了' : '快用完了'}</em>}<span>{m.free ? '沒有限制' : m.used === null ? '沒有數字' : `已用 ${m.used}%`}</span></div>
+            <div><b>{m.name}</b><small>{sayReset(m.resets, now) || (m.used === null ? 'Claude 這次沒有回報' : '')}</small>{level !== 'fine' && <em><Icon name="warn" size={15} />{level === 'full' ? '用完了' : '快用完了'}</em>}<span>{m.used === null ? '沒有數字' : `已用 ${m.used}%`}</span></div>
             {m.used !== null && <span className="track" role="meter" aria-label={`${m.name}已用`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={m.used}><i style={{ width: `${m.used}%` }} /></span>}
           </div>
         );
