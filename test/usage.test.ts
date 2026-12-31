@@ -19,6 +19,17 @@ describe('reading the answer', () => {
     expect(u.meters.map((m) => [m.name, m.used])).toEqual([['目前這 5 小時', 38], ['這一週', 61], ['這一週的 Opus', 24]]);
     expect(u.meters[0]!.resets).toBe(Date.parse('2027-01-01T06:00:00Z'));
   });
+  it('keeps the row of the 5 hours when it has no number', () => {
+    const week = { utilization: 60, resets_at: '2027-01-03T18:00:00Z' };
+    for (const five_hour of [undefined, null, {}, { utilization: null, resets_at: null }]) {
+      const u = readUsage({ rate_limits_available: true, rate_limits: { five_hour, seven_day: week } }, 0)!;
+      expect(u.meters.map((m) => [m.name, m.used, m.resets])).toEqual([['目前這 5 小時', null, null], ['這一週', 60, Date.parse(week.resets_at)]]);
+    }
+    const read = (five_hour: unknown) => readUsage({ rate_limits: { five_hour, seven_day: week } }, 0)!.meters[0];
+    expect(read({ utilization: null, utilization_precise: 12.6, resets_at: null })).toMatchObject({ used: 12 });
+    expect(read({ utilization: 0, resets_at: null })).toMatchObject({ used: 0, resets: null });
+    expect(read({ utilization: null, resets_at: '2027-01-01T06:00:00Z' })).toMatchObject({ used: null, resets: Date.parse('2027-01-01T06:00:00Z') });
+  });
   it('names a model once', () => {
     const a = answer(1);
     expect(readUsage({ ...a, rate_limits: { ...a.rate_limits, seven_day_opus: { utilization: 9, resets_at: null } } }, 0)!.meters.filter((m) => m.name.includes('Opus')).map((m) => m.used)).toEqual([9]);

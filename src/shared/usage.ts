@@ -1,5 +1,5 @@
 /** How much of the Claude plan is used, as Claude Code tells it. */
-export interface Meter { id: string; name: string; /** 0 to 100. */ used: number; /** When it starts over, in milliseconds. */ resets: number | null }
+export interface Meter { id: string; name: string; /** 0 to 100. Null: Claude Code gave no number. */ used: number | null; /** When it starts over, in milliseconds. */ resets: number | null }
 export interface Usage {
   busy: boolean;
   /** When these numbers came. Null: there are none yet. */
@@ -13,15 +13,20 @@ export interface Usage {
 }
 export const NO_USAGE: Usage = { busy: false, at: null, plan: null, meters: [], none: false, failed: false };
 
+const FIVE = '目前這 5 小時';
 type Raw = Record<string, unknown>;
 const obj = (v: unknown): Raw => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Raw) : {});
 
 function meter(id: string, name: string, v: unknown): Meter[] {
   const w = obj(v);
-  const used = w['utilization'];
-  if (typeof used !== 'number' || !Number.isFinite(used)) return [];
+  const used = [w['utilization'], w['utilization_precise']].find((x): x is number => typeof x === 'number' && Number.isFinite(x));
+  if (used === undefined) return [];
+  return [{ id, name, used: Math.min(100, Math.max(0, Math.floor(used))), resets: resetOf(w) }];
+}
+
+function resetOf(w: Raw): number | null {
   const resets = typeof w['resets_at'] === 'string' ? Date.parse(w['resets_at']) : NaN;
-  return [{ id, name, used: Math.min(100, Math.max(0, Math.floor(used))), resets: Number.isNaN(resets) ? null : resets }];
+  return Number.isNaN(resets) ? null : resets;
 }
 
 /** Makes sense of the answer, whose shape may change with any version of Claude Code. Null: nothing usable in it. */
@@ -37,17 +42,19 @@ export function readUsage(v: unknown, at: number): Usage | null {
       return typeof name === 'string' && name.trim() ? meter(`model-${name}`, `這一週的 ${name.trim().slice(0, 30)}`, m) : [];
     }),
   ];
-  const meters = [
-    ...meter('five', '目前這 5 小時', r['five_hour']),
+  const five = meter('five', FIVE, r['five_hour']);
+  const others = [
     ...meter('week', '這一週', r['seven_day']),
     ...models.filter((m, i) => models.findIndex((x) => x.name === m.name) === i),
   ];
-  if (!meters.length) return null;
+  if (!five.length && !others.length) return null;
+  // the row people look for first stays even without a number, and no number is not taken for 0
+  const meters = [...(five.length ? five : [{ id: 'five', name: FIVE, used: null, resets: resetOf(obj(r['five_hour'])) }]), ...others];
   const plan = a['subscription_type'];
   return { ...NO_USAGE, at, meters, plan: typeof plan === 'string' && /^[a-z]{1,20}$/i.test(plan) ? plan[0]!.toUpperCase() + plan.slice(1) : null };
 }
 
-export const levelOf = (used: number): 'fine' | 'near' | 'full' => (used >= 100 ? 'full' : used >= 80 ? 'near' : 'fine');
+export const levelOf = (used: number | null): 'fine' | 'near' | 'full' => (used === null ? 'fine' : used >= 100 ? 'full' : used >= 80 ? 'near' : 'fine');
 
 const DAYS = '日一二三四五六';
 /** When a meter starts over, in words. Within a day it also says how long that is. */
