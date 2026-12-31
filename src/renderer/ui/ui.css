@@ -15,4 +15,6 @@ button:focus-visible, input:focus-visible { outline: 2px solid #e2ff8c; outline-
 .seg { display: flex; gap: 3px; padding: 3px; border-radius: 10px; background: #03161f; }
 .seg button { flex: 1; height: 34px; padding: 0 8px; border: 0; border-radius: 7px; background: transparent; color: #cfeee7; font-size: 14px; font-weight: 500; }
 .seg button[aria-pressed='true'] { background: #3df0cb; color: #03141d; }
+.seg .count { display: inline-block; box-sizing: border-box; min-width: 22px; margin-left: 8px; padding: 0 7px; border-radius: 10px; background: #0f4a57; color: #cfeee7; font-size: 12px; line-height: 20px; font-variant-numeric: tabular-nums; }
+.seg button[aria-pressed='true'] .count { background: #03141d; color: #a8ffe6; }
 @media (prefers-reduced-motion: reduce) { .switch i { transition: none; } }

@@ -115,7 +115,7 @@ export type DeskCommand =
   | { type: 'figure.folder' } | { type: 'figure.zip' } | { type: 'figure.link'; url: string } | { type: 'figure.remove'; id: string }
   | { type: 'core.fetch' } | { type: 'core.pick' }
   | { type: 'link.check' } | { type: 'link.login' } | { type: 'link.pick' }
-  | { type: 'usage.check' }
+  | { type: 'usage.check' } | { type: 'extras.check' }
   | { type: 'answer'; id: string; answers: string[] }
   | { type: 'plan.add' }
   | { type: 'plan.set'; id: string; patch: Partial<Omit<Plan, 'id' | 'when' | 'since' | 'draft'>> & { when?: Partial<When> } }
