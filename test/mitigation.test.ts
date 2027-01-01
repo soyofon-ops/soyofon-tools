@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { attackName } from '../src/shared/mitigation/attacks';
-import { changeJob, coverOf, leftAfter, placeBefore, readClock, stack, whyNot } from '../src/shared/mitigation/calc';
+import { changeJob, coverOf, leftAfter, openAt, placeBefore, reached, readClock, stack, whyNot } from '../src/shared/mitigation/calc';
 import { cleanFile, emptyTeam, kindOf, lastOf, levelFor } from '../src/shared/mitigation/file';
 import { readAddress, readFight, readFights, seats } from '../src/shared/mitigation/fflogs';
 import { mitigationNamed, mitigationsOf } from '../src/shared/mitigation/skills';
@@ -61,6 +61,23 @@ it('takes the damage off a full health bar', () => {
   expect(leftAfter(tl, hit(1, 'tank', [190_000, ...Array(7).fill(null)]), 1)).toBe(200_000);
   expect(leftAfter(tl, hit(1, 'aoe', Array(8).fill(999_999)), 0)).toBe(0);
   expect(leftAfter({ ...tl, team: emptyTeam() }, hit(1), 0)).toBeNull();
+});
+
+describe('a moment of the timeline', () => {
+  it('has what is running then, with the seconds that are left', () => {
+    const tl = timeline([[2, 'benison', 12], [0, 'reprisal', 10]]);
+    const at = (t: number) => openAt(tl, t, kits).map((o) => [o.skill.id, o.rest]);
+    expect(at(9.9)).toEqual([]);
+    expect(at(10)).toEqual([['reprisal', 15]]);
+    expect(at(13)).toEqual([['reprisal', 12], ['benison', 14]]);
+    expect(at(25)).toEqual([['benison', 2]]);
+    expect(at(27)).toEqual([]);
+  });
+  it('belongs to the attack that came last, and to the first one before any did', () => {
+    const hits = [hit(10), hit(20)];
+    expect([0, 10, 19.9, 20, 99].map((t) => reached(hits, t)!.t)).toEqual([10, 10, 10, 20, 20]);
+    expect(reached([], 5)).toBeUndefined();
+  });
 });
 
 describe('cooldowns', () => {

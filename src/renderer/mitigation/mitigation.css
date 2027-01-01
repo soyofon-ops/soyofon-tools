@@ -103,19 +103,35 @@ fieldset label { display: flex; align-items: center; gap: 8px; font-size: 14px; 
 
 /* the timeline */
 .timeline { --party: #1a7f74; --party-dim: #0f5552; --single: #6a55c4; --single-dim: #3d3578; }
-.legend { display: flex; align-items: center; gap: 18px; height: 46px; padding: 0 24px; font-size: 13px; color: #9fd0c9; }
+.legend { display: flex; align-items: center; gap: 16px; height: 54px; white-space: nowrap; padding: 0 24px; font-size: 13px; color: #9fd0c9; }
 .legend > span:not(.grow), .legend label { display: flex; align-items: center; gap: 6px; }
 .legend i { width: 18px; height: 10px; border-radius: 3px; }
 .legend .party { background: #1a9c8b; }
 .legend .single { background: #7a63d6; }
 .legend .cooling { height: 3px; background: #3b7480; }
 .legend input { width: 110px; margin: 0; accent-color: #3df0cb; }
+.player { display: flex; align-items: center; gap: 8px; margin-right: 8px; }
+.player .line, .player .go { height: 36px; display: flex; align-items: center; justify-content: center; padding: 0; border-radius: 8px; }
+.player .line { width: 36px; color: #e4fff8; }
+.player .go { width: 48px; border: 0; background: #a8ffe6; color: #03161f; }
+.player .go:hover { background: #c9fff0; }
+.player > .num { width: 104px; text-align: center; font-size: 17px; color: #e4fff8; }
+.player small { font-size: 13px; color: #9fd0c9; }
+.speed { display: flex; height: 36px; box-sizing: border-box; border: 1px solid #2c6f7a; border-radius: 8px; overflow: hidden; }
+.speed button { width: 46px; padding: 0; border: 0; background: transparent; }
+.speed button:hover { background: #0d4854; }
+.speed button[aria-pressed='true'] { background: #1a7f74; color: #fff; }
+.speed button:focus-visible { outline-offset: -2px; }
 .page > .board { flex: 1 1 0; min-height: 0; margin: 0 24px; overflow: auto; border-radius: 10px; background: #06303b; scrollbar-width: thin; scrollbar-color: #2c6f7a #03161f; }
 .inside { position: relative; min-height: 100%; }
 .gutter { position: sticky; left: 0; z-index: 2; box-sizing: border-box; width: 176px; padding: 0 12px; background: #0a3a47; font-size: 13px; color: #9fd0c9; }
-.ruler { position: sticky; top: 0; z-index: 4; height: 34px; line-height: 34px; background: #06303b; }
-.ruler .gutter { display: block; }
-.ruler .num { position: absolute; top: 0; padding-left: 5px; border-left: 1px solid #12424f; font-size: 13px; color: #9fd0c9; }
+.ruler { position: sticky; top: 0; z-index: 4; height: 34px; line-height: 34px; background: #06303b; cursor: ew-resize; touch-action: none; user-select: none; }
+.ruler:focus-visible { outline: 2px solid #e2ff8c; outline-offset: -2px; }
+.ruler .gutter { display: block; cursor: default; }
+.ruler span.num { position: absolute; top: 0; padding-left: 5px; border-left: 1px solid #12424f; font-size: 13px; color: #9fd0c9; }
+.ruler b { position: absolute; z-index: 1; top: 5px; width: 48px; height: 25px; line-height: 25px; border-radius: 6px; background: #fff; color: #03161f; font-size: 14px; text-align: center; pointer-events: none; }
+.head { position: absolute; z-index: 1; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: #fff; pointer-events: none; }
+.ruler .head { top: 20px; }
 .bosses { position: sticky; top: 34px; z-index: 3; display: flex; justify-content: space-between; overflow: clip; background: #06303b; border-bottom: 1px solid #0f4452; }
 .bosses .gutter { height: 100%; line-height: 34px; }
 .bosses .cards { position: absolute; inset: 0; }
@@ -164,6 +180,8 @@ fieldset label { display: flex; align-items: center; gap: 8px; font-size: 14px; 
 .line1 > b:not(.num) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .line1 > b.num { font-size: 17px; color: #e2ff8c; }
 .line1 .pic { width: 32px; height: 32px; }
+.line1.now > b.num { color: #fff; }
+.line1 .next { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .given { display: flex; align-items: center; gap: 8px; overflow-x: auto; scrollbar-width: none; white-space: nowrap; }
 .given b { margin-right: 4px; color: #a8ffe6; }
 .given button { flex: none; height: 32px; padding: 0 12px; border: 1px solid #2c6f7a; border-radius: 7px; background: transparent; }
@@ -175,6 +193,8 @@ fieldset label { display: flex; align-items: center; gap: 8px; font-size: 14px; 
 .covers button:hover { background: #0d4854; }
 .covers .pic { width: 32px; height: 32px; }
 .covers small { font-size: 14px; color: #9fd0c9; }
+.covers b.num { font-size: 14px; color: #a8ffe6; }
+.covers > span { line-height: 32px; color: #9fd0c9; }
 .covers .warn { color: #ffc2a8; }
 .kit { display: flex; align-items: center; gap: 14px; min-height: 92px; box-sizing: border-box; padding: 9px 24px; background: #03161f; }
 .kit > b { width: 70px; flex: none; font-size: 14px; color: #a8ffe6; }

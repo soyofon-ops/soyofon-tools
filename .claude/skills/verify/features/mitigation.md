@@ -10,6 +10,7 @@
 - `mitigation-crowded` 招式超過 3 行時有自己的捲軸，下面每個人都看得到。
 - `mitigation-given` 單體減傷寫著給誰，點技能可以改，打坦克的招式只算給到那位坦克的。
 - `mitigation-place` 點技能或拖曳來放，冷卻還沒好會擋下來；拿掉、復原。
+- `mitigation-play` 播放、暫停、倍速、從頭開始，點或拖時間來選一刻，看那時開著的減傷，技能放到那個時間。
 - `mitigation-edit` 改職業、滿血量、王的招式。
 - `mitigation-records` 新增空白、複製、改名、刪除，關卡分開放。
 - `mitigation-keep` 重開程式後內容都在，沒有玩家名字。
@@ -103,6 +104,26 @@ d press mitigation ArrowRight
 d see mitigation button '鐵壁，戰士，1:01' pressed=true
 d press mitigation Delete
 d gone mitigation button '鐵壁，戰士，1:01'
+# mitigation-play：拖到 0:30、放技能；播放會走，空白鍵暫停，點招式回到招式的畫面
+d x mousemove $((160 + 200 + 400)) $((54 + 131)); d x mousedown 1; d x mousemove $((160 + 200 + 300)) $((54 + 131)); d x mousemove $((160 + 200 + 225)) $((54 + 131)); d x mouseup 1
+d see mitigation slider 時間
+d text mitigation 這時開著的減傷
+d text mitigation '點技能放到 0:30'
+d shot mitigation moment
+d click mitigation button 放上鐵壁
+d see mitigation button '鐵壁，戰士，0:30' pressed=true
+d click mitigation button 復原上一步
+d click mitigation button 從頭開始
+d text mitigation '點技能放到 0:00'
+d click mitigation button '4 倍'
+d press mitigation ' '
+d see mitigation button 暫停
+d notext mitigation '點技能放到 0:00'
+d press mitigation ' '
+d see mitigation button 播放
+d shot mitigation played
+d click mitigation button '0:27，一刀兩斷，19.7 萬'
+d notext mitigation 這時開著的減傷
 # mitigation-edit：改招式、換職業
 d click mitigation button 編輯這一招
 d fill mitigation textbox 名稱 死刑

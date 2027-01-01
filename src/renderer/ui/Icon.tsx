@@ -19,6 +19,7 @@ const SHAPES = {
   plan: <path d="M3 4.500h5v5H3zM12 4.500h5v5h-5zM3 15h14M7 13v4" />,
   play: <path d="M6.500 4l9 6-9 6z" fill="currentColor" />,
   pause: <path d="M7 4.500v11M13 4.500v11" strokeWidth="2.400" />,
+  start: <path d="M5 4.500v11M15 4.500L8 10l7 5.500z" fill="currentColor" />,
   again: <path d="M15.500 7.500A6.500 6.500 0 1 0 16.500 11M16 3.500v4h-4" />,
   sync: <path d="M10 3v14M2.500 10h4.500M5 7.500L7.500 10 5 12.500M17.500 10H13M15 7.500L12.500 10l2.500 2.500" />,
   loop: <path d="M4 9V8a3 3 0 0 1 3-3h8M13 2.500L15.500 5 13 7.500M16 11v1a3 3 0 0 1-3 3H5M7 12.500L4.500 15 7 17.500" />,

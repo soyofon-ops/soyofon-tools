@@ -39,6 +39,15 @@ export function coverOf(tl: Timeline, hit: Hit, kits: Kits): { use: Use; skill: 
   });
 }
 
+/** Every mitigation that is up at a moment, and for how many seconds more. */
+export const openAt = (tl: Timeline, t: number, kits: Kits): { use: Use; skill: Mitigation; rest: number }[] => tl.uses.flatMap((use) => {
+  const skill = of(kits, use);
+  return skill && use.t <= t && t < use.t + skill.lasts ? [{ use, skill, rest: use.t + skill.lasts - t }] : [];
+}).sort((a, b) => a.use.t - b.use.t);
+
+/** The attack that came last at a moment. Before the first one it is the first. Expects them in order. */
+export const reached = (hits: Hit[], t: number): Hit | undefined => hits.findLast((h) => h.t <= t) ?? hits[0];
+
 /** What is left of a full health bar after the hit. Null where nothing is known. */
 export function leftAfter(tl: Timeline, hit: Hit | undefined, who: number): number | null {
   const m = tl.team[who]!;
